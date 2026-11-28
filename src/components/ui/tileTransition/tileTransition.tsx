@@ -19,7 +19,16 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { FinalOverlay } from "./finalOverlay";
 import { drawSleight, fadeIn } from "./sleightOverlay";
 import type { Viewport } from "./tileGrid";
@@ -77,6 +86,8 @@ interface TileTransition {
   navigate(destination: string, page: HTMLElement): Promise<void>;
   /** Whether a transition is under way: from the click until its tiles are gone. */
   isRunning(): boolean;
+  /** Calls `onChange` whenever isRunning() changes, until the function it returns is called. */
+  subscribe(onChange: () => void): () => void;
   /** Adds a layer beneath the page, until the function it returns is called. */
   register(backdrop: RefObject<TileBackdrop | null>): () => void;
 }
@@ -87,6 +98,12 @@ export function useTileTransition(): TileTransition {
   const transition = useContext(TileTransitionContext);
   if (!transition) throw new Error("useTileTransition needs a TileTransitionProvider");
   return transition;
+}
+
+/** Whether a transition is under way, re-rendering the caller when that changes. */
+export function useTileTransitionRunning(): boolean {
+  const transition = useTileTransition();
+  return useSyncExternalStore(transition.subscribe, transition.isRunning, () => false);
 }
 
 /** Registers a layer beneath the page with the transition for as long as the caller is mounted. */
@@ -267,6 +284,7 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
   const finalOverlay = useRef<FinalOverlay | null>(null);
   const backdrops = useRef(new Set<RefObject<TileBackdrop | null>>());
   const running = useRef(false);
+  const runningListeners = useRef(new Set<() => void>());
   /** Told each committed pathname while a transition waits for its navigation. */
   const onCommit = useRef<((pathname: string) => void) | null>(null);
 
@@ -301,6 +319,11 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
       return finalOverlay.current;
     };
 
+    const setRunning = (value: boolean) => {
+      running.current = value;
+      for (const onChange of runningListeners.current) onChange();
+    };
+
     return {
       prepare() {
         void loadSnapdom();
@@ -318,6 +341,13 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
         return running.current;
       },
 
+      subscribe(onChange) {
+        runningListeners.current.add(onChange);
+        return () => {
+          runningListeners.current.delete(onChange);
+        };
+      },
+
       navigate(destination, page) {
         if (running.current) return Promise.resolve();
         const tiles = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : getFinalOverlay();
@@ -327,7 +357,7 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
           return Promise.resolve();
         }
 
-        running.current = true;
+        setRunning(true);
         const origin = location.pathname;
         const viewport = currentViewport();
         let pushed = false;
@@ -405,7 +435,7 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
             scroll.release();
             hideSleight();
             onCommit.current = null;
-            running.current = false;
+            setRunning(false);
           }
         })();
       },

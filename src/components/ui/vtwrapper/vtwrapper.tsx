@@ -3,11 +3,12 @@
 import React, { ViewTransition, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clapboard } from "../clapboard/clapboard";
-import { TILE_TRANSITION_TYPE, useTileTransition } from "../tileTransition/tileTransition";
+import { TILE_TRANSITION_TYPE, useTileTransition, useTileTransitionRunning } from "../tileTransition/tileTransition";
 
 export function VTClapboardWrapper({ children, destination, classic = false }: Readonly<{ children: React.ReactNode, destination: string, classic?: boolean }>) {
     const router = useRouter();
     const tiles = useTileTransition();
+    const transitioning = useTileTransitionRunning();
     const page = useRef<HTMLDivElement>(null);
     // From the click, the clapboard shows the side it's going to, as the new page's clapboard will.
     const [leaving, setLeaving] = useState(false);
@@ -21,7 +22,7 @@ export function VTClapboardWrapper({ children, destination, classic = false }: R
         <>
             <Clapboard
                 playing={leaving ? !classic : classic}
-                busy={tiles.isRunning}
+                busy={transitioning}
                 onIntent={tiles.prepare}
                 doTransition={() => {
                     if (!page.current || tiles.isRunning()) return;
