@@ -129,6 +129,9 @@ async function capture(
     // A page zoomed far out can have more device pixels than the GPU takes in one texture.
     dpr: Math.min(dpr, maxTextureSize / Math.max(width, height)),
     exclude: backdropCanvases,
+    // Yields to the page about every frame rather than cloning in one long task, at nearly the
+    // same total time, so the capture never blocks the main thread (AGENTS.md, "Goals").
+    fast: false,
   });
 
   const frame = new OffscreenCanvas(content.width, content.height);
