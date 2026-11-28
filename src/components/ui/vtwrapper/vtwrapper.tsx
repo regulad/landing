@@ -2,6 +2,7 @@
 
 import React, { ViewTransition, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useVisitedLinks } from "@/lib/visitedLinks";
 import { Clapboard } from "../clapboard/clapboard";
 import { TILE_TRANSITION_TYPE, useTileTransition, useTileTransitionRunning } from "../tileTransition/tileTransition";
 
@@ -10,6 +11,7 @@ export function VTClapboardWrapper({ children, destination, classic = false }: R
     const tiles = useTileTransition();
     const transitioning = useTileTransitionRunning();
     const page = useRef<HTMLDivElement>(null);
+    useVisitedLinks(page);
     // From the click, the clapboard shows the side it's going to, as the new page's clapboard will.
     const [leaving, setLeaving] = useState(false);
 

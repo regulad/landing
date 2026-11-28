@@ -88,6 +88,11 @@ comment says how its part works; `tileTransition.tsx`'s gives the sequence.
   it the canvas and a way to freeze and thaw it, as the particle background does. The transition freezes it for the
   capture and copies its bitmap under snapdom's capture rather than serializing it, which costs hundreds of
   milliseconds for a full-viewport canvas, and which snapdom 3.8.3 gets blank for tsParticles' canvas.
+- Links to this site's pages show as visited from the site's own record (`src/lib/visitedLinks.ts`) as well as from
+  `:visited`. Browsers hide `:visited` from scripts, so snapdom, which copies computed styles, drew visited links as
+  unvisited and they changed colour when the capture replaced the page. The record, in `localStorage`, holds only the
+  paths of this site's pages the visitor has viewed. Links to other sites are never recorded or marked, so a visited one
+  still changes colour at the swap.
 - snapdom ships an agent skill, which `pnpm-workspace.yaml` denies.
 
 ## Sentry's files
