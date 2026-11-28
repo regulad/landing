@@ -20,6 +20,13 @@ from `master`. [README.md](README.md) covers running it.
     of its design. Faces any page uses are declared in the root layout, so every page preloads them, and the clapboard
     prefetches its destination.
 
+## Conventions
+
+- No `globalThis`, or `window` or `self` globals, unless it's the only way to reach a resource, as reading the viewport's
+  size or posting from a worker are. Code gets what it depends on through dependency injection: props, context and refs.
+  The particle background hands the tile transition a ref to itself through `useTileBackdrop`, for example, rather than
+  the transition finding tsParticles' engine on `globalThis`.
+
 ## Domains
 
 - The site is served at `regulad.net`. regulad/homelab's Cloudflare `redirect` Worker sends `www.regulad.net`,
