@@ -1,7 +1,7 @@
-// Draws the tile transition on the OffscreenCanvas that tileOverlay.ts hands over: a capture of
-// the old page, cut into tiles that each get an outline and then turn edge-on, revealing the new
-// page beneath. The worker runs its own requestAnimationFrame loop, so the animation's frames
-// don't wait on the page's main thread while the new route mounts.
+// Draws the final overlay on the OffscreenCanvas that finalOverlay.ts hands over: a capture of the
+// old page, cut into tiles with a border inset into each, which turn edge-on to reveal the new page
+// beneath. The worker runs its own requestAnimationFrame loop, so the animation's frames don't wait
+// on the page's main thread while the new route mounts.
 //
 // Each frame is one instanced draw call with no vertex buffers: a tile's corners come from
 // gl_VertexID and the tile itself from gl_InstanceID, and the vertex shader works out its timing,
@@ -10,27 +10,20 @@
 // texture and one draw call, which a wrapper such as twgl.js or OGL would add a dependency to
 // without removing any of.
 //
-// The motion is the one the DOM version had, where every tile was a <canvas> animated with the Web
-// Animations API (src/components/ui/vtwrapper/vtwrapper.tsx as of fb2c345), with its tiles grown
-// from 48px to 64px and its outline from 3px to 6px. The tile at diagonal index k = column + row
-// grows a #6666 outline over 200ms from 5k ms, then turns 90° about the (-1, 1, 0) axis under
-// perspective(1000px) over 400ms from 10k + 200 ms, since its second delay counted from the end of
-// its first animation. Both animations ease out. Tiles are drawn in the DOM version's order,
-// column by column, so a later tile covers an earlier tile's outline exactly as it did there.
+// At rest the tiles, borders included, land on exactly the pixels the sleight overlay drew
+// (tileGrid.ts), so the final overlay can replace it in one frame unnoticed. The motion is the DOM
+// version's (src/components/ui/vtwrapper/vtwrapper.tsx as of fb2c345) without its outline phase:
+// the tile at diagonal index k = column + row turns 90° about the (-1, 1, 0) axis under
+// perspective(1000px) over 400ms from 10k ms, easing out. Tiles are drawn column by column, so a
+// later tile covers an earlier one where a turning tile overlaps its neighbour, as in the DOM
+// version.
 
-import type { FromWorker, ToWorker, Viewport } from "./tileOverlay";
+import { BORDER_ALPHA, BORDER_GREY, borderPixels, devicePixels, gridFor, type Viewport } from "./tileGrid";
+import type { FromWorker, ToWorker } from "./finalOverlay";
 
-/** A tile's target size, in CSS pixels; the grid rounds up to cover the viewport. */
-const TILE_SIZE = 64;
 /** The delay between one diagonal of tiles and the next, in ms. */
-const STAGGER_MS = 5;
-const OUTLINE_MS = 200;
+const STAGGER_MS = 10;
 const FLIP_MS = 400;
-/** The outline's width at its end, in CSS pixels. */
-const OUTLINE_WIDTH = 6;
-/** #6666, the outline's colour at its end: grey 0x66 at alpha 0x66. */
-const OUTLINE_GREY = 0x66 / 0xff;
-const OUTLINE_ALPHA = 0x66 / 0xff;
 /** The distance of perspective(), in CSS pixels, from each tile's centre. */
 const PERSPECTIVE = 1000;
 /** CSS's `ease-out`, cubic-bezier(0, 0, 0.58, 1), as CSS Easing Functions Level 1 defines it. */
@@ -38,7 +31,7 @@ const EASE_OUT = [0, 0, 0.58, 1] as const;
 
 /** How long a reveal lasts on a grid of this size. */
 function duration(columns: number, rows: number): number {
-  return 2 * STAGGER_MS * (columns + rows - 2) + OUTLINE_MS + FLIP_MS;
+  return STAGGER_MS * (columns + rows - 2) + FLIP_MS;
 }
 
 const glsl = (n: number) => n.toFixed(6);
@@ -46,14 +39,19 @@ const glsl = (n: number) => n.toFixed(6);
 const VERTEX_SHADER = `#version 300 es
 precision highp float;
 
-uniform vec2 u_viewport; // CSS pixels
-uniform ivec2 u_grid;    // columns, rows
-uniform float u_time;    // ms since the reveal began; negative before it
+uniform ivec2 u_size;        // the canvas, in device pixels
+uniform ivec2 u_grid;        // columns, rows
+uniform float u_time;        // ms since the reveal began; negative before it
+uniform float u_perspective; // device pixels
 
-out vec2 v_local;              // CSS pixels from the tile's centre, before rotation
+out vec2 v_local;            // device pixels from the tile's centre, before rotation
 out vec2 v_uv;
 flat out vec2 v_halfTile;
-flat out float v_outlineAlpha;
+
+// tileGrid.ts's edge(), in the same integer arithmetic
+int edge(int i, int count, int length) {
+  return (2 * i * length + count) / (2 * count);
+}
 
 // Solves a CSS cubic-bezier() timing function by bisection on its x polynomial.
 float ease(float x) {
@@ -76,34 +74,29 @@ vec3 rotate(vec3 v, vec3 axis, float angle) {
 }
 
 void main() {
-  // Integer division: a float quotient can land a hair under a whole number, dropping a column's
-  // first tile below the viewport.
   int column = gl_InstanceID / u_grid.y;
   int row = gl_InstanceID - column * u_grid.y;
+  vec2 lo = vec2(edge(column, u_grid.x, u_size.x), edge(row, u_grid.y, u_size.y));
+  vec2 hi = vec2(edge(column + 1, u_grid.x, u_size.x), edge(row + 1, u_grid.y, u_size.y));
+  vec2 centre = (lo + hi) * 0.5;
+  vec2 halfTile = (hi - lo) * 0.5;
+
   float k = float(column + row);
+  float flip = ease(clamp((u_time - ${glsl(STAGGER_MS)} * k) / ${glsl(FLIP_MS)}, 0.0, 1.0));
 
-  vec2 tile = u_viewport / vec2(u_grid);
-  vec2 centre = (vec2(column, row) + 0.5) * tile;
-
-  float outline = ease(clamp((u_time - ${glsl(STAGGER_MS)} * k) / ${glsl(OUTLINE_MS)}, 0.0, 1.0));
-  float flip = ease(clamp((u_time - ${glsl(2 * STAGGER_MS)} * k - ${glsl(OUTLINE_MS)}) / ${glsl(FLIP_MS)}, 0.0, 1.0));
-  float width = ${glsl(OUTLINE_WIDTH)} * outline;
-
-  // The quad covers the tile and its outline, which lies outside the tile's box.
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  vec2 local = (corner - 0.5) * (tile + 2.0 * width);
-
+  vec2 local = (corner * 2.0 - 1.0) * halfTile;
   vec3 turned = rotate(vec3(local, 0.0), normalize(vec3(-1.0, 1.0, 0.0)), radians(90.0) * flip);
-  float w = 1.0 - turned.z / ${glsl(PERSPECTIVE)};
+  float w = 1.0 - turned.z / u_perspective;
+  vec2 size = vec2(u_size);
   vec2 screen = centre + turned.xy / w;
-  vec2 ndc = vec2(screen.x / u_viewport.x * 2.0 - 1.0, 1.0 - screen.y / u_viewport.y * 2.0);
+  vec2 ndc = vec2(screen.x / size.x * 2.0 - 1.0, 1.0 - screen.y / size.y * 2.0);
   // Multiplying through by w keeps the texture perspective-correct across the turned tile.
   gl_Position = vec4(ndc * w, 0.0, w);
 
   v_local = local;
-  v_uv = (centre + local) / u_viewport;
-  v_halfTile = tile * 0.5;
-  v_outlineAlpha = ${glsl(OUTLINE_ALPHA)} * outline;
+  v_uv = (centre + local) / size;
+  v_halfTile = halfTile;
 }
 `;
 
@@ -111,19 +104,20 @@ const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 
 uniform sampler2D u_page;
+uniform float u_border; // device pixels
 
 in vec2 v_local;
 in vec2 v_uv;
 flat in vec2 v_halfTile;
-flat in float v_outlineAlpha;
 
-out vec4 colour; // premultiplied
+out vec4 colour; // premultiplied; the capture is opaque
 
 void main() {
-  vec2 outside = abs(v_local) - v_halfTile;
-  colour = max(outside.x, outside.y) > 0.0
-    ? vec4(vec3(${glsl(OUTLINE_GREY)}), 1.0) * v_outlineAlpha
-    : texture(u_page, v_uv);
+  vec4 page = texture(u_page, v_uv);
+  vec2 inside = v_halfTile - abs(v_local);
+  colour = min(inside.x, inside.y) < u_border
+    ? vec4(mix(page.rgb, vec3(${glsl(BORDER_GREY / 0xff)}), ${glsl(BORDER_ALPHA)}), 1.0)
+    : page;
 }
 `;
 
@@ -138,12 +132,13 @@ const scope = self as unknown as WorkerScope;
 interface Renderer {
   canvas: OffscreenCanvas;
   gl: WebGL2RenderingContext;
-  uniforms: { viewport: WebGLUniformLocation; grid: WebGLUniformLocation; time: WebGLUniformLocation };
+  uniforms: Record<"size" | "grid" | "time" | "perspective" | "border", WebGLUniformLocation>;
 }
 
-/** The capture on show, and the reveal once it plays. */
+/** The capture once prepared, and the reveal once it plays. */
 interface Showing {
   texture: WebGLTexture;
+  viewport: Viewport;
   columns: number;
   rows: number;
   /** The request a finished reveal answers, once it plays. */
@@ -151,7 +146,6 @@ interface Showing {
 }
 
 let renderer: Renderer | null = null;
-let viewport: Viewport = { width: 1, height: 1, dpr: 1 };
 let showing: Showing | null = null;
 let frameRequested = false;
 
@@ -192,11 +186,17 @@ function init(canvas: OffscreenCanvas): Renderer {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
 
   const uniform = (name: string) => gl.getUniformLocation(program, name)!;
-  const uniforms = { viewport: uniform("u_viewport"), grid: uniform("u_grid"), time: uniform("u_time") };
+  const uniforms = {
+    size: uniform("u_size"),
+    grid: uniform("u_grid"),
+    time: uniform("u_time"),
+    perspective: uniform("u_perspective"),
+    border: uniform("u_border"),
+  };
 
   // Drivers can put off compiling a program until its first draw, which would otherwise be the
   // click's. The canvas is hidden until a capture is shown, so this draw is never seen.
-  gl.uniform2f(uniforms.viewport, 1, 1);
+  gl.uniform2i(uniforms.size, 1, 1);
   gl.uniform2i(uniforms.grid, 1, 1);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
   gl.clear(gl.COLOR_BUFFER_BIT);
@@ -204,34 +204,33 @@ function init(canvas: OffscreenCanvas): Renderer {
   return { canvas, gl, uniforms };
 }
 
-function resizeBuffer({ canvas, gl }: Renderer): void {
-  const width = Math.max(1, Math.round(viewport.width * viewport.dpr));
-  const height = Math.max(1, Math.round(viewport.height * viewport.dpr));
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  gl.viewport(0, 0, width, height);
-}
-
 function draw(time: number): void {
   if (!renderer || !showing) return;
-  const { gl, uniforms } = renderer;
-  resizeBuffer(renderer);
+  const { canvas, gl, uniforms } = renderer;
+  const { viewport, columns, rows } = showing;
+  const size = devicePixels(viewport);
+  if (canvas.width !== size.width || canvas.height !== size.height) {
+    canvas.width = size.width;
+    canvas.height = size.height;
+  }
+  gl.viewport(0, 0, size.width, size.height);
   gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.uniform2f(uniforms.viewport, viewport.width, viewport.height);
-  gl.uniform2i(uniforms.grid, showing.columns, showing.rows);
+  gl.uniform2i(uniforms.size, size.width, size.height);
+  gl.uniform2i(uniforms.grid, columns, rows);
   gl.uniform1f(uniforms.time, time);
-  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, showing.columns * showing.rows);
+  gl.uniform1f(uniforms.perspective, PERSPECTIVE * viewport.dpr);
+  gl.uniform1f(uniforms.border, borderPixels(viewport.dpr));
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, columns * rows);
 }
 
-/** Clears the canvas and forgets the capture. */
+/** Clears the canvas and forgets the capture, answering a reveal that was still playing. */
 function clear(): void {
   if (renderer) {
     const { gl } = renderer;
     if (showing) gl.deleteTexture(showing.texture);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
+  if (showing?.play) scope.postMessage({ type: "done", id: showing.play.id });
   showing = null;
 }
 
@@ -254,7 +253,6 @@ function frame(now: DOMHighResTimeStamp): void {
   draw(time);
   if (time >= duration(showing.columns, showing.rows)) {
     clear();
-    scope.postMessage({ type: "done", id: play.id });
   } else {
     requestFrame();
   }
@@ -268,7 +266,7 @@ scope.onmessage = ({ data: message }) => {
         scope.postMessage({ type: "ready", maxTextureSize: renderer.gl.getParameter(renderer.gl.MAX_TEXTURE_SIZE) });
         break;
       }
-      case "show": {
+      case "prepare": {
         if (!renderer) throw new Error("no renderer");
         clear();
         const { gl } = renderer;
@@ -280,13 +278,8 @@ scope.onmessage = ({ data: message }) => {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, message.page);
         message.page.close();
-        viewport = message.viewport;
-        showing = {
-          texture,
-          columns: Math.ceil(viewport.width / TILE_SIZE),
-          rows: Math.ceil(viewport.height / TILE_SIZE),
-          play: null,
-        };
+        const { columns, rows } = gridFor(message.viewport);
+        showing = { texture, viewport: message.viewport, columns, rows, play: null };
         // Answered from the frame that draws the capture, once it's on its way to the screen.
         scope.requestAnimationFrame((now) => {
           frame(now);
@@ -297,12 +290,6 @@ scope.onmessage = ({ data: message }) => {
       case "play": {
         if (!showing) throw new Error("nothing to play");
         showing.play = { id: message.id, start: null };
-        requestFrame();
-        break;
-      }
-      case "resize": {
-        // The grid keeps its tiles, which stretch with the viewport.
-        viewport = message.viewport;
         requestFrame();
         break;
       }

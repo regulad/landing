@@ -1,20 +1,15 @@
-// The main thread's handle on the tile transition's renderer: a <canvas> over the page whose
-// drawing tileOverlay.worker.ts does through an OffscreenCanvas.
+// The main thread's handle on the final overlay: a <canvas> over the page whose drawing
+// finalOverlay.worker.ts does through an OffscreenCanvas. It's prepared hidden, then uncovered in
+// one frame over the sleight overlay, which it matches pixel for pixel (tileGrid.ts).
 
-/** The window, in CSS pixels, and the device pixel ratio to draw at. */
-export interface Viewport {
-  width: number;
-  height: number;
-  dpr: number;
-}
+import type { Viewport } from "./tileGrid";
 
 export type ToWorker =
   | { type: "init"; canvas: OffscreenCanvas }
-  /** Draws `page` (a capture of the viewport) over the whole canvas, answered once it's drawn. */
-  | { type: "show"; id: number; page: ImageBitmap; viewport: Viewport }
-  /** Flips the shown capture away, answered once it's gone. */
+  /** Draws `page` (a capture of the viewport) as tiles at rest, answered once it's drawn. */
+  | { type: "prepare"; id: number; page: ImageBitmap; viewport: Viewport }
+  /** Turns the tiles away, answered once they're gone. */
   | { type: "play"; id: number }
-  | { type: "resize"; viewport: Viewport }
   | { type: "hide" };
 
 export type FromWorker =
@@ -25,15 +20,7 @@ export type FromWorker =
 /** Everything above the 1-minute mark is a renderer that stopped answering. */
 const REQUEST_TIMEOUT_MS = 60_000;
 
-/**
- * The whole window, scrollbars' strips included: the overlay covers exactly this, so a new page
- * without the old one's scrollbars can't show around the capture or stretch it.
- */
-export function currentViewport(): Viewport {
-  return { width: innerWidth, height: innerHeight, dpr: devicePixelRatio };
-}
-
-export class TileOverlay {
+export class FinalOverlay {
   static supported(): boolean {
     return typeof OffscreenCanvas !== "undefined" && "transferControlToOffscreen" in HTMLCanvasElement.prototype;
   }
@@ -50,13 +37,13 @@ export class TileOverlay {
 
   constructor(container: HTMLElement) {
     this.canvas = document.createElement("canvas");
-    this.canvas.className = "block";
+    this.canvas.className = "absolute left-0 top-0 block";
     this.canvas.hidden = true;
     this.canvas.setAttribute("aria-hidden", "true");
     container.append(this.canvas);
     const offscreen = this.canvas.transferControlToOffscreen();
 
-    this.worker = new Worker(new URL("./tileOverlay.worker.ts", import.meta.url), { type: "module" });
+    this.worker = new Worker(new URL("./finalOverlay.worker.ts", import.meta.url), { type: "module" });
     let resolveReady: (maxTextureSize: number) => void = () => {};
     this.ready = new Promise((resolve, reject) => {
       resolveReady = resolve;
@@ -74,13 +61,12 @@ export class TileOverlay {
           this.pending.delete(message.id);
           break;
         case "failed":
-          this.fail(new Error(`tile renderer: ${message.message}`));
+          this.fail(new Error(`final overlay: ${message.message}`));
           break;
       }
     };
-    this.worker.onerror = (event) => this.fail(new Error(`tile renderer: ${event.message}`));
+    this.worker.onerror = (event) => this.fail(new Error(`final overlay: ${event.message}`));
     this.post({ type: "init", canvas: offscreen }, [offscreen]);
-    window.addEventListener("resize", this.onResize);
   }
 
   /** The error that broke the renderer, after which this overlay should be replaced. */
@@ -88,14 +74,20 @@ export class TileOverlay {
     return this.failure;
   }
 
-  /** Covers `viewport` with `page`, a capture of it, resolving once the renderer has drawn it. */
-  async show(page: ImageBitmap, viewport: Viewport): Promise<void> {
-    this.fit(viewport);
-    this.canvas.hidden = false;
-    await this.request({ type: "show", id: this.nextId, page, viewport }, [page]);
+  /** Draws `page`, a capture of `viewport`, into the hidden canvas, resolving once it's drawn. */
+  async prepare(page: ImageBitmap, viewport: Viewport): Promise<void> {
+    const { width, height } = viewport;
+    this.canvas.style.width = `${width}px`;
+    this.canvas.style.height = `${height}px`;
+    await this.request({ type: "prepare", id: this.nextId, page, viewport }, [page]);
   }
 
-  /** Flips the shown page away, resolving once it's gone and the canvas is hidden again. */
+  /** Shows the prepared tiles, in one frame. */
+  uncover(): void {
+    this.canvas.hidden = false;
+  }
+
+  /** Turns the tiles away, resolving once they're gone and the canvas is hidden again. */
   async play(): Promise<void> {
     try {
       await this.request({ type: "play", id: this.nextId });
@@ -110,22 +102,9 @@ export class TileOverlay {
   }
 
   dispose(): void {
-    window.removeEventListener("resize", this.onResize);
     this.worker.terminate();
     this.canvas.remove();
-    this.fail(new Error("tile renderer disposed"));
-  }
-
-  private readonly onResize = () => {
-    if (this.failure) return;
-    const viewport = currentViewport();
-    this.fit(viewport);
-    this.post({ type: "resize", viewport });
-  };
-
-  private fit({ width, height }: Viewport): void {
-    this.canvas.style.width = `${width}px`;
-    this.canvas.style.height = `${height}px`;
+    this.fail(new Error("final overlay disposed"));
   }
 
   private post(message: ToWorker, transfer: Transferable[] = []): void {
@@ -137,7 +116,7 @@ export class TileOverlay {
     const { id } = message;
     this.nextId++;
     return new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => this.fail(new Error(`tile renderer didn't answer ${message.type}`)), REQUEST_TIMEOUT_MS);
+      const timeout = setTimeout(() => this.fail(new Error(`final overlay didn't answer ${message.type}`)), REQUEST_TIMEOUT_MS);
       this.pending.set(id, {
         resolve: () => {
           clearTimeout(timeout);

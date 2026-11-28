@@ -57,20 +57,25 @@ there's nothing for a version to name.
 ## The tile transition
 
 The clapboard's transition between `/` and `/play` lives in `src/components/ui/tileTransition/`, and each file's header
-comment says how its part works.
+comment says how its part works; `tileTransition.tsx`'s gives the sequence.
 
-- It's a capture held over the page, not a view transition. snapdom captures the part of the page in view, the overlay
-  holds that over the window while the router navigates, and once the new route commits the capture flips away in
-  tiles. The provider sits in the root layout, since the layout that starts the transition unmounts during it.
+- It's a capture held over the page, not a view transition. On the click, the sleight overlay (`sleightOverlay.ts`)
+  fades the tile grid's borders in over the live page, as plain DOM, while snapdom captures the page beneath it. The
+  final overlay (`finalOverlay.ts`) then takes its place in one frame, holds the capture while the router navigates,
+  and once the new route commits flips it away in tiles. Both overlays take the grid from `tileGrid.ts`, so they agree
+  to the device pixel, and the transition's sizes, colours and timing are tuned there. The provider sits in the root
+  layout, since the layout that starts the transition unmounts during it.
+- Resizing the window aborts the transition, leaving whichever page is beneath.
 - The tiles are drawn by a worker, on WebGL2 through an OffscreenCanvas: one instanced draw call a frame, whatever the
   tile count. The new route mounts during the reveal, and tsParticles starts with it on `/`, so a renderer on the main
   thread would drop frames. The DOM version this replaced animated an `outline` and a transform on one `<canvas>` per
   tile, about 1,600 at 2560×1440, and ran at about 10 fps.
 - React still starts a view transition for the navigation, because the new route group's layout mounts a
   `<ViewTransition>`; the provider's CSS for the `tiles` transition type makes it show the new state at once.
-- A canvas that paints beneath the rest of the page gets `data-tile-backdrop` on an ancestor (`TILE_BACKDROP`), as the
-  particle background does. The capture then copies its bitmap under snapdom's capture rather than serializing it, which
-  costs hundreds of milliseconds for a full-viewport canvas, and which snapdom 3.8.3 gets blank for tsParticles' canvas.
+- A canvas that paints beneath the rest of the page registers with the transition through `useTileBackdrop`, handing
+  it the canvas and a way to freeze and thaw it, as the particle background does. The transition freezes it for the
+  capture and copies its bitmap under snapdom's capture rather than serializing it, which costs hundreds of
+  milliseconds for a full-viewport canvas, and which snapdom 3.8.3 gets blank for tsParticles' canvas.
 - snapdom ships an agent skill, which `pnpm-workspace.yaml` denies.
 
 ## Sentry's files
