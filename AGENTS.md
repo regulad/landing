@@ -14,8 +14,8 @@ from `master`. [README.md](README.md) covers running it.
     imitates IE9's defaults with Tinos for Times New Roman and Cousine for Courier New.
   - Tailwind's theme families (`--font-sans`, `--font-serif`, `--font-mono` in `globals.css`) point at those faces, so
     its defaults for `<html>` and `code`, `kbd`, `samp` and `pre` don't reach for the device's fonts either.
-- **Speed.** The main thread is never blocked. Work that can't finish well inside a frame runs in a worker or is split
-  across frames.
+- **Speed.** The main thread is never blocked. The target is 240 Hz, which gives each turn of the main thread's loop a
+  budget of 1000 ms / 240 = 4.16̅ ms. Work that can't finish well inside that runs in a worker or is split across frames.
   - The site preloads liberally, so a transition never waits on loading: any delay in a transition is intentional, part
     of its design. Faces any page uses are declared in the root layout, so every page preloads them, and the clapboard
     prefetches its destination.
