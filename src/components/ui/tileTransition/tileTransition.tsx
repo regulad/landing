@@ -251,8 +251,9 @@ async function capture(
     // A page zoomed far out can have more device pixels than the GPU takes in one texture.
     dpr: Math.min(dpr, maxTextureSize / Math.max(width, height)),
     exclude: (element) => backdropCanvases.has(element),
-    // Yields to the page about every frame rather than cloning in one long task, at nearly the
-    // same total time, so the capture never blocks the main thread (AGENTS.md, "Goals").
+    // Yields to the page after each 16 ms or so of work rather than cloning in one long task, at
+    // nearly the same total time. The page runs at about 60 Hz while it captures, short of the
+    // 240 Hz target, which the transition accepts (AGENTS.md, "The tile transition").
     fast: false,
   });
 

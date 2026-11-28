@@ -73,6 +73,11 @@ comment says how its part works; `tileTransition.tsx`'s gives the sequence.
   to the device pixel, and the transition's sizes, colours and timing are tuned there. The provider sits in the root
   layout, since the layout that starts the transition unmounts during it.
 - Resizing the window aborts the transition, leaving whichever page is beneath.
+- The capture is the one stretch where the page falls short of the 240 Hz target, by choice: about 60 Hz beneath the
+  sleight overlay is enough for the effect. snapdom reads the DOM, so it runs on the main thread, and with `fast: false`
+  it yields once each slice has used up a 16 ms budget, which snapdom 3.8.3 doesn't let a caller lower; slices overrun
+  it to about 28 ms. On a production build at 1035×665, the click's own task took 2 ms, and the 384 ms from the click
+  to the final overlay held 130 ms of main-thread work in slices of up to 28 ms, none over 50 ms.
 - The tiles are drawn by a worker, on WebGL2 through an OffscreenCanvas: one instanced draw call a frame, whatever the
   tile count. The new route mounts during the reveal, and tsParticles starts with it on `/`, so a renderer on the main
   thread would drop frames. The DOM version this replaced animated an `outline` and a transform on one `<canvas>` per
