@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
   // Off, so next dev doesn't add its generic agent instructions to
   // AGENTS.md, which holds only this project's own notes.
   agentRules: false,
+
+  // Hostnames besides localhost that may use `next dev`'s own endpoints (HMR and the like), which
+  // Next.js blocks for other origins: ALLOWED_DEV_ORIGINS, comma-separated, such as the tailnet
+  // name `tailscale serve` puts in front of the dev server. Read from the environment so that no
+  // machine's name is written here.
+  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS?.split(","),
 };
 
 export default withSentryConfig(nextConfig, {
