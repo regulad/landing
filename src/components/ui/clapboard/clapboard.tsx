@@ -3,8 +3,8 @@
 import "./clapboard.css"
 import { cn } from "@/lib/utils"
 import { League_Spartan } from "next/font/google"
-import { PauseIcon, PlayIcon } from "@radix-ui/react-icons"
 import { useState } from "react"
+import { PAUSE, PLAY } from "./glyphs"
 
 const leagueSpartan = League_Spartan({
     subsets: ["latin"],
@@ -15,6 +15,7 @@ const leagueSpartan = League_Spartan({
 // It also mounts inert, so the clapboard the new page mounts beneath a still pointer stays down too.
 export function Clapboard({ doTransition, onIntent, playing, busy }: Readonly<{ doTransition: () => void, onIntent?: () => void, playing: boolean, busy: () => boolean }>) {
     const [inert, setInert] = useState(true);
+    const glyph = playing ? PAUSE : PLAY;
 
     return (
         <div
@@ -37,13 +38,11 @@ export function Clapboard({ doTransition, onIntent, playing, busy }: Readonly<{ 
                 <div className="seg-stripes-top" />
                 <div className="seg-stripes-bottom" />
             </div>
-            <PlayIcon className={
-                cn("stroke-white stroke-[4.5] size-5", playing && "opacity-0 aria-hidden")
-            } />
-            {
-                playing ?
-                <PauseIcon className="absolute stroke-white top-3 size-8" /> : null
-            }
+            <div className="size-7">
+                <svg viewBox={glyph.viewBox} aria-hidden="true" className="block size-full fill-current">
+                    <path d={glyph.d} />
+                </svg>
+            </div>
             <div>
                 {playing ? "Work" : "Play"}
             </div>
