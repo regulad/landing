@@ -1,14 +1,16 @@
 "use client";
 
-import React, { ViewTransition, useEffect, useRef } from "react";
+import React, { ViewTransition, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clapboard } from "../clapboard/clapboard";
 import { TILE_TRANSITION_TYPE, useTileTransition } from "../tileTransition/tileTransition";
 
-export function VTClapboardWrapper({ children, destination, text, classic = false }: Readonly<{ children: React.ReactNode, destination: string, text: string, classic?: boolean }>) {
+export function VTClapboardWrapper({ children, destination, classic = false }: Readonly<{ children: React.ReactNode, destination: string, classic?: boolean }>) {
     const router = useRouter();
     const tiles = useTileTransition();
     const page = useRef<HTMLDivElement>(null);
+    // From the click, the clapboard shows the side it's going to, as the new page's clapboard will.
+    const [leaving, setLeaving] = useState(false);
 
     // The clapboard isn't a <Link>, so nothing else prefetches where it goes.
     useEffect(() => {
@@ -18,11 +20,15 @@ export function VTClapboardWrapper({ children, destination, text, classic = fals
     return (
         <>
             <Clapboard
-                text={text}
-                playing={classic}
+                playing={leaving ? !classic : classic}
+                busy={tiles.isRunning}
                 onIntent={tiles.prepare}
                 doTransition={() => {
-                    if (page.current) tiles.navigate(destination, page.current);
+                    if (!page.current || tiles.isRunning()) return;
+                    setLeaving(true);
+                    // This clapboard is still mounted afterwards only if the transition was aborted
+                    // before it navigated, and then it's back on this side.
+                    void tiles.navigate(destination, page.current).then(() => setLeaving(false));
                 }}
             />
             <ViewTransition

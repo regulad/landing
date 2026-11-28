@@ -70,8 +70,13 @@ export interface TileBackdrop {
 interface TileTransition {
   /** Loads what a transition needs, on a sign that one is about to start. */
   prepare(): void;
-  /** Navigates to `destination`, turning away a capture of the part of `page` in view. */
-  navigate(destination: string, page: HTMLElement): void;
+  /**
+   * Navigates to `destination`, turning away a capture of the part of `page` in view. Settles, and
+   * never rejects, once the transition is over, whether it navigated or was aborted.
+   */
+  navigate(destination: string, page: HTMLElement): Promise<void>;
+  /** Whether a transition is under way: from the click until its tiles are gone. */
+  isRunning(): boolean;
   /** Adds a layer beneath the page, until the function it returns is called. */
   register(backdrop: RefObject<TileBackdrop | null>): () => void;
 }
@@ -309,13 +314,17 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
         };
       },
 
+      isRunning() {
+        return running.current;
+      },
+
       navigate(destination, page) {
-        if (running.current) return;
+        if (running.current) return Promise.resolve();
         const tiles = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : getFinalOverlay();
         const sleight = sleightOverlay.current;
         if (!tiles || !sleight) {
           router.push(destination);
-          return;
+          return Promise.resolve();
         }
 
         running.current = true;
@@ -342,7 +351,7 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
           sleight.style.pointerEvents = "none";
         };
 
-        void (async () => {
+        return (async () => {
           try {
             const prepared = within(
               (async () => tiles.prepare(await capture(page, viewport, await tiles.ready, frozen), viewport))(),
