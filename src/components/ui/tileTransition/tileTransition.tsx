@@ -34,6 +34,25 @@ const SILENCE_VIEW_TRANSITION = `
 
 /** How long the capture waits for the navigation to commit before it gives way. */
 const COMMIT_TIMEOUT_MS = 10_000;
+/** How long capturing and showing the page may take before the click navigates without them. */
+const CAPTURE_TIMEOUT_MS = 5_000;
+
+/** Rejects if `promise` hasn't settled within `ms`. */
+function within<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error(`${what} took over ${ms}ms`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timeout);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      },
+    );
+  });
+}
 
 interface TileTransition {
   /** Loads what a transition needs, on a sign that one is about to start. */
@@ -161,7 +180,13 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
         overlay.current = null;
       }
       if (!overlay.current && container.current && TileOverlay.supported()) {
-        overlay.current = new TileOverlay(container.current);
+        try {
+          overlay.current = new TileOverlay(container.current);
+        } catch (error) {
+          // The clapboard still navigates, without the tiles.
+          Sentry.captureException(error);
+          return null;
+        }
       }
       return overlay.current;
     };
@@ -185,7 +210,11 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
         void (async () => {
           try {
             const viewport = currentViewport();
-            await tiles.show(await capture(page, viewport, await tiles.ready), viewport);
+            await within(
+              (async () => tiles.show(await capture(page, viewport, await tiles.ready), viewport))(),
+              CAPTURE_TIMEOUT_MS,
+              "capturing the page",
+            );
             // Two frames for the capture to reach the screen before the page beneath it changes
             await nextFrame();
             await nextFrame();
@@ -202,7 +231,10 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
             else tiles.hide();
           } catch (error) {
             Sentry.captureException(error);
-            tiles.hide();
+            // Whatever failed may still finish later, so this overlay goes, and the next click
+            // makes a new one.
+            tiles.dispose();
+            if (overlay.current === tiles) overlay.current = null;
             if (location.pathname === origin) router.push(destination);
           } finally {
             onCommit.current = null;
