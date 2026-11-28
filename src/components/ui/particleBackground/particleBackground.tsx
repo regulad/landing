@@ -25,7 +25,7 @@ const options: ISourceOptions = {
     },
     opacity: 0,
   },
-  fpsLimit: 120,
+  fpsLimit: 240,
   interactivity: {
     events: {
       onClick: {
@@ -55,7 +55,7 @@ const options: ISourceOptions = {
     },
     links: {
       color: "#808080",
-      distance: 150,
+      distance: 40,
       enable: true,
       opacity: 0.5,
       width: 1,
@@ -74,7 +74,7 @@ const options: ISourceOptions = {
       density: {
         enable: true,
       },
-      value: 300,
+      value: 200,
     },
     opacity: {
       value: 0.7,

@@ -12,14 +12,14 @@ export interface Viewport {
 }
 
 /** A tile's target size, in CSS pixels; the grid rounds up to cover the viewport. */
-export const TILE_SIZE = 54;
+export const TILE_SIZE = 56;
 /** The width of the border inset into each tile, in CSS pixels. */
-export const BORDER_WIDTH = 4;
+export const BORDER_WIDTH = 5;
 /** #6666, the border's colour: grey 0x66 at alpha 0x66. */
 export const BORDER_GREY = 0x66;
 export const BORDER_ALPHA = 0x66 / 0xff;
 /** How long the sleight overlay takes to fade the borders in, in milliseconds. */
-export const BORDER_FADE_MS = 300;
+export const BORDER_FADE_MS = 350;
 /** The borders' fade-in curve: a steep ease-out, chosen by eye, so they land at once and settle. */
 export const BORDER_FADE_EASING = "cubic-bezier(0.16, 1, 0.3, 1)";
 
