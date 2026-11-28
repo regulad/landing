@@ -25,12 +25,12 @@ export const BORDER_FADE_EASING = "cubic-bezier(0.16, 1, 0.3, 1)";
 /** The delay between one diagonal of tiles and the next as they turn away, in milliseconds. */
 export const STAGGER_MS = 10;
 /** How long each tile takes to turn away, in milliseconds. */
-export const FLIP_MS = 400;
+export const FLIP_MS = 350;
 /**
  * How far, either way, a tile's start strays from its diagonal's, in milliseconds. Each tile's
  * share is fixed, from a hash of its position (finalOverlay.worker.ts).
  */
-export const JITTER_MS = 30;
+export const JITTER_MS = 40;
 
 export interface Grid {
   columns: number;
