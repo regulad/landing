@@ -10,23 +10,24 @@
 // texture and one draw call, which a wrapper such as twgl.js or OGL would add a dependency to
 // without removing any of.
 //
-// The look is the one the DOM version had, where every tile was a <canvas> animated with the Web
-// Animations API (src/components/ui/vtwrapper/vtwrapper.tsx as of fb2c345). Tiles are 48px. The tile at diagonal index k = column + row grows a 3px #6666 outline over 200ms from
-// 5k ms, then turns 90° about the (-1, 1, 0) axis under perspective(1000px) over 400ms from
-// 10k + 200 ms, since its second delay counted from the end of its first animation. Both
-// animations ease out. Tiles are drawn in the DOM version's order, column by column, so a later
-// tile covers an earlier tile's outline exactly as it did there.
+// The motion is the one the DOM version had, where every tile was a <canvas> animated with the Web
+// Animations API (src/components/ui/vtwrapper/vtwrapper.tsx as of fb2c345), with its tiles grown
+// from 48px to 64px and its outline from 3px to 6px. The tile at diagonal index k = column + row
+// grows a #6666 outline over 200ms from 5k ms, then turns 90° about the (-1, 1, 0) axis under
+// perspective(1000px) over 400ms from 10k + 200 ms, since its second delay counted from the end of
+// its first animation. Both animations ease out. Tiles are drawn in the DOM version's order,
+// column by column, so a later tile covers an earlier tile's outline exactly as it did there.
 
 import type { FromWorker, ToWorker, Viewport } from "./tileOverlay";
 
 /** A tile's target size, in CSS pixels; the grid rounds up to cover the viewport. */
-const TILE_SIZE = 48;
+const TILE_SIZE = 64;
 /** The delay between one diagonal of tiles and the next, in ms. */
 const STAGGER_MS = 5;
 const OUTLINE_MS = 200;
 const FLIP_MS = 400;
 /** The outline's width at its end, in CSS pixels. */
-const OUTLINE_WIDTH = 3;
+const OUTLINE_WIDTH = 6;
 /** #6666, the outline's colour at its end: grey 0x66 at alpha 0x66. */
 const OUTLINE_GREY = 0x66 / 0xff;
 const OUTLINE_ALPHA = 0x66 / 0xff;
