@@ -7,8 +7,12 @@
  * Only applies when html or another element has id htmlSurrogate and body has id bodySurrogate, this enables ot to work over an existing reset style
  */
 
-/* Import classic fonts that old browsers used; PW note: this font is not available through next fonts */
-@import url('https://fonts.googleapis.com/css2?family=Times+New+Roman:wght@400;700&display=swap');
+/* No web font for Times New Roman. next/font doesn't offer it, and the Google Fonts URL this file
+   once imported serves Monotype's licensed Times New Roman only to localhost and requests without
+   a referrer: pages on any other site get a 403, so the import never loaded in production, and
+   client-side navigation to these pages rejected on it. The font stacks below use the system's
+   Times New Roman, then Times; fontconfig substitutes a metric-compatible face where neither is
+   installed. */
 
 /* Basic document styling - only when html has "classic" class */
 #htmlSurrogate:not(.immune):not(.immune *) {
