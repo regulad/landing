@@ -7,22 +7,20 @@
  * Only applies when html or another element has id htmlSurrogate and body has id bodySurrogate, this enables ot to work over an existing reset style
  */
 
-/* No web font for Times New Roman. next/font doesn't offer it, and the Google Fonts URL this file
-   once imported serves Monotype's licensed Times New Roman only to localhost and requests without
-   a referrer: pages on any other site get a 403, so the import never loaded in production, and
-   client-side navigation to these pages rejected on it. The font stacks below use the system's
-   Times New Roman, then Times; fontconfig substitutes a metric-compatible face where neither is
-   installed. */
+/* Faces: Tinos and Cousine, metric-compatible with IE9's Times New Roman and Courier New, which
+   the (play) layout loads through next/font and defines as --font-tinos and --font-cousine on
+   #htmlSurrogate. They're served by the site, so these pages don't depend on the device having
+   either font (AGENTS.md, "Goals"). */
 
 /* Basic document styling - only when html has "classic" class */
 #htmlSurrogate:not(.immune):not(.immune *) {
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
     font-size: 16px !important;
     line-height: 1.2 !important;
 }
 
 #htmlSurrogate #bodySurrogate:not(.immune):not(.immune *) {
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
     font-size: 16px !important;
     line-height: 1.2 !important;
     color: black !important;
@@ -35,48 +33,48 @@
     font-size: 2em !important;
     font-weight: bold !important;
     margin: 0.67em 0 !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 #htmlSurrogate h2:not(.immune):not(.immune *) {
     font-size: 1.5em !important;
     font-weight: bold !important;
     margin: 0.75em 0 !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 #htmlSurrogate h3:not(.immune):not(.immune *) {
     font-size: 1.17em !important;
     font-weight: bold !important;
     margin: 0.83em 0 !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 #htmlSurrogate h4:not(.immune):not(.immune *) {
     font-size: 1em !important;
     font-weight: bold !important;
     margin: 1.12em 0 !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 #htmlSurrogate h5:not(.immune):not(.immune *) {
     font-size: 0.83em !important;
     font-weight: bold !important;
     margin: 1.5em 0 !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 #htmlSurrogate h6:not(.immune):not(.immune *) {
     font-size: 0.75em !important;
     font-weight: bold !important;
     margin: 1.67em 0 !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 /* Paragraphs and text - only when html has "classic" class */
 #htmlSurrogate p:not(.immune):not(.immune *) {
     margin: 1em 0 !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
     font-size: inherit !important;
     line-height: 1.2 !important;
 }
@@ -85,7 +83,7 @@
 #htmlSurrogate div:not(.immune):not(.immune *),
 #htmlSurrogate span:not(.immune):not(.immune *),
 #htmlSurrogate text:not(.immune):not(.immune *) {
-    font-family: "Times New Roman", Times, serif;
+    font-family: var(--font-tinos);
 }
 
 /* Classic web links - only when html has "classic" class */
@@ -114,7 +112,7 @@
 #htmlSurrogate ol:not(.immune):not(.immune *) {
     margin: 1em 0 !important;
     padding-left: 40px !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 #htmlSurrogate ul {
@@ -128,14 +126,14 @@
 #htmlSurrogate li:not(.immune):not(.immune *) {
     margin: 0 !important;
     padding: 0 !important;
-    font-family: "Times New Roman", Times, serif;
+    font-family: var(--font-tinos);
 }
 
 /* Tables with classic spacing - only when html has "classic" class */
 #htmlSurrogate table:not(.immune):not(.immune *) {
     border-spacing: 2px !important;
     border-collapse: separate !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
     font-size: inherit !important;
 }
 
@@ -144,7 +142,7 @@
     padding: 1px !important;
     text-align: left !important;
     vertical-align: top !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 #htmlSurrogate th {
@@ -161,7 +159,7 @@
 #htmlSurrogate button:not(.immune):not(.immune *),
 #htmlSurrogate select:not(.immune):not(.immune *),
 #htmlSurrogate textarea:not(.immune):not(.immune *) {
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
     font-size: inherit !important;
 }
 
@@ -222,13 +220,13 @@
 /* Blockquote - only when html has "classic" class */
 #htmlSurrogate blockquote:not(.immune):not(.immune *) {
     margin: 1em 40px !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 /* Preformatted text - use classic monospace - only when html has "classic" class */
 #htmlSurrogate pre,
 #htmlSurrogate code {
-    font-family: "Courier New", Courier, monospace !important;
+    font-family: var(--font-cousine) !important;
 }
 
 #htmlSurrogate pre {
@@ -245,17 +243,17 @@
 /* Definition lists - only when html has "classic" class */
 #htmlSurrogate dl:not(.immune):not(.immune *) {
     margin: 1em 0 !important;
-    font-family: "Times New Roman", Times, serif !important;
+    font-family: var(--font-tinos) !important;
 }
 
 #htmlSurrogate dt:not(.immune):not(.immune *) {
     font-weight: bold !important;
-    font-family: "Times New Roman", Times, serif;
+    font-family: var(--font-tinos);
 }
 
 #htmlSurrogate dd:not(.immune):not(.immune *) {
     margin-left: 40px !important;
-    font-family: "Times New Roman", Times, serif;
+    font-family: var(--font-tinos);
 }
 
 /* Ensure block elements display properly - only when html has "classic" class */
@@ -267,11 +265,11 @@
 #htmlSurrogate header:not(.immune):not(.immune *),
 #htmlSurrogate footer:not(.immune):not(.immune *) {
     display: block !important;
-    font-family: "Times New Roman", Times, serif;
+    font-family: var(--font-tinos);
 }
 
 /* Small text - only when html has "classic" class */
 #htmlSurrogate small:not(.immune):not(.immune *) {
     font-size: 0.83em !important;
-    font-family: "Times New Roman", Times, serif;
+    font-family: var(--font-tinos);
 }

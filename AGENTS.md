@@ -3,6 +3,16 @@
 This repository is the source of Parker Wahle's homepage at regulad.net, a Next.js site that Vercel builds and deploys
 from `master`. [README.md](README.md) covers running it.
 
+## Goals
+
+- **Reproducibility.** The site renders identically on any standards-compliant browser, whatever the visitor's device has
+  installed. Nothing it draws may depend on which entry of a font stack, or any other fallback list, the device happens
+  to have.
+  - Every face is served by the site itself, through next/font. A fallback in a `font-family` only covers the moment
+    before the site's own face loads; it is never what a page is meant to look like.
+  - A page that imitates a system's look uses an open face with the same metrics in place of the system font. `/play`
+    imitates IE9's defaults with Tinos for Times New Roman and Cousine for Courier New.
+
 ## Domains
 
 - The site is served at `regulad.net`. regulad/homelab's Cloudflare `redirect` Worker sends `www.regulad.net`,

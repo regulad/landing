@@ -1,7 +1,15 @@
 import Link from "next/link";
+import { Cousine, Tinos } from "next/font/google";
+import { clsx } from "clsx";
 import "./classic.css";
 import "./classicAddendum.css"
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
+
+// IE9's default faces were Times New Roman and Courier New, which only some devices have. Tinos
+// and Cousine match their metrics, and next/font serves them from the site, so these pages render
+// the same everywhere (AGENTS.md, "Goals"). classic.css uses them through these variables.
+const tinos = Tinos({ subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"], variable: "--font-tinos" });
+const cousine = Cousine({ subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"], variable: "--font-cousine" });
 
 export default function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
     // we treat htmlSurrogate the same as an html for the purpose of applying the IE9 style after the style reset
@@ -9,7 +17,7 @@ export default function Layout({children}: Readonly<{ children: React.ReactNode;
         <>
             <VTClapboardWrapper text="Work" destination="/" classic>
                 <main lang="en" className="mb-32">
-                    <div id="htmlSurrogate">
+                    <div id="htmlSurrogate" className={clsx(tinos.variable, cousine.variable)}>
                         <div id="bodySurrogate">
                             <nav>
                                 <span className="text-2xl">
