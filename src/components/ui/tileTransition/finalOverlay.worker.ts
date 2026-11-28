@@ -14,24 +14,32 @@
 // (tileGrid.ts), so the final overlay can replace it in one frame unnoticed. The motion is the DOM
 // version's (src/components/ui/vtwrapper/vtwrapper.tsx as of fb2c345) without its outline phase:
 // the tile at diagonal index k = column + row turns 90° about the (-1, 1, 0) axis under
-// perspective(1000px) over 400ms from 10k ms, easing out. Tiles are drawn column by column, so a
-// later tile covers an earlier one where a turning tile overlaps its neighbour, as in the DOM
-// version.
+// perspective(1000px) over FLIP_MS from STAGGER_MS × k, easing out. Unlike the DOM version's, each
+// tile then starts up to JITTER_MS sooner or later, by a fixed amount from its position (all three
+// in tileGrid.ts). Tiles are drawn column by column, so a later tile covers an earlier one where a
+// turning tile overlaps its neighbour, as in the DOM version.
 
-import { BORDER_ALPHA, BORDER_GREY, borderPixels, devicePixels, gridFor, type Viewport } from "./tileGrid";
+import {
+  BORDER_ALPHA,
+  BORDER_GREY,
+  FLIP_MS,
+  JITTER_MS,
+  STAGGER_MS,
+  borderPixels,
+  devicePixels,
+  gridFor,
+  type Viewport,
+} from "./tileGrid";
 import type { FromWorker, ToWorker } from "./finalOverlay";
 
-/** The delay between one diagonal of tiles and the next, in ms. */
-const STAGGER_MS = 10;
-const FLIP_MS = 400;
 /** The distance of perspective(), in CSS pixels, from each tile's centre. */
 const PERSPECTIVE = 1000;
 /** CSS's `ease-out`, cubic-bezier(0, 0, 0.58, 1), as CSS Easing Functions Level 1 defines it. */
 const EASE_OUT = [0, 0, 0.58, 1] as const;
 
-/** How long a reveal lasts on a grid of this size. */
+/** How long a reveal lasts on a grid of this size, at most: until the last diagonal's latest tile has turned. */
 function duration(columns: number, rows: number): number {
-  return STAGGER_MS * (columns + rows - 2) + FLIP_MS;
+  return STAGGER_MS * (columns + rows - 2) + JITTER_MS + FLIP_MS;
 }
 
 const glsl = (n: number) => n.toFixed(6);
@@ -67,6 +75,18 @@ float ease(float x) {
   return 3.0 * u * u * t * p.y + 3.0 * u * t * t * p.w + t * t * t;
 }
 
+// lowbias32, a 32-bit integer hash from Chris Wellons' hash-prospector (its README at ddb158c,
+// public domain under the Unlicense). Integer arithmetic is exact on every GPU, so every device
+// gets the same delays, where the usual fract(sin(...)) varies with the GPU's sin().
+uint hash(uint x) {
+  x ^= x >> 16;
+  x *= 0x7feb352du;
+  x ^= x >> 15;
+  x *= 0x846ca68bu;
+  x ^= x >> 16;
+  return x;
+}
+
 // rotate3d() as CSS Transforms 2 defines it, by Rodrigues' formula.
 vec3 rotate(vec3 v, vec3 axis, float angle) {
   float c = cos(angle);
@@ -81,8 +101,11 @@ void main() {
   vec2 centre = (lo + hi) * 0.5;
   vec2 halfTile = (hi - lo) * 0.5;
 
-  float k = float(column + row);
-  float flip = ease(clamp((u_time - ${glsl(STAGGER_MS)} * k) / ${glsl(FLIP_MS)}, 0.0, 1.0));
+  // The tile's share of the jitter, in [-1, 1]: the hash's top 16 bits, which a float holds exactly.
+  float jitter = float(hash(uint(column) | (uint(row) << 16)) >> 16) / 65535.0 * 2.0 - 1.0;
+  // Never before the reveal begins, so no tile has turned part of the way on its first frame
+  float start = max(0.0, ${glsl(STAGGER_MS)} * float(column + row) + ${glsl(JITTER_MS)} * jitter);
+  float flip = ease(clamp((u_time - start) / ${glsl(FLIP_MS)}, 0.0, 1.0));
 
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec2 local = (corner * 2.0 - 1.0) * halfTile;
