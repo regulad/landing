@@ -8,9 +8,9 @@
  */
 
 /* Faces: Tinos and Cousine, metric-compatible with IE9's Times New Roman and Courier New, which
-   the (play) layout loads through next/font and defines as --font-tinos and --font-cousine on
-   #htmlSurrogate. They're served by the site, so these pages don't depend on the device having
-   either font (AGENTS.md, "Goals"). */
+   the root layout loads through next/font and defines as --font-tinos and --font-cousine. They're
+   served by the site, so these pages don't depend on the device having either font (AGENTS.md,
+   "Goals"). */
 
 /* Basic document styling - only when html has "classic" class */
 #htmlSurrogate:not(.immune):not(.immune *) {

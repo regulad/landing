@@ -12,6 +12,12 @@
 }
 
 @theme {
+  /* The site's own faces (layout.tsx), in place of Tailwind's system font stacks, which preflight
+     also uses for <html> and for code, kbd, samp and pre (AGENTS.md, "Goals"). */
+  --font-sans: var(--font-libre_franklin);
+  --font-serif: var(--font-tinos);
+  --font-mono: var(--font-cousine);
+
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));

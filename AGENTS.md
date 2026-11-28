@@ -12,6 +12,8 @@ from `master`. [README.md](README.md) covers running it.
     before the site's own face loads; it is never what a page is meant to look like.
   - A page that imitates a system's look uses an open face with the same metrics in place of the system font. `/play`
     imitates IE9's defaults with Tinos for Times New Roman and Cousine for Courier New.
+  - Tailwind's theme families (`--font-sans`, `--font-serif`, `--font-mono` in `globals.css`) point at those faces, so
+    its defaults for `<html>` and `code`, `kbd`, `samp` and `pre` don't reach for the device's fonts either.
 
 ## Domains
 
