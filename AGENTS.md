@@ -362,6 +362,11 @@ the pages, and the clapboard hides on any page without a counterpart.
      100 Mbit/s. A 2.93 MB card has 3.67 s to be drawn in.
   4. `cardResponse` warns when the time from the handler's start until the card is encoded, plus that estimate,
      reaches the limit. A cold start, before the handler runs, isn't counted.
+- **Production draws a card about 4 times as slowly as Parker's development machine** (Parker, 2026-11-29), so a time
+  measured locally is multiplied by 4 before it's held against the budget; the network's share isn't. Measured
+  2026-11-29 on `/`'s card as WebP: 36.6–37.2 s on production (`iad1`, each drawn for a query string its CDN hadn't
+  seen, less the 0.15 s a cached copy took) against 10.3–10.4 s on `next dev` locally, about 3.6 times, which Parker
+  rounded to 4.
 - **How a card gets under its size, by Parker's decision:** the canvas stays 1200 × 630, which every scalar here is
   tuned for (`PAGE_SCALE`, `TEXEL_PIXELS`, the fades' and holds' timing), so the pages and the portal are always drawn
   at that size, and whatever makes a card smaller happens after they're drawn, on the frames or in encoding them. What
