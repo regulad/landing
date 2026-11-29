@@ -203,7 +203,7 @@
     border-color: var(--classic-border-outset) !important;
     padding: 2px 6px !important;
     background-color: #eeeeee !important;
-    cursor: pointer !important;
+    cursor: var(--xp-cursor-pointer) !important;
     border-radius: 0 !important;
 }
 

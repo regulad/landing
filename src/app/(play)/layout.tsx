@@ -3,6 +3,10 @@ import { Fragment } from "react";
 import { navLinks } from "@/lib/content";
 import "./classic.css";
 import "./classicAddendum.css"
+// Windows XP's default cursors as --xp-cursor-* custom properties, set only while a play page is showing:
+// classicAddendum.css's rules use them, and so do the clapboard and the busy cursor (tileTransition.tsx), which fall
+// back to the device's cursors on the work side.
+import "./xpCursors.css";
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
 import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";

@@ -69,7 +69,9 @@ const SILENCE_VIEW_TRANSITION = `
 const RUNNING_ATTRIBUTE = "data-tile-transition";
 
 // While a transition runs, or any other navigation (navigationBusy.ts), or a play page loads over
-// the modem (modemLoad.tsx), the whole site shows the busy cursor, both sides and the clapboard alike. It's !important in a layer of its own: an
+// the modem (modemLoad.tsx), the whole site shows the busy cursor, both sides and the clapboard alike: XP's
+// hourglass while a play page is showing, the only time (play)/xpCursors.css sets --xp-cursor-wait, and the
+// device's own on the work side. It's !important in a layer of its own: an
 // !important in a layer beats every !important outside one, whatever their specificity, as
 // classic.css's `#htmlSurrogate button` is.
 const BUSY_CURSOR = `
@@ -80,7 +82,7 @@ const BUSY_CURSOR = `
   :root[${NAVIGATING_ATTRIBUTE}] *,
   :root[${MODEM_ATTRIBUTE}],
   :root[${MODEM_ATTRIBUTE}] * {
-    cursor: wait !important;
+    cursor: var(--xp-cursor-wait, wait) !important;
   }
 }
 `;

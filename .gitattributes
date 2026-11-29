@@ -1,3 +1,6 @@
 # LF everywhere, in the index and the working tree, whatever the cloning machine's core.autocrlf: LICENSE.md stays
 # byte-identical to the FSF's copy.
 * text=auto eol=lf
+
+# Written once by scripts/xpCursors.ts: GitHub collapses it in diffs and leaves it out of the language statistics.
+src/app/(play)/xpCursors.css linguist-generated

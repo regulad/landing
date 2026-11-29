@@ -1,6 +1,23 @@
+/* Windows XP's default cursors (xpCursors.css) in place of the device's, on the play side only. The arrow is set on
+   the document while a play page is in it, so the whole page has it, margins included. classic.css gives buttons
+   the hand. */
+:root:has(#htmlSurrogate) {
+    cursor: var(--xp-cursor-default);
+}
+
+#htmlSurrogate a:any-link,
+#htmlSurrogate [role="button"]:not(:disabled) {
+    cursor: var(--xp-cursor-pointer);
+}
+
+#htmlSurrogate input:not(:disabled, [type="button"], [type="submit"], [type="reset"], [type="image"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+#htmlSurrogate textarea:not(:disabled) {
+    cursor: var(--xp-cursor-text);
+}
+
 .tooltip-span {
     border-bottom: 1px dotted #333;
-    cursor: help;
+    cursor: var(--xp-cursor-help);
 }
 
 /* The play layout's text, everything in its body but the rules: a column no wider than Tailwind's
