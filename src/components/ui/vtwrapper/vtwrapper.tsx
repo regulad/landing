@@ -2,6 +2,7 @@
 
 import React, { ViewTransition, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { devPrefetch, useDevPrefetchLinksInView } from "@/lib/devPrefetch";
 import { useVisitedLinks } from "@/lib/visitedLinks";
 import { Clapboard } from "../clapboard/clapboard";
 import { TILE_TRANSITION_TYPE, useTileTransition, useTileTransitionBusy } from "../tileTransition/tileTransition";
@@ -26,10 +27,14 @@ export function VTClapboardWrapper({ children, classic = false }: Readonly<{ chi
     // From the start, the clapboard shows the side it's going to, as the new page's clapboard will.
     const [leaving, setLeaving] = useState(false);
 
-    // The clapboard isn't a <Link>, so nothing else prefetches where it goes.
+    // The clapboard isn't a <Link>, so nothing else prefetches where it goes. Under next dev,
+    // router.prefetch() does nothing, so devPrefetch stands in for it, and for <Link>'s own.
     useEffect(() => {
-        if (destination) router.prefetch(destination);
+        if (!destination) return;
+        router.prefetch(destination);
+        devPrefetch(destination);
     }, [router, destination]);
+    useDevPrefetchLinksInView(page);
 
     // The transition starts this clapboard's transition, on its click or when one queued during the
     // last transition is due.
