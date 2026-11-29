@@ -78,6 +78,9 @@ from `master`. [README.md](README.md) covers running it.
   load.
 - `src/lib/minecraftPortal.ts`, which generates Minecraft's nether portal texture, is AGPL like the rest of the code. It
   ports the Minecraft Wiki's recreation of Mojang's generator, and its comments credit both.
+- Mojang's obsidian and cobblestone textures, which `/_github`'s card has a border of, are under none of these licences
+  either. `src/lib/og/obsidianBorder.ts` fetches them from the Minecraft Wiki as the card is drawn, and the wiki's
+  page for each file marks it "copyright Mojang Studios" (checked 2026-11-29). The repository holds no copy of them.
 
 ## regulad/brand
 
@@ -243,10 +246,22 @@ the pages, and the clapboard hides on any page without a counterpart.
 - A paired page's `opengraph-image.tsx` is an animation (`src/lib/og/portalCard.ts`, whose header comment gives the
   details): the page, then Minecraft's nether portal (`src/lib/minecraftPortal.ts`) in motion, then its counterpart on
   the other side, and back the same way, so the loop has no seam. Frame 0 is the page itself, for the sites that show
-  only an animation's first frame. `/_github` serves `/`'s card at a fixed address for the README; its folder is
-  `%5Fgithub`, since a folder starting with `_` is private to the App Router. Its `?mode=light` or `?mode=dark` draws
-  the pages in that scheme (dark, as every card, without one; 400 for anything else), for a `<picture>`'s
-  `prefers-color-scheme` sources. It's the only card whose scheme can be chosen.
+  only an animation's first frame. `/_github` serves `/`'s card at a fixed address for regulad/regulad's README; its
+  folder is `%5Fgithub`, since a folder starting with `_` is private to the App Router. Its `?mode=light` or
+  `?mode=dark` draws the pages in that scheme (dark, as every card, without one; 400 for anything else), for a
+  `<picture>`'s `prefers-color-scheme` sources. It's the only card whose scheme can be chosen.
+- `/_github`'s card alone has a border (`src/lib/og/obsidianBorder.ts`): a nether portal's frame of Minecraft's
+  obsidian, a block thick, with cobblestone in the corners. The card inside is drawn at 1200 × 630, as every card is,
+  and left whole, so the image is 1392 × 822: as WebP, 2.93 MB dark and 2.94 MB light (2026-11-29), and as the GIF,
+  halved, 2.57 MB. Each edge of the border is the next whole number of blocks up from the
+  card's edge, squashed with nearest-neighbour along it to fit exactly. Parker chose that over stretching one block
+  fewer, and over scaling the card, cropping it, or repeating rows of it in seams to fit whole blocks (2026-11-29).
+  `TEXEL_PIXELS` sets the blocks' size, 48 pixels as regulad/regulad's README shows the card, at half size, which
+  Parker tunes by eye.
+- The border's textures come from the Minecraft Wiki through undici's HTTP cache (`interceptors.cache` with a
+  `MemoryCacheStore`), in the server's memory, so the wiki isn't asked for them each time a card is drawn: with the
+  wiki's `s-maxage=86400`, an instance asks at most once a day, and then only whether they've changed. Parker asked for
+  a caching client rather than a cache of our own.
 - The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
   page's HTML, which jsdom parses, and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them,
   with their fonts. jsdom replaced htmlparser2 once the modem load needed a standard DOM to count bytes on.

@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import Negotiator from "negotiator";
 import { minecraftPortal, PORTAL_FRAME_SIZE, PORTAL_FRAMES } from "@/lib/minecraftPortal";
 import { AnimationWriter, CARD_TYPES, type CardFormat } from "./animation";
+import type { Bordering } from "./obsidianBorder";
 import { loadPage, requestOrigin, type ColorScheme, type Page } from "./pageImage";
 
 // The OpenGraph card of a page paired with one on the other side (the clapboard's pairs,
@@ -22,7 +23,9 @@ import { loadPage, requestOrigin, type ColorScheme, type Page } from "./pageImag
 // card starts and ends on it whole.
 //
 // The pages are drawn dark (CARD_COLOR_SCHEME), as a browser preferring dark shows them; only
-// /_github takes another scheme, by its ?mode.
+// /_github takes another scheme, by its ?mode. /_github's card alone has a border too, drawn around
+// it (obsidianBorder.ts), which makes the image bigger than OG_SIZE: the card inside is drawn as
+// every card is.
 //
 // It's drawn when it's first asked for, from the deployment answering, since the pages it shows
 // only exist once that deployment is serving them, and Vercel's CDN keeps it for the rest of the
@@ -162,23 +165,33 @@ export function notAcceptable(formats: readonly CardFormat[]): Response {
  */
 const CARD_FORMATS: readonly CardFormat[] = ["webp", "gif", "png", "jpeg"];
 
+/** How a card is drawn, besides which pages it's between. */
+export interface CardOptions {
+    /** The pages are drawn as a browser preferring this scheme shows them: CARD_COLOR_SCHEME unless given. */
+    readonly colorScheme?: ColorScheme;
+    /** A border to draw around the card, outside OG_SIZE: /_github's obsidianBorder. */
+    readonly border?: Bordering;
+}
+
 /**
- * The card from the page at path `from` to the page at path `to` (portalCard), drawn as a browser
- * preferring `colorScheme` shows them, as a response in the format this request takes best of
- * CARD_FORMATS. `what` names it in a warning.
+ * The card from the page at path `from` to the page at path `to` (portalCard), drawn as `options`
+ * say, as a response in the format this request takes best of CARD_FORMATS. `what` names it in a
+ * warning.
  */
-export async function portalCardResponse(from: string, to: string, what: string, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Response> {
+export async function portalCardResponse(from: string, to: string, what: string, options?: CardOptions): Promise<Response> {
     const format = await acceptedFormat(CARD_FORMATS);
     if (!format) return notAcceptable(CARD_FORMATS);
-    return cardResponse(await portalCard(await requestOrigin(), from, to, format, colorScheme), `${what} (${format})`, format);
+    return cardResponse(await portalCard(await requestOrigin(), from, to, format, options), `${what} (${format})`, format);
 }
 
 /**
  * The card from the page at path `from` through the portal to the page at path `to` and back, as
  * a looping animation in `format`, both pages drawn as the site at `origin` serves them to a
- * browser preferring `colorScheme`.
+ * browser preferring `colorScheme`, in `border` if it's given.
  */
-export async function portalCard(origin: string, from: string, to: string, format: CardFormat, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Buffer> {
+export async function portalCard(origin: string, from: string, to: string, format: CardFormat, { colorScheme = CARD_COLOR_SCHEME, border }: CardOptions = {}): Promise<Buffer> {
+    // The border first, so that if it fails, no pages have been loaded that would need closing.
+    const bordered = await border?.(OG_SIZE);
     const [start, end] = await Promise.all([
         loadPage(origin, from, OG_SIZE, PAGE_SCALE, TICK_MS, { colorScheme }),
         loadPage(origin, to, OG_SIZE, PAGE_SCALE, TICK_MS, { overModem: true, colorScheme }),
@@ -186,8 +199,10 @@ export async function portalCard(origin: string, from: string, to: string, forma
     try {
         const paintPortal = portalPainter();
         // Each frame is drawn into this one buffer, and the writer keeps a compressed copy (animation.ts).
-        const writer = new AnimationWriter(OG_SIZE.width, OG_SIZE.height);
+        const writer = new AnimationWriter(bordered?.width ?? OG_SIZE.width, bordered?.height ?? OG_SIZE.height);
         const frame = Buffer.alloc(FRAME_BYTES);
+        /** Adds `card`, a frame of the card, in the border if it has one, shown for `delayMs`. */
+        const add = (card: Buffer, delayMs: number) => writer.add(bordered ? bordered.around(card) : card, delayMs);
         // The portal keeps turning from one passage to the next, as one portal would.
         let tick = 0;
 
@@ -201,13 +216,13 @@ export async function portalCard(origin: string, from: string, to: string, forma
             paintPortal(tick++, frame);
             if (!delayMs) return;
             mix(frame, page, amount);
-            await writer.add(frame, delayMs);
+            await add(frame, delayMs);
         };
         /** `page` alone until it's in, a frame a tick, then for HOLD_MS. */
         const hold = async (page: Page) => {
-            while (page.loading) await writer.add(await page.next(), TICK_MS);
-            if (!page.animated) return writer.add(await page.next(), HOLD_MS);
-            for (let step = 0; step < HOLD_MS / TICK_MS; step++) await writer.add(await page.next(), TICK_MS);
+            while (page.loading) await add(await page.next(), TICK_MS);
+            if (!page.animated) return add(await page.next(), HOLD_MS);
+            for (let step = 0; step < HOLD_MS / TICK_MS; step++) await add(await page.next(), TICK_MS);
         };
         /**
          * From page `here` into the portal, and out of it into the page whose frames `arriving`
@@ -219,7 +234,7 @@ export async function portalCard(origin: string, from: string, to: string, forma
             for (let step = 0; step < PORTAL_TICKS; step++) {
                 paintPortal(tick++, frame);
                 const delayMs = shownMs(step, PORTAL_TICKS);
-                if (delayMs) await writer.add(frame, delayMs);
+                if (delayMs) await add(frame, delayMs);
             }
             for (let step = 0; step < FADE_TICKS; step++) await through(await arriving(), (FADE_TICKS - step) / (FADE_TICKS + 1), shownMs(step, FADE_TICKS));
         };
