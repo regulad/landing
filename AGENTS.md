@@ -101,7 +101,8 @@ from `master`. [README.md](README.md) covers running it.
   document order as their bytes arrive at `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`):
   an element once its start tag has, text once all of it has. The head counts from the link's click, so the time the
   navigation really takes is spent within it, rather than added: it's a minimum. Once the next node is below the
-  viewport, the rest snaps in; a resize, or a scroll the visitor makes, ends it at once.
+  viewport, the rest snaps in; a resize, a scroll the visitor makes, or the clapboard's tile transition starting ends
+  it at once.
 - Images download as Netscape's did, each from the moment its tag arrives, sharing the line evenly with the HTML and with
   each other, so text slows while they come in. There's no connection limit, though Netscape's was 4. Whatever its real
   format, an image's bytes are a baseline JPEG's of its size (`jpegBytes`, whose constants say what they were measured
@@ -215,6 +216,10 @@ the pages, and the clapboard hides on any page without a counterpart.
   it the canvas and a way to freeze and thaw it, as the particle background does. The transition freezes it for the
   capture and copies its bitmap under snapdom's capture rather than serializing it, which costs hundreds of
   milliseconds for a full-viewport canvas, and which snapdom 3.8.3 gets blank for tsParticles' canvas.
+- What should finish before the page is captured registers through `useTileTransitionStart`, handing it a ref to a
+  function the transition calls as it starts. The modem load hands it its `end`, so a page still loading snaps in
+  before the capture. `MODEM_ATTRIBUTE` is in `modemLine.ts`, not `modemLoad.tsx`, since `modemLoad.tsx` now imports
+  from `tileTransition.tsx`, whose `BUSY_CURSOR` reads it as the module loads.
 - Links to this site's pages show as visited from the site's own record (`src/lib/visitedLinks.ts`) as well as from
   `:visited`. Browsers hide `:visited` from scripts, so snapdom, which copies computed styles, drew visited links as
   unvisited and they changed colour when the capture replaced the page. The record, in `localStorage`, holds only the

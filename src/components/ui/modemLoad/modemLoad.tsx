@@ -3,7 +3,8 @@
 // Navigating between the play side's pages loads like a page over a 56k modem did, as modemLine.ts
 // models it. The new page's head counts from the click, so the time the navigation really takes is
 // spent within the head rather than added to it: the head is a minimum. A resize or a scroll by the
-// visitor ends the load there and then.
+// visitor ends the load there and then, and so does the clapboard's tile transition as it starts,
+// so that it captures the whole page.
 //
 // It hides nothing React renders by changing it. Elements yet to arrive carry an attribute React
 // doesn't manage, which modemLoad.css hides them by. Text yet to arrive is a CSS Custom Highlight
@@ -18,11 +19,10 @@
 import { usePathname } from "next/navigation";
 import React, { useLayoutEffect, useRef, type ReactNode } from "react";
 import { MODEM_ROOT_ATTRIBUTE } from "@/lib/og/markers";
-import { arrivals, clipToDrawn, downloads as downloadsOf, IMAGE_ATTRIBUTE, ModemLine, PENDING_ATTRIBUTE, type Download } from "./modemLine";
+import { arrivals, clipToDrawn, downloads as downloadsOf, IMAGE_ATTRIBUTE, MODEM_ATTRIBUTE, ModemLine, PENDING_ATTRIBUTE, type Download } from "./modemLine";
+import { useTileTransitionStart } from "../tileTransition/tileTransition";
 import "./modemLoad.css";
 
-/** Set on <html> while a page loads this way, which gives the site the busy cursor (BUSY_CURSOR in tileTransition.tsx). */
-export const MODEM_ATTRIBUTE = "data-modem";
 /** The highlight holding the text yet to arrive, as modemLoad.css names it. */
 const PENDING_HIGHLIGHT = "modem-pending";
 
@@ -127,6 +127,10 @@ export function ModemLoad({ id, children }: Readonly<{ id?: string; children: Re
     const shown = useRef<string | null>(null);
     /** The last plain click on one of this site's links in the page: where to, and when. */
     const clicked = useRef<{ path: string; at: number } | null>(null);
+    /** Ends the load under way at once, as a scroll does; null while there's none. */
+    const ending = useRef<(() => void) | null>(null);
+    // The clapboard's tile transition captures the page as it starts, so a load under way snaps in first.
+    useTileTransitionStart(ending);
 
     // A layout effect, so the new page is blanked before it's painted.
     useLayoutEffect(() => {
@@ -138,7 +142,12 @@ export function ModemLoad({ id, children }: Readonly<{ id?: string; children: Re
         const element = root.current;
         if (previous === null || previous === pathname || !element) return;
         if (element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        return load(element, click?.at);
+        const end = load(element, click?.at);
+        ending.current = end;
+        return () => {
+            ending.current = null;
+            end();
+        };
     }, [pathname]);
 
     // The head counts from the click, so it's a minimum: the time the router takes to bring the new

@@ -64,6 +64,12 @@ const JPEG_BAND_LINES = 16;
  */
 const STEP_MS = 1;
 
+/**
+ * Set on <html> while a page loads this way, which gives the site the busy cursor (BUSY_CURSOR in
+ * tileTransition.tsx). It's here rather than in modemLoad.tsx, which imports from tileTransition.tsx,
+ * so the two don't import each other.
+ */
+export const MODEM_ATTRIBUTE = "data-modem";
 /** Set on each element yet to arrive, which modemLoad.css hides it by. */
 export const PENDING_ATTRIBUTE = "data-modem-pending";
 /** Set on each image downloading, numbering its crop to what's drawn of it. */

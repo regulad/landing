@@ -3,7 +3,9 @@
 // The tile transition between the site's two halves, from a page to its counterpart on the other
 // side (the pairs are in vtwrapper.tsx). On the clapboard's click:
 //
-// 1. The layers beneath the page that animate (useTileBackdrop) freeze, and so does scrolling.
+// 1. Whatever is still arriving on the page finishes at once (useTileTransitionStart), as a play
+//    page's load over the modem does, and the layers beneath the page that animate
+//    (useTileBackdrop) freeze, and so does scrolling.
 // 2. The sleight overlay (sleightOverlay.ts) covers the page at once and fades the tile grid's
 //    borders in (BORDER_FADE_MS in tileGrid.ts), which hides what happens next.
 // 3. Meanwhile the page is captured (snapdom, yielding to the page between chunks) and the final
@@ -41,7 +43,7 @@ import {
   type RefObject,
 } from "react";
 import { NAVIGATING_ATTRIBUTE, markNavigationEnd } from "@/lib/navigationBusy";
-import { MODEM_ATTRIBUTE } from "../modemLoad/modemLoad";
+import { MODEM_ATTRIBUTE } from "../modemLoad/modemLine";
 import { FinalOverlay } from "./finalOverlay";
 import { drawSleight, fadeIn } from "./sleightOverlay";
 import { MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS, gridFor, revealDuration, type Viewport } from "./tileGrid";
@@ -138,6 +140,11 @@ interface TileTransition {
   subscribe(onChange: () => void): () => void;
   /** Adds a layer beneath the page, until the function it returns is called. */
   register(backdrop: RefObject<TileBackdrop | null>): () => void;
+  /**
+   * Calls the function in `onStart`, if there is one, as each transition starts, before it captures
+   * the page, until the function it returns is called.
+   */
+  registerStart(onStart: RefObject<(() => void) | null>): () => void;
 }
 
 const TileTransitionContext = createContext<TileTransition | null>(null);
@@ -158,6 +165,16 @@ export function useTileTransitionBusy(): boolean {
 export function useTileBackdrop(backdrop: RefObject<TileBackdrop | null>): void {
   const transition = useTileTransition();
   useEffect(() => transition.register(backdrop), [transition, backdrop]);
+}
+
+/**
+ * Has each transition call the function in `onStart`, if there is one, as it starts, before it
+ * captures the page, for as long as the caller is mounted: for what should finish before the page
+ * is captured, such as a load over the modem (modemLoad.tsx).
+ */
+export function useTileTransitionStart(onStart: RefObject<(() => void) | null>): void {
+  const transition = useTileTransition();
+  useEffect(() => transition.registerStart(onStart), [transition, onStart]);
 }
 
 /** Why a transition stopped without anything having gone wrong. */
@@ -332,6 +349,7 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
   const sleightOverlay = useRef<HTMLCanvasElement>(null);
   const finalOverlay = useRef<FinalOverlay | null>(null);
   const backdrops = useRef(new Set<RefObject<TileBackdrop | null>>());
+  const starts = useRef(new Set<RefObject<(() => void) | null>>());
   /** Whether a transition is under way: from the click until its tiles are gone. */
   const running = useRef(false);
   /**
@@ -448,6 +466,13 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
         };
       },
 
+      registerStart(onStart) {
+        starts.current.add(onStart);
+        return () => {
+          starts.current.delete(onStart);
+        };
+      },
+
       isBusy() {
         return running.current && (!queueable.current || queued.current);
       },
@@ -461,6 +486,8 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
 
       navigate(destination, page) {
         if (running.current) return Promise.resolve();
+        // Synchronously, so the page is whole by the time anything reads it.
+        for (const onStart of starts.current) onStart.current?.();
         const tiles = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : getFinalOverlay();
         const sleight = sleightOverlay.current;
         if (!tiles || !sleight) {
