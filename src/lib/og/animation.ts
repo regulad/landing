@@ -74,7 +74,7 @@ export class AnimationWriter {
         const frames = await Promise.all(this.#frames);
         if (format === "png" || format === "jpeg") return encodeStill(sharp(frames[0]), format);
         if (format === "webp") {
-            // Effort 6, libwebp's most: only the size counts, not the time (AGENTS.md).
+            // Effort 6, libwebp's most, chosen when only a card's size counted, before its time did too (AGENTS.md).
             return sharp(frames, { join: { animated: true } }).webp({ lossless: true, effort: 6, delay: this.#delays, loop: 0 }).toBuffer();
         }
         const size = { width: this.width / GIF_DIVISOR, height: this.height / GIF_DIVISOR };

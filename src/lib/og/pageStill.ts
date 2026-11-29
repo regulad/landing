@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import sharp from "sharp";
 import { CARD_TYPES, encodeStill, type StillFormat } from "./animation";
 import { loadPage, requestOrigin, type ColorScheme } from "./pageImage";
@@ -33,9 +34,10 @@ const STILL_FORMATS: readonly StillFormat[] = ["png", "jpeg"];
  * in the format the request takes best of STILL_FORMATS, or a 406 for one that takes neither.
  */
 export async function stillResponse(path: string): Promise<Response> {
+    const startedMs = performance.now();
     const format = await acceptedFormat(STILL_FORMATS);
     if (!format) return notAcceptable(STILL_FORMATS);
-    return cardResponse(await pageStill(await requestOrigin(), path, format as StillFormat), `${path}'s OpenGraph image`, format);
+    return cardResponse(await pageStill(await requestOrigin(), path, format as StillFormat), `${path}'s OpenGraph image`, format, startedMs);
 }
 
 /**

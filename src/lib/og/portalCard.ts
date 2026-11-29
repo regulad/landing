@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import { headers } from "next/headers";
 import Negotiator from "negotiator";
 import { minecraftPortal, PORTAL_FRAME_SIZE, PORTAL_FRAMES } from "@/lib/minecraftPortal";
@@ -29,7 +30,9 @@ import { loadPage, requestOrigin, type ColorScheme, type Page } from "./pageImag
 //
 // It's drawn when it's first asked for, from the deployment answering, since the pages it shows
 // only exist once that deployment is serving them, and Vercel's CDN keeps it for the rest of the
-// deployment (cardResponse).
+// deployment (cardResponse). The scraper that first asks for it waits while it's drawn, so as well
+// as weighing under CARD_BYTE_LIMIT, it has to be drawn quickly enough that the whole fetch takes
+// less than FETCH_TIME_LIMIT_MS.
 
 /** OpenGraph's usual card. */
 export const OG_SIZE = { width: 1200, height: 630 } as const;
@@ -127,15 +130,84 @@ function mix(out: Buffer, page: Buffer, amount: number) {
 export const CARD_BYTE_LIMIT = 4_400_000;
 
 /**
+ * How long each place a card is shown waits for a fetch of it, from the request to the response's
+ * last byte (AGENTS.md, "The OpenGraph cards"). A new place adds its own.
+ */
+const FETCH_TIME_LIMITS_MS = {
+    /**
+     * Discord: "The whole fetch, including measuring your images and video, must finish within 10
+     * seconds" (its docs, "Link previews").
+     */
+    discord: 10_000,
+    /**
+     * GitHub's camo, the proxy its READMEs' images come through, which /_github's card is shown by.
+     * GitHub publishes no limit. Measured 2026-11-29 through camo URLs that GitHub's Markdown API
+     * gave links to a test server: one that waited 3.7 s to answer was served, and one that waited
+     * 3.8 s or more got camo's 504 about 4 s after camo was asked, as did one that sent its headers
+     * at once and the rest late, so it's on the whole response.
+     */
+    camo: 4_000,
+} as const;
+
+/**
+ * The longest a fetch of a card may take: the lowest of FETCH_TIME_LIMITS_MS, by Parker's decision,
+ * so that it's shown in every place (AGENTS.md, "The OpenGraph cards").
+ */
+export const FETCH_TIME_LIMIT_MS = Math.min(...Object.values(FETCH_TIME_LIMITS_MS));
+
+/**
+ * A round trip between a scraper and Vercel, assumed rather than measured: Discord doesn't say where
+ * its fetches come from (its docs, "Link previews"), and GitHub publishes nothing on camo, the proxy
+ * its READMEs' images come through. Parker tunes it.
+ */
+const ROUND_TRIP_MS = 100;
+/**
+ * Round trips before a request can go out on a new connection: a DNS lookup, TCP's handshake, and
+ * TLS 1.3's, which takes one (RFC 8446, section 2).
+ */
+const SETUP_ROUND_TRIPS = 3;
+/**
+ * The bytes TCP sends in a connection's first round trip: its initial window of 10 segments
+ * (RFC 6928), each 1440 bytes, an Ethernet frame's 1500 less IPv6's 40-byte header and TCP's 20.
+ */
+const INITIAL_WINDOW_BYTES = 10 * 1440;
+
+/**
+ * The time the network adds to a fetch of a response of `bytes`, by ROUND_TRIP_MS: the round trips
+ * to set up a connection, one for the request and the response's first window, and one more each
+ * time slow start doubles the window (RFC 5681, section 3.1) until the whole response has been
+ * sent. It takes the line to be fast enough never to hold the response back.
+ */
+export function networkMs(bytes: number): number {
+    return ROUND_TRIP_MS * (SETUP_ROUND_TRIPS + Math.ceil(Math.log2(bytes / INITIAL_WINDOW_BYTES + 1)));
+}
+
+/** `ms` in seconds, to two places, for a warning. */
+const seconds = (ms: number) => (ms / 1000).toFixed(2);
+
+/**
  * `card`, in `format`, as an HTTP response, which Vercel's CDN keeps for the rest of the
  * deployment: its cache starts afresh with each deployment, and Vercel-CDN-Cache-Control wins over
  * the Cache-Control Next.js gives a route rendered on request (Vercel's docs, "Cache-Control
  * headers"). It varies by Accept, which Vercel's CDN keys its cache on anyway, so caches downstream
- * do too. `what` names the card in the warning a card over CARD_BYTE_LIMIT gets.
+ * do too.
+ *
+ * It warns in the server's console when the card weighs over CARD_BYTE_LIMIT, and when a fetch of
+ * it would take FETCH_TIME_LIMIT_MS or more: the time since `startedMs` (performance.now()), when the
+ * handler started drawing it, and networkMs's estimate for its size. The time before the handler
+ * runs, a cold start's included, isn't counted. `what` names the card in the warnings.
  */
-export function cardResponse(card: Buffer, what: string, format: CardFormat): Response {
+export function cardResponse(card: Buffer, what: string, format: CardFormat, startedMs: number): Response {
     if (card.length > CARD_BYTE_LIMIT) {
         console.warn(`${what} is ${(card.length / 1e6).toFixed(2)} MB, over the ${CARD_BYTE_LIMIT / 1e6} MB a card may weigh (CARD_BYTE_LIMIT in portalCard.ts)`);
+    }
+    const drawnMs = performance.now() - startedMs;
+    const network = networkMs(card.length);
+    if (drawnMs + network >= FETCH_TIME_LIMIT_MS) {
+        console.warn(
+            `${what} would take an estimated ${seconds(drawnMs + network)} s to fetch, at or over the ${seconds(FETCH_TIME_LIMIT_MS)} s a fetch may take (FETCH_TIME_LIMIT_MS in portalCard.ts): ` +
+                `${seconds(drawnMs)} s to draw and ${seconds(network)} s on the network (networkMs), so it has to be drawn in under ${seconds(FETCH_TIME_LIMIT_MS - network)} s`,
+        );
     }
     return new Response(new Uint8Array(card), {
         headers: { "Content-Type": CARD_TYPES[format], Vary: "Accept", "Vercel-CDN-Cache-Control": "max-age=31536000" },
@@ -179,9 +251,10 @@ export interface CardOptions {
  * warning.
  */
 export async function portalCardResponse(from: string, to: string, what: string, options?: CardOptions): Promise<Response> {
+    const startedMs = performance.now();
     const format = await acceptedFormat(CARD_FORMATS);
     if (!format) return notAcceptable(CARD_FORMATS);
-    return cardResponse(await portalCard(await requestOrigin(), from, to, format, options), `${what} (${format})`, format);
+    return cardResponse(await portalCard(await requestOrigin(), from, to, format, options), `${what} (${format})`, format, startedMs);
 }
 
 /**

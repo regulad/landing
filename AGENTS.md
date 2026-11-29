@@ -307,7 +307,8 @@ the pages, and the clapboard hides on any page without a counterpart.
   route in its own process, and reading the build's prerendered files from disk was ruled out. If the fetch ever
   breaks, the replacement is Next.js's internals, not another workaround.
 - The cards are drawn on the first request after each deploy, since the pages they show only exist once the deployment
-  serves them; reading the request's headers (`requestOrigin`) is what makes Next.js render them on request.
+  serves them, and the scraper that asks first waits while one is drawn (the limit on time, below). Reading the
+  request's headers (`requestOrigin`) is what makes Next.js render them on request.
   `Vercel-CDN-Cache-Control` keeps each on Vercel's CDN for the rest of the deployment. Preview deployments behind
   Vercel Authentication need the project's Protection Bypass for Automation, whose secret Vercel provides as
   `VERCEL_AUTOMATION_BYPASS_SECRET`, which the fetches send.
@@ -324,6 +325,9 @@ the pages, and the clapboard hides on any page without a counterpart.
 - `PAGE_SCALE` sets how big the pages are drawn: each is laid out in a viewport that many times smaller than the
   1200 × 630 card, as a screen of that pixel density shows it. `TEXEL_PIXELS` sets the portal's size. Parker tunes both
   by eye.
+- **A card has two limits, and has to meet both** (Parker, 2026-11-29): on its size, and on the time a fetch of it
+  takes. They pull against each other: what makes a card smaller can make it slower to draw, as libwebp's effort 6
+  does. `cardResponse` warns in the server's console when a card it returns breaks either.
 - **A card may weigh at most 4.4 MB** (`CARD_BYTE_LIMIT`, 4,400,000 bytes): under Vercel's limit on a function's
   response body that isn't streamed, 4.5 MB, which covers the whole body, so 100,000 bytes are left for the rest of
   the response. `cardResponse` warns in the server's console when a card it returns is over. It's under what the
@@ -334,15 +338,35 @@ the pages, and the clapboard hides on any page without a counterpart.
   - Facebook: 8 MB ([its sharing docs](https://developers.facebook.com/docs/sharing/webmasters/images)).
   - Mastodon: 8 MB from 4.6, 2 MB before 4.3, and a GIF becomes a still JPEG (`app/models/preview_card.rb`).
   - Apple Messages: 10 MB for all of a preview's images and other resources (TN3156).
-  - Discord: no limit per image, but the whole fetch, the image's included, gets 10 s
-    ([its link preview docs](https://docs.discord.com/developers/link-previews/overview)). A card drawn on its first
-    request takes longer, so a deployment's first share on Discord can go without one.
+  - Discord: at most 50 MB of data returned for a preview
+    ([its link preview docs](https://docs.discord.com/developers/link-previews/overview)).
   - WhatsApp (under 600 KB) and Bluesky (which makes the image a JPEG under 1 MB) don't show a card as it is.
-- **How a card gets under it, by Parker's decision:** the canvas stays 1200 × 630, which every scalar here is tuned for
-  (`PAGE_SCALE`, `TEXEL_PIXELS`, the fades' and holds' timing), so the pages and the portal are always drawn at that
-  size, and whatever makes a card smaller happens after they're drawn, on the frames or in encoding them. Only the
-  size counts, not the time it takes to draw: a card is drawn once a deployment, on its first request, and Vercel's CDN
-  keeps it.
+- **A fetch of a card must take under 4 s** (`FETCH_TIME_LIMIT_MS`), from the request to the response's last byte. How
+  that's decided, by Parker:
+  1. Each place a card is shown waits so long for a fetch of it, and gives up after (`FETCH_TIME_LIMITS_MS`):
+     - Discord: "The whole fetch, including measuring your images and video, must finish within 10 seconds"
+       ([its link preview docs](https://docs.discord.com/developers/link-previews/overview)).
+     - GitHub's camo, the proxy a README's images come through, which shows `/_github`: about 4 s. GitHub publishes
+       no limit, so it was measured (2026-11-29). GitHub's Markdown API (`gh api markdown`) gave camo URLs for links to
+       a test server, reached through a Cloudflare quick tunnel, which waited a set time before it answered. Camo
+       served one that waited 3.7 s, and answered 504 about 4 s after it was asked for one that waited 3.8 s or longer.
+       One that sent its headers and first byte at once and the rest late got the 504 too, so the limit is on the whole
+       response, not its first byte. Camo also fetches at most five at once from a host, and the rest wait their turn
+       with their clocks running. Others' reports agree: about 4 s (VMAFx/vmafx#3188) and 4.5 s
+       (thetahealth/mirobody#117).
+     - A new place a card is shown adds its limit there.
+  2. The lowest of them wins, so a card is shown in every place: camo's 4 s.
+  3. The network takes its share of that, so the target for drawing a card is lower, and lower the bigger the card.
+     `networkMs` estimates the share from the card's size: the round trips for DNS, TCP's handshake and TLS 1.3's,
+     one for the request and TCP's first window, and one more each time slow start doubles the window until the card
+     is sent, each `ROUND_TRIP_MS`, an assumed round trip between a scraper and Vercel, which Parker tunes. At 100 ms,
+     a 2.93 MB card spends 1.1 s on the network, so it has to be drawn in under 2.9 s.
+  4. `cardResponse` warns when the time from the handler's start until the card is encoded, plus that estimate,
+     reaches the limit. A cold start, before the handler runs, isn't counted.
+- **How a card gets under its size, by Parker's decision:** the canvas stays 1200 × 630, which every scalar here is
+  tuned for (`PAGE_SCALE`, `TEXEL_PIXELS`, the fades' and holds' timing), so the pages and the portal are always drawn
+  at that size, and whatever makes a card smaller happens after they're drawn, on the frames or in encoding them. What
+  follows was chosen when only the size counted, before the limit on time did too (2026-11-29).
 - **What does it:** the fades and the portal show every second frame drawn (`PASSAGE_STEP`), each for two ticks,
   which Parker could barely tell from every frame, and the card is a lossless WebP at full size, which he put ahead of
   frame rate. That came to 2.92 MB for `/`, 3.48 MB for `/play`, 0.65 MB for `/contact` and 0.81 MB for `/connect`
