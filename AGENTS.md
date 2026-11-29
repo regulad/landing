@@ -73,10 +73,16 @@ from `master`. [README.md](README.md) covers running it.
   blanked in a layout effect, before it's painted, and its nodes appear in document order as their bytes arrive at
   `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`): an element once its start tag has, text
   once all of it has. The head counts from the link's click, so the time the navigation really takes is spent within it,
-  rather than added: it's a minimum. Once the next node is below the
-  viewport, the rest snaps in; a resize, or a scroll the visitor makes, ends it at once.
+  rather than added: it's a minimum. Once the next node is below the viewport, the rest snaps in; a resize, or a scroll
+  the visitor makes, ends it at once.
+- Images download as Netscape's did, each from the moment its tag arrives, sharing the line evenly with the HTML and with
+  each other, so text slows while they come in. There's no connection limit, though Netscape's was 4. Whatever its real
+  format, an image's bytes are a baseline JPEG's of its size (`jpegBytes`, whose constants say what they were measured
+  from), and it's drawn from the top down in 16-line bands once its header is in. Once the load snaps in,
+  the images in view go on downloading, and the rest appear whole.
 - Nothing React renders is changed to hide it. Pending elements carry `data-modem-pending`, which React doesn't manage,
-  and pending text is a CSS Custom Highlight with transparent text, since a text node can't carry an attribute.
+  and pending text is a CSS Custom Highlight with transparent text, since a text node can't carry an attribute. An image
+  is cropped to what's drawn of it by a rule in a stylesheet the load adopts, matched by `data-modem-image`.
 - It doesn't run as a page first loads, on arriving through the clapboard (`ModemLoad` mounts fresh then), or for a
   visitor who prefers reduced motion. While it runs, `<html>` carries `data-modem`, which gives the busy cursor.
 
