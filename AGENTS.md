@@ -58,7 +58,11 @@ from `master`. [README.md](README.md) covers running it.
   crosshair turn white in dark mode (`xpCursors.css`), over the dark page.
 - An inversion (`filter: invert(1)`, with media inverted back) was tried first and dropped: it turned links yellow
   and green, and inverted text selection too.
-- The OpenGraph cards draw the light pages: Takumi matches `prefers-color-scheme: light` unless asked for dark.
+- The OpenGraph cards draw the light pages, and `/_github?mode=dark` the dark ones. Takumi's core can match
+  `prefers-color-scheme: dark`, but takumi-js 2.22.1's render options can't ask it to, so `pageImage.ts` swaps the
+  stylesheets' `prefers-color-scheme` queries instead, which reaches everything here that changes with the mode, since
+  none of it uses `light-dark()` or system colours. Where a page has no background, the card shows a browser's own
+  canvas for the scheme, white or Chrome's dark #121212.
 
 ## Licences
 
@@ -239,7 +243,8 @@ the pages, and the clapboard hides on any page without a counterpart.
   details): the page, then Minecraft's nether portal (`src/lib/minecraftPortal.ts`) in motion, then its counterpart on
   the other side, and back the same way, so the loop has no seam. Frame 0 is the page itself, for the sites that show
   only a GIF's first frame. `/_github` serves `/`'s card at a fixed address for the README; its folder is `%5Fgithub`,
-  since a folder starting with `_` is private to the App Router.
+  since a folder starting with `_` is private to the App Router. Its `?mode=light` or `?mode=dark` draws the pages in
+  that scheme (light without one, 400 for anything else), for a `<picture>`'s `prefers-color-scheme` sources.
 - The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
   page's HTML, which jsdom parses, and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them,
   with their fonts. jsdom replaced htmlparser2 once the modem load needed a standard DOM to count bytes on.

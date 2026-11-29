@@ -1,6 +1,6 @@
 import { minecraftPortal, PORTAL_FRAME_SIZE, PORTAL_FRAMES } from "@/lib/minecraftPortal";
 import { GifWriter } from "./gif";
-import { loadPage, type Page } from "./pageImage";
+import { loadPage, type ColorScheme, type Page } from "./pageImage";
 
 // The OpenGraph card of a page paired with one on the other side (the clapboard's pairs,
 // vtwrapper.tsx): an animated GIF that holds on the page, fades into Minecraft's nether portal
@@ -111,12 +111,13 @@ export function cardResponse(card: Buffer): Response {
 
 /**
  * The card from the page at path `from` through the portal to the page at path `to` and back, as
- * a looping GIF, both pages drawn as the site at `origin` serves them.
+ * a looping GIF, both pages drawn as the site at `origin` serves them to a browser preferring
+ * `colorScheme`.
  */
-export async function portalCard(origin: string, from: string, to: string): Promise<Buffer> {
+export async function portalCard(origin: string, from: string, to: string, colorScheme: ColorScheme = "light"): Promise<Buffer> {
     const [start, end] = await Promise.all([
-        loadPage(origin, from, OG_SIZE, PAGE_SCALE, TICK_MS),
-        loadPage(origin, to, OG_SIZE, PAGE_SCALE, TICK_MS, { overModem: true }),
+        loadPage(origin, from, OG_SIZE, PAGE_SCALE, TICK_MS, { colorScheme }),
+        loadPage(origin, to, OG_SIZE, PAGE_SCALE, TICK_MS, { overModem: true, colorScheme }),
     ]);
     try {
         const paintPortal = portalPainter();

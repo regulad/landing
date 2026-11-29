@@ -32,6 +32,16 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 //   the site uses are split: text-decoration becomes text-decoration-line, and border, or a side's,
 //   becomes its width, style and colour (splitBorder). Once that's fixed, these patches can go.
 // - URLs become absolute, so Takumi fetches fonts and images from the page's own origin.
+// - For the dark page, the stylesheets' prefers-color-scheme queries swap light and dark. Takumi's
+//   core matches the scheme its viewport asks for (Viewport::with_color_scheme, the CLI's
+//   --color-scheme), but takumi-js 2.22.1's render options can't ask, so it always matches light.
+//   The site's CSS keeps everything that changes with the scheme in those queries, with no
+//   light-dark() and no system colours, so swapping them draws the dark page whole.
+// - Where nothing on the page has a background, the canvas is a browser's own, light or dark
+//   (overCanvas). A browser fills it with the body's background, which Takumi leaves transparent
+//   where the body's first child's margin collapses through it; on this site that's the
+//   browser's own colour anyway, since the play side's canvas is (classic.css), and the work side
+//   covers the whole viewport.
 
 /** Elements whose content never draws, or that only work in a browser. */
 const OMITTED = ["script", "noscript", "template", "link", "meta", "title"];
@@ -85,9 +95,26 @@ function splitBorder(property: string, value: string): string {
     ].join("; ");
 }
 
-/** A stylesheet's text, from `url`, patched for Takumi (see above). */
-function patchCss(text: string, url: URL): string {
+/** A colour scheme a page is drawn in, as `prefers-color-scheme` names it. */
+export type ColorScheme = "light" | "dark";
+
+/**
+ * A browser's canvas in each scheme, where nothing on the page has a background, as RGB: white, and
+ * Chrome's dark Canvas, Blink's LayoutTheme::DefaultSystemColor, which classic.css cites for the play
+ * side's dark canvas too.
+ */
+const CANVAS: Record<ColorScheme, readonly [number, number, number]> = {
+    light: [0xff, 0xff, 0xff],
+    dark: [0x12, 0x12, 0x12],
+};
+
+/** A stylesheet's text, from `url`, patched for Takumi (see above), for a page in `colorScheme`. */
+function patchCss(text: string, url: URL, colorScheme: ColorScheme): string {
     return text
+        // For the dark page, light and dark swap, since Takumi matches only light.
+        .replace(/(prefers-color-scheme\s*:\s*)(light|dark)\b/g, (match, feature: string, scheme: string) =>
+            colorScheme === "dark" ? feature + (scheme === "dark" ? "light" : "dark") : match,
+        )
         .replace(/url\((['"]?)([^'")]+)\1\)/g, (match, _quote, reference: string) =>
             reference.startsWith("data:") ? match : `url("${new URL(reference, url).href}")`,
         )
@@ -104,12 +131,12 @@ function patchCss(text: string, url: URL): string {
         );
 }
 
-/** `pixels`, RGBA, over white, as a browser's canvas is where nothing on the page has a background. */
-function overWhite(pixels: Uint8Array): Buffer {
+/** `pixels`, RGBA, over `canvas`, as a browser's canvas is where nothing on the page has a background. */
+function overCanvas(pixels: Uint8Array, canvas: readonly [number, number, number]): Buffer {
     const out = Buffer.alloc(pixels.length);
     for (let i = 0; i < pixels.length; i += 4) {
         const alpha = pixels[i + 3] / 255;
-        for (let channel = 0; channel < 3; channel++) out[i + channel] = Math.round(pixels[i + channel] * alpha + 255 * (1 - alpha));
+        for (let channel = 0; channel < 3; channel++) out[i + channel] = Math.round(pixels[i + channel] * alpha + canvas[channel] * (1 - alpha));
         out[i + 3] = 255;
     }
     return out;
@@ -121,7 +148,7 @@ export interface Page {
     readonly animated: boolean;
     /** Whether it's still arriving over the modem, each frame a step further. */
     readonly loading: boolean;
-    /** Its next frame, a step after the last, as RGBA over white: the same each time for a still page. */
+    /** Its next frame, a step after the last, as opaque RGBA: the same each time for a still page. */
     next(): Promise<Buffer>;
     /** Frees what draws it. */
     close(): void;
@@ -135,7 +162,8 @@ const MEASURE_MARKER = "og-particles-area-measure-marker";
  * `size` and drawn at `scale` times, as a screen of that pixel density shows it, as `size`'s RGBA,
  * a step of `stepMs` a frame. Where it has a particle background (PARTICLES_ATTRIBUTE), tsParticles
  * draws it (particles.ts), a frame a step. With `overModem`, a page that loads over the modem
- * (MODEM_ROOT_ATTRIBUTE in markers.ts) arrives that way from its first frame (modemPage.ts).
+ * (MODEM_ROOT_ATTRIBUTE in markers.ts) arrives that way from its first frame (modemPage.ts). It's
+ * drawn as a browser preferring `colorScheme` draws it.
  */
 export async function loadPage(
     origin: string,
@@ -143,7 +171,7 @@ export async function loadPage(
     size: { width: number; height: number },
     scale: number,
     stepMs: number,
-    { overModem = false }: { overModem?: boolean } = {},
+    { overModem = false, colorScheme = "light" }: { overModem?: boolean; colorScheme?: ColorScheme } = {},
 ): Promise<Page> {
     const pageUrl = new URL(path, origin);
     const { window } = new JSDOM(await (await fetchOk(pageUrl.href)).text(), { url: pageUrl.href });
@@ -158,7 +186,7 @@ export async function loadPage(
         const css = await Promise.all(
             Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(async (link) => {
                 const url = new URL(link.getAttribute("href") ?? "", pageUrl);
-                return patchCss(await (await fetchOk(url.href)).text(), url);
+                return patchCss(await (await fetchOk(url.href)).text(), url, colorScheme);
             }),
         );
         for (const element of document.querySelectorAll([...OMITTED, `[${OMIT_ATTRIBUTE}]`].join(", "))) element.remove();
@@ -174,7 +202,7 @@ export async function loadPage(
         // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
         const fetching = { fetch: fetchOk, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
         const draw = async (sources: { src: string; data: Uint8Array }[], extraCss: string) =>
-            overWhite(
+            overCanvas(
                 await render(root.outerHTML, {
                     ...size,
                     devicePixelRatio: scale,
@@ -182,6 +210,7 @@ export async function loadPage(
                     format: "raw",
                     images: { ...fetching, sources },
                 }),
+                CANVAS[colorScheme],
             );
 
         const modem = modemPlan ? await startModemLoad(modemPlan, (extraCss) => draw([], extraCss)) : undefined;
