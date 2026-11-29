@@ -39,6 +39,21 @@ from `master`. [README.md](README.md) covers running it.
   The particle background hands the tile transition a ref to itself through `useTileBackdrop`, for example, rather than
   the transition finding tsParticles' engine on `globalThis`.
 
+## Dark mode
+
+- Dark mode follows the browser's `prefers-color-scheme` media query and nothing else. The site never gets a toggle
+  of its own: no switch on the page, no stored preference, no class on `<html>`, no `next-themes`.
+- The root layout's metadata puts `<meta name="darkreader-lock">` in every page's head, which tells Dark Reader, and
+  darkening extensions like it, that the site has a dark mode of its own (darkreader/darkreader's CONTRIBUTING.md,
+  "Disabling Dark Reader on your site"). Dark Reader checks only that the tag is there, but it carries content, since
+  Next.js leaves out a `<meta>` whose content is empty.
+- The work side's colours are shadcn/ui's tokens in `globals.css`: light on `:root`, dark under the media query, which
+  sets `color-scheme` too, so scrollbars and form controls follow. A colour that should change with the mode comes
+  from a token, as the particle background's fade does, rather than being written out.
+- The play side keeps IE9's light look: the dark tokens skip a document with a play page in it
+  (`:root:not(:has(#htmlSurrogate))`).
+- The OpenGraph cards draw the light pages: Takumi matches `prefers-color-scheme: light` unless asked for dark.
+
 ## Licences
 
 - The code is AGPL-3.0-or-later ([LICENSE.md](LICENSE.md)). What the site shows has its own licences, which the footer

@@ -17,7 +17,8 @@
   right: 0;
   bottom: 0;
   left: 0;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 1));
+  /* Into the page's background, light or dark (globals.css). */
+  background: linear-gradient(to bottom, hsl(var(--background) / 0), hsl(var(--background)));
   pointer-events: none;
 }
 

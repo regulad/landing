@@ -37,6 +37,10 @@ export const metadata: Metadata = {
     default: "Parker Wahle",
   },
   description: "Homepage of Parker Wahle",
+  // Tells Dark Reader, and darkening extensions like it, that the site has a dark mode of its own (AGENTS.md,
+  // "Dark mode"). It checks only that the tag is there; the content is there because Next.js leaves out a <meta>
+  // whose content is empty.
+  other: { "darkreader-lock": "true" },
 };
 
 export default function RootLayout({
