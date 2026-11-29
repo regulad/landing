@@ -34,9 +34,10 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 // - URLs become absolute, so Takumi fetches fonts and images from the page's own origin.
 // - For the dark page, the stylesheets' prefers-color-scheme queries swap light and dark. Takumi's
 //   core matches the scheme its viewport asks for (Viewport::with_color_scheme, the CLI's
-//   --color-scheme), but takumi-js 2.22.1's render options can't ask, so it always matches light.
-//   The site's CSS keeps everything that changes with the scheme in those queries, with no
-//   light-dark() and no system colours, so swapping them draws the dark page whole.
+//   --color-scheme), but takumi-js 2.22.1's render options can't ask, so it always matches light
+//   (https://github.com/kane50613/takumi/issues/2798). The site's CSS keeps everything that changes
+//   with the scheme in those queries, with no light-dark() and no system colours, so swapping them
+//   draws the dark page whole. Once Takumi takes the scheme, this patch can go.
 // - Where nothing on the page has a background, the canvas is a browser's own, light or dark
 //   (overCanvas). A browser fills it with the body's background, which Takumi leaves transparent
 //   where the body's first child's margin collapses through it; on this site that's the
@@ -171,7 +172,7 @@ export async function loadPage(
     size: { width: number; height: number },
     scale: number,
     stepMs: number,
-    { overModem = false, colorScheme = "light" }: { overModem?: boolean; colorScheme?: ColorScheme } = {},
+    { overModem = false, colorScheme }: { overModem?: boolean; colorScheme: ColorScheme },
 ): Promise<Page> {
     const pageUrl = new URL(path, origin);
     const { window } = new JSDOM(await (await fetchOk(pageUrl.href)).text(), { url: pageUrl.href });

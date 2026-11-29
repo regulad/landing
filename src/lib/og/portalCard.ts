@@ -15,6 +15,9 @@ import { loadPage, type ColorScheme, type Page } from "./pageImage";
 // and the hold, which waits for it to be in. The page the card starts on never does, since the
 // card starts and ends on it whole.
 //
+// The pages are drawn dark (CARD_COLOR_SCHEME), as a browser preferring dark shows them; only
+// /_github takes another scheme, by its ?mode.
+//
 // It's drawn when it's first asked for, from the deployment answering, since the pages it shows
 // only exist once that deployment is serving them, and Vercel's CDN keeps it for the rest of the
 // deployment (cardResponse).
@@ -28,6 +31,9 @@ export const OG_SIZE = { width: 1200, height: 630 } as const;
  * work side lays out wide; above it, narrow.
  */
 export const PAGE_SCALE = 1.5;
+
+/** The colour scheme the cards draw the pages in, unless /_github is asked for another. */
+export const CARD_COLOR_SCHEME: ColorScheme = "dark";
 
 /** The portal texture's magnification: screen pixels to a side of each of its pixels. */
 const TEXEL_PIXELS = 16;
@@ -114,7 +120,7 @@ export function cardResponse(card: Buffer): Response {
  * a looping GIF, both pages drawn as the site at `origin` serves them to a browser preferring
  * `colorScheme`.
  */
-export async function portalCard(origin: string, from: string, to: string, colorScheme: ColorScheme = "light"): Promise<Buffer> {
+export async function portalCard(origin: string, from: string, to: string, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Buffer> {
     const [start, end] = await Promise.all([
         loadPage(origin, from, OG_SIZE, PAGE_SCALE, TICK_MS, { colorScheme }),
         loadPage(origin, to, OG_SIZE, PAGE_SCALE, TICK_MS, { overModem: true, colorScheme }),
