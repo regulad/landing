@@ -21,6 +21,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # regulad/brand, whose SVGs the site imports (tsconfig.json's @brand/*). Public, over HTTPS, as Vercel clones
+          # it too.
+          submodules: true
       # Installs the pnpm that package.json's packageManager names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       # Node 26, as Vercel builds the site with (regulad/homelab's tofu/vercel).

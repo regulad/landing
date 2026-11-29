@@ -1,0 +1,3 @@
+[submodule "regulad/brand"]
+	path = regulad/brand
+	url = https://github.com/regulad/brand.git

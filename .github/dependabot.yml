@@ -1,15 +1,16 @@
-# Dependabot keeps every pinned version current: the site's npm packages, in pnpm-lock.yaml, GitHub Actions, and the
-# pre-commit hooks' revisions (.pre-commit-config.yaml).
+# Dependabot keeps every pinned version current: the site's npm packages, in pnpm-lock.yaml, the regulad/brand
+# submodule, GitHub Actions, and the pre-commit hooks' revisions (.pre-commit-config.yaml).
 #
 # Each ecosystem gets one PR a week grouping its minor and patch updates. workflows/dependabot-auto-merge.yml has GitHub
-# merge the npm group, and security updates, once Vercel's preview build and CI pass, and a merge to master deploys.
+# merge the npm group, the submodule's updates and security updates, once Vercel's preview build and CI pass, and a
+# merge to master deploys.
 # These wait for a person:
 # - the actions group, since workflow changes get a review;
 # - the pre-commit group, whose hooks no check runs;
 # - major updates, which come as PRs of their own.
 #
 # The cooldown holds each release back until it is two weeks old, so nothing ships while it's days old. Security updates
-# skip it.
+# skip it, and the submodule has none.
 version: 2
 
 updates:
@@ -34,6 +35,20 @@ updates:
     groups:
       npm:
         update-types: ["minor", "patch"]
+
+  # regulad/brand, the submodule at regulad/brand, which follows its master branch. That's Parker's own repository,
+  # whose commits are exports from his Figma file, so no cooldown holds them back, and workflows/dependabot-auto-merge.yml
+  # merges each update once the checks pass, as in regulad/doppelganger.
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "05:00"
+      timezone: "America/New_York"
+    # The label regulad/.github's shared settings define, as the pre-commit updates below use: .github/settings.yml lists
+    # no label for this ecosystem, and the Settings app deletes labels neither file lists.
+    labels: ["dependencies"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

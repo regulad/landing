@@ -37,6 +37,21 @@ from `master`. [README.md](README.md) covers running it.
   code blocks on its pages.
 - They mix within files, by choice: a page's prose is CC BY-NC-SA 4.0 though the `.tsx` file it sits in is AGPL. There's
   no content directory or per-file licence marking.
+- regulad/brand's assets, the logo among them, are under neither: its README reserves all rights to them.
+
+## regulad/brand
+
+- Parker's brand assets come from regulad/brand, a submodule at `regulad/brand`, where its README asks projects to put
+  it. Vercel clones the submodule, which it can because it's public and over HTTPS; CI's checkout fetches it;
+  Dependabot's `gitsubmodule` updates keep it current, without a cooldown, since every commit there is Parker's own
+  export, and the auto-merge workflow merges them.
+- The logo (`src/components/ui/logo/`) reads the Logo Vector export's markup at build and puts it in the page, so that
+  CSS can stroke it in `currentColor`, and heavier than the export: `STROKE_MULTIPLIER` times the export's stroke,
+  which Parker tunes by eye, clamped between 1 and the stem width of the text beside it (which each layout passes,
+  measured). The full stem width, three to four times the export's stroke, clogged its details into a blot. Figma sizes the export to the mark's outline at its own stroke, so `logo.tsx` grows
+  the viewBox for the heavier one, and the logo's box bounds the whole stroke. It's an atomic inline, so a link doesn't underline it.
+  Neither Next.js bundler imports an SVG's text without a loader rule, and webpack's would collide with Next.js's own
+  SVG image rule.
 
 ## Domains
 
