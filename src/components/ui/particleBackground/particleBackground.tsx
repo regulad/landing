@@ -105,7 +105,9 @@ export default function ParticleBackground() {
     // renders its children once the engine has loaded
     <ParticlesProvider init={initEngine}>
       {/* negative z value here breaks rendering of the mt_grid effect */}
-      <div className={clsx("absolute z-0 w-screen h-full", styles.fadeIn)}>
+      {/* w-full of the initial containing block, the viewport less its scrollbar: w-screen (100vw) counts the
+          scrollbar, so it overflowed the page sideways whenever the page scrolled. */}
+      <div className={clsx("absolute z-0 w-full h-full", styles.fadeIn)}>
         <Particles
           id="tsparticles"
           options={options}

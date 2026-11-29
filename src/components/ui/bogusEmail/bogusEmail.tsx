@@ -20,9 +20,13 @@ export function BogusEmail({ email }: Readonly<{ email: `${string}@${string}` }>
 
     return (
         <RestoreOnCopy from={FULLWIDTH_AT} to="@">
-            {email.slice(0, at)}
-            <span className="font-fullwidth">{FULLWIDTH_AT}</span>
-            {email.slice(at + 1)}
+            {/* One line: browsers break lines after a fullwidth character, as in CJK text, which would
+                split the address at its stand-in. */}
+            <span className="whitespace-nowrap">
+                {email.slice(0, at)}
+                <span className="font-fullwidth">{FULLWIDTH_AT}</span>
+                {email.slice(at + 1)}
+            </span>
         </RestoreOnCopy>
     );
 }
