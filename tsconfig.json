@@ -26,7 +26,9 @@
         "./src/*"
       ]
     },
-    "target": "ES2017"
+    // As regulad/doppelganger's web app has it. It only sets what type-checking allows (noEmit):
+    // Next.js compiles for its own browser list. BigInt literals need ES2020 or later.
+    "target": "ES2023"
   },
   "include": [
     "next-env.d.ts",
