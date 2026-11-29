@@ -1,6 +1,7 @@
-import Link from "next/link";
 import {Button} from "@/components/ui/button";
 import React from "react";
+import { ProgressBar, ProgressBarProvider } from "react-transition-progress";
+import { Link } from "react-transition-progress/next";
 import {FiExternalLink} from "react-icons/fi";
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
 import { FooterLine } from "@/components/ui/footerLine/footerLine";
@@ -9,7 +10,11 @@ import { footerLines } from "@/constants";
 
 export default function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
   return (
-    <>
+    // The bar at the top while a navigation between this side's pages loads, as in regulad/doppelganger:
+    // react-transition-progress's <Link> starts it inside the navigation's transition, and it's gone once the new
+    // page commits. It sits outside the page the tile transition captures.
+    <ProgressBarProvider>
+      <ProgressBar className="fixed left-0 top-0 z-50 h-1 bg-sky-500 shadow-lg shadow-sky-500/20" />
       <VTClapboardWrapper>
         <main lang="en" className="mb-32">
           <header className="flex items-center justify-between h-16 px-4 md:px-6 border-b">
@@ -38,6 +43,6 @@ export default function Layout({children}: Readonly<{ children: React.ReactNode;
           </footer>
         </main>
       </VTClapboardWrapper>
-    </>
+    </ProgressBarProvider>
   );
 }

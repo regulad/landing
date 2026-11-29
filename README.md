@@ -54,6 +54,9 @@ releases remove public options within a major, as 3.3.6 dropped `layoutZoom` (it
 
 `@next/mdx` is pinned exactly, at `next`'s version, which it's released with.
 
+`react-transition-progress` is pinned exactly at 0.0.4, its latest release (2024-06): a 0.0.x version can break with
+any release. `framer-motion`, its peer, says it adheres to Semantic Versioning (its CHANGELOG, checked 2026-11-28).
+
 `@mdx-js/loader` and `@mdx-js/react` follow patch releases only (`~`): MDX doesn't say it follows SemVer (its
 contribute guide only says releases bump a "patch, minor, or major", checked 2026-11-28), so a minor release could
 break, but a patch is taken as safe.

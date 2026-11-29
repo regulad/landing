@@ -58,6 +58,14 @@ from `master`. [README.md](README.md) covers running it.
   Neither Next.js bundler imports an SVG's text without a loader rule, and webpack's would collide with Next.js's own
   SVG image rule.
 
+## The work side's loading bar
+
+- Navigating between `/` and `/contact` shows a bar at the top that creeps along while the page loads and goes once it
+  commits, as in regulad/doppelganger, from the same library, `react-transition-progress` (with `framer-motion`, its
+  peer). The `(work)` layout holds its provider and the bar. The header's two links are the library's `<Link>`, which
+  starts the bar inside the navigation's React transition. Other links don't show it.
+- A prefetched page commits in the same render as the click, so the bar paints only when something is loading.
+
 ## Content
 
 The play side is written in MDX, in `content/` at the repository's root, beside `src/` rather than in it, since it's
