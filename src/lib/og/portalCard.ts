@@ -105,13 +105,27 @@ function mix(out: Buffer, page: Buffer, amount: number) {
 export const CARD_TYPE = "image/gif";
 
 /**
+ * The most a card may weigh, in bytes: under Vercel's limit on a function's response body that
+ * isn't streamed, "4.5 MB" (its docs, "Vercel Functions Limits", "Request body size"), which covers
+ * the whole body. Read as 4,500,000 bytes, the smaller of what MB can mean, it leaves 100,000 for
+ * whatever else the response carries. AGENTS.md ("The OpenGraph cards") gives what the scrapers
+ * take.
+ */
+export const CARD_BYTE_LIMIT = 4_400_000;
+
+/**
  * `card` as an HTTP response, which Vercel's CDN keeps for the rest of the deployment: its cache
  * starts afresh with each deployment, and Vercel-CDN-Cache-Control wins over the Cache-Control
- * Next.js gives a route rendered on request (Vercel's docs, "Cache-Control headers").
+ * Next.js gives a route rendered on request (Vercel's docs, "Cache-Control headers"). `what` names
+ * the card in the warning a card over CARD_BYTE_LIMIT gets; `type` is its MIME type, a GIF's unless
+ * it's another image, such as a still page (pageStill.ts).
  */
-export function cardResponse(card: Buffer): Response {
+export function cardResponse(card: Buffer, what: string, type: string = CARD_TYPE): Response {
+    if (card.length > CARD_BYTE_LIMIT) {
+        console.warn(`${what} is ${(card.length / 1e6).toFixed(2)} MB, over the ${CARD_BYTE_LIMIT / 1e6} MB a card may weigh (CARD_BYTE_LIMIT in portalCard.ts)`);
+    }
     return new Response(new Uint8Array(card), {
-        headers: { "Content-Type": CARD_TYPE, "Vercel-CDN-Cache-Control": "max-age=31536000" },
+        headers: { "Content-Type": type, "Vercel-CDN-Cache-Control": "max-age=31536000" },
     });
 }
 

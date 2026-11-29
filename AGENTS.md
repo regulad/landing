@@ -303,6 +303,31 @@ the pages, and the clapboard hides on any page without a counterpart.
 - `PAGE_SCALE` sets how big the pages are drawn: each is laid out in a viewport that many times smaller than the
   1200 × 630 card, as a screen of that pixel density shows it. `TEXEL_PIXELS` sets the portal's size. Parker tunes both
   by eye.
+- **A card may weigh at most 4.4 MB** (`CARD_BYTE_LIMIT`, 4,400,000 bytes): under Vercel's limit on a function's
+  response body that isn't streamed, 4.5 MB, which covers the whole body, so 100,000 bytes are left for the rest of
+  the response. `cardResponse` warns in the server's console when a card it returns is over. It's under what the
+  scrapers take, by their own docs and code (checked 2026-11-29):
+  - X: under 5 MB, and only an animated GIF's first frame ([its Cards docs, now only on the Wayback Machine](
+    https://web.archive.org/web/20260204074639/https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image)).
+  - LinkedIn: 5 MB ([its help centre](https://www.linkedin.com/help/linkedin/answer/a521928)).
+  - Facebook: 8 MB ([its sharing docs](https://developers.facebook.com/docs/sharing/webmasters/images)).
+  - Mastodon: 8 MB from 4.6, 2 MB before 4.3, and a GIF becomes a still JPEG (`app/models/preview_card.rb`).
+  - Apple Messages: 10 MB for all of a preview's images and other resources (TN3156).
+  - Discord: no limit per image, but the whole fetch, the image's included, gets 10 s
+    ([its link preview docs](https://docs.discord.com/developers/link-previews/overview)). A card drawn on its first
+    request takes longer, so a deployment's first share on Discord can go without one.
+  - WhatsApp (under 600 KB) and Bluesky (which makes the image a JPEG under 1 MB) don't show a card as it is.
+- **How a card gets under it, by Parker's decision:** the canvas stays 1200 × 630, which every scalar here is tuned for
+  (`PAGE_SCALE`, `TEXEL_PIXELS`, the fades' and holds' timing), so the pages and the portal are always drawn at that
+  size, and whatever makes a card smaller happens after they're drawn, on the frames or in encoding the GIF. Only the
+  size counts, not the time it takes to draw: a card is drawn once a deployment, on its first request, and Vercel's CDN
+  keeps it.
+- A page outside the four pairs, such as a content page under `/c/`, gets a still PNG of itself, as `next/og` makes
+  PNGs, rather than a card (`src/lib/og/pageStill.ts`). `/og/<path>` serves it for any page of the site, a 404 for a
+  path that isn't one, and a page points to it with `openGraph: { images: [stillImage(path)] }` in its metadata, as
+  `/c/[...path]`'s `generateMetadata` does for every content page; a new static page does the same. It can't be an
+  `opengraph-image.tsx`: a root one can't know which page it's for, and Next.js refuses one under a catch-all segment
+  ("Catch-all must be the last part of the URL"), which fails the build and takes the dev server down.
 
 ## Sentry's files
 

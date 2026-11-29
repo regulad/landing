@@ -57,10 +57,21 @@ function protectionBypass(): Record<string, string> {
     return secret ? { "x-vercel-protection-bypass": secret } : {};
 }
 
-/** `url` fetched with the protection bypass, failing on an error status. */
+/** A fetch for an OpenGraph image that the site answered with an error status. */
+export class FetchError extends Error {
+    constructor(
+        readonly url: string,
+        readonly status: number,
+        statusText: string,
+    ) {
+        super(`Fetching ${url} for an OpenGraph image: ${status} ${statusText}`);
+    }
+}
+
+/** `url` fetched with the protection bypass, failing with a FetchError on an error status. */
 async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
     const response = await fetch(url, { ...init, headers: { ...init?.headers, ...protectionBypass() } });
-    if (!response.ok) throw new Error(`Fetching ${url} for an OpenGraph card: ${response.status} ${response.statusText}`);
+    if (!response.ok) throw new FetchError(url, response.status, response.statusText);
     return response;
 }
 

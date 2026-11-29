@@ -20,5 +20,5 @@ export async function GET(request: NextRequest) {
     if (!MODES.includes(mode as ColorScheme)) {
         return new Response(`mode must be ${MODES.join(" or ")}`, { status: 400 });
     }
-    return cardResponse(await portalCard(await requestOrigin(), "/", "/play", mode as ColorScheme));
+    return cardResponse(await portalCard(await requestOrigin(), "/", "/play", mode as ColorScheme), `/_github's ${mode} card`);
 }

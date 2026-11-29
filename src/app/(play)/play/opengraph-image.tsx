@@ -8,5 +8,5 @@ export const size = OG_SIZE;
 export const contentType = CARD_TYPE;
 
 export default async function Image() {
-    return cardResponse(await portalCard(await requestOrigin(), "/play", "/"));
+    return cardResponse(await portalCard(await requestOrigin(), "/play", "/"), "/play's OpenGraph card");
 }
