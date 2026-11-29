@@ -10,6 +10,9 @@
 .opacityGradient::before {
   content: "";
   position: absolute;
+  /* Over the particles while they fade in too: the fade's opacity makes their container a stacking
+     context, painted with the positioned layer in tree order, so after this at z-index auto. */
+  z-index: 1;
   top: 0;
   right: 0;
   bottom: 0;

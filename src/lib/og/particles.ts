@@ -1,0 +1,98 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { Canvas } from "canvas";
+import { JSDOM } from "jsdom";
+import type { Container, Engine, ISourceOptions } from "@tsparticles/engine";
+import { particleOptions } from "@/components/ui/particleBackground/particleOptions";
+import { javaRandomFloats } from "@/lib/minecraftPortal";
+
+// The particle background for the OpenGraph cards (pageImage.ts), drawn by tsParticles itself, with
+// the page's own options (particleOptions.ts), since only a script draws it in the page.
+// tsParticles draws only in a browser, and a headless browser was ruled out for its memory, so its
+// browser bundle runs inside a jsdom window instead: its window and document are that window's, not
+// the server's, and it draws through node-canvas, which stands in for the OffscreenCanvas
+// tsParticles 4 draws into. What jsdom lacks is stood in for:
+// - layout: the <canvas> reports the particle area's size, which the card measures, as a laid-out
+//   page's would;
+// - the display: the pixel ratio is the card's PAGE_SCALE, and no media query matches, so colours
+//   are sRGB;
+// - time: tsParticles draws only when the window gives it an animation frame, which the card does
+//   once a step, with a clock that advances by exactly the step;
+// - chance: Math.random is a seeded Random, so every build draws the same particles.
+
+/** tsParticles' slim build as one script for a browser, its engine and plugins included. */
+const BUNDLE = join(process.cwd(), "node_modules", "@tsparticles", "slim", "tsparticles.slim.bundle.min.js");
+/** The seed of the particles' Random. Any number does; this one draws an even field. */
+const SEED = 1n;
+
+/** The particles, stepped one frame at a time. */
+export interface ParticleFrames {
+    /** The next frame, `stepMs` after the last, as PNG. */
+    next(): Buffer;
+    /** Frees the window. */
+    close(): void;
+}
+
+/** What the bundle adds to the window. */
+interface TsParticlesWindow {
+    tsParticles: Engine;
+    loadSlim(engine: Engine): Promise<void>;
+}
+
+/**
+ * The particle background drawn by tsParticles over an area `size` CSS pixels, at `scale` times,
+ * stepped `stepMs` at a time.
+ */
+export async function particleFrames(size: { width: number; height: number }, scale: number, stepMs: number): Promise<ParticleFrames> {
+    const { window } = new JSDOM("<!doctype html><html><body></body></html>", { runScripts: "outside-only" });
+    // Stand-ins, set before the bundle runs, which reads some of them as it loads.
+    const frames: ((time: number) => void)[] = [];
+    const random = javaRandomFloats(SEED);
+    Object.assign(window, {
+        requestAnimationFrame: (callback: (time: number) => void) => frames.push(callback),
+        cancelAnimationFrame: () => {},
+        matchMedia: (media: string) => ({ matches: false, media, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }),
+        ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+        IntersectionObserver: class {
+            constructor(private readonly callback: (entries: { isIntersecting: boolean; target: unknown }[]) => void) {}
+            observe(target: unknown) { this.callback([{ isIntersecting: true, target }]); }
+            unobserve() {}
+            disconnect() {}
+        },
+        OffscreenCanvas: Canvas,
+    });
+    Object.defineProperty(window, "devicePixelRatio", { value: scale, configurable: true });
+    window.Math.random = random;
+
+    // The page's <canvas>, of the particle area's size, handing tsParticles a node-canvas canvas
+    // to draw into, which it sizes by the pixel ratio.
+    const drawn = new Canvas(1, 1);
+    const element = window.document.createElement("canvas");
+    window.document.body.append(element);
+    for (const [name, value] of Object.entries({ offsetWidth: size.width, offsetHeight: size.height, clientWidth: size.width, clientHeight: size.height })) {
+        Object.defineProperty(element, name, { value, configurable: true });
+    }
+    Object.assign(element, { transferControlToOffscreen: () => drawn });
+
+    window.eval(await readFile(BUNDLE, "utf8"));
+    const { tsParticles, loadSlim } = window as unknown as TsParticlesWindow;
+    await loadSlim(tsParticles);
+    const container: Container | undefined = await tsParticles.load({ id: "particles", element, options: particleOptions as ISourceOptions });
+    if (!container || drawn.width !== Math.round(size.width * scale)) {
+        throw new Error(`tsParticles didn't draw at ${size.width}×${size.height} at ${scale}x in jsdom (canvas ${drawn.width}×${drawn.height})`);
+    }
+
+    let time = 0;
+    return {
+        next() {
+            time += stepMs;
+            for (const frame of frames.splice(0)) frame(time);
+            // Uncompressed: it's only handed to Takumi, and compressing took most of a frame's time.
+            return drawn.toBuffer("image/png", { compressionLevel: 0, filters: Canvas.PNG_FILTER_NONE });
+        },
+        close() {
+            container.destroy();
+            window.close();
+        },
+    };
+}

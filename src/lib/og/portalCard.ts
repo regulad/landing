@@ -1,6 +1,6 @@
-import sharp from "sharp";
 import { minecraftPortal, PORTAL_FRAME_SIZE, PORTAL_FRAMES } from "@/lib/minecraftPortal";
-import { pageImage } from "./pageImage";
+import { GifWriter } from "./gif";
+import { loadPage, type Page } from "./pageImage";
 
 // The OpenGraph card of a page paired with one on the other side (the clapboard's pairs,
 // vtwrapper.tsx): an animated GIF that holds on the page, fades into Minecraft's nether portal
@@ -38,7 +38,10 @@ const TILE_ORIGIN = { x: (OG_SIZE.width - TILE_PIXELS) / 2, y: (OG_SIZE.height -
  * animated texture by once a frame, as 1.5's portal does (its portal.txt is empty).
  */
 const TICK_MS = 50;
-/** How long the card holds on each page. */
+/**
+ * How long the card holds on each page: as one frame for a still page, and a frame a tick for a
+ * moving one, such as / with its particles.
+ */
 const HOLD_MS = 2000;
 /** Ticks each fade takes, between a page and the portal. */
 const FADE_TICKS = 10;
@@ -47,8 +50,6 @@ const PORTAL_TICKS = PORTAL_FRAMES;
 
 /** The bytes of one frame of the card, as RGBA. */
 const FRAME_BYTES = OG_SIZE.width * OG_SIZE.height * 4;
-/** The card's frames: each page's hold, and each passage's fade in, portal and fade out. */
-const FRAME_COUNT = 2 * (1 + FADE_TICKS + PORTAL_TICKS + FADE_TICKS);
 
 /** The texel of the portal's tile that screen coordinate `at` falls in, along an axis whose tiling starts at `origin`. */
 function texelAt(at: number, origin: number): number {
@@ -108,41 +109,49 @@ export function cardResponse(card: Buffer): Response {
  * a looping GIF, both pages drawn as the site at `origin` serves them.
  */
 export async function portalCard(origin: string, from: string, to: string): Promise<Buffer> {
-    const [start, end] = await Promise.all([from, to].map((path) => pageImage(origin, path, OG_SIZE, PAGE_SCALE)));
-    const paintPortal = portalPainter();
-    // Every frame is drawn straight into its place in the one buffer sharp reads.
-    const frames = Buffer.alloc(FRAME_COUNT * FRAME_BYTES);
-    const delays: number[] = [];
-    const next = (ms: number) => {
-        delays.push(ms);
-        return frames.subarray((delays.length - 1) * FRAME_BYTES, delays.length * FRAME_BYTES);
-    };
+    const [start, end] = await Promise.all([from, to].map((path) => loadPage(origin, path, OG_SIZE, PAGE_SCALE, TICK_MS)));
+    try {
+        const paintPortal = portalPainter();
+        // Each frame is drawn into this one buffer, and the writer keeps a compressed copy (gif.ts).
+        const gif = new GifWriter(OG_SIZE.width, OG_SIZE.height);
+        const frame = Buffer.alloc(FRAME_BYTES);
+        // The portal keeps turning from one passage to the next, as one portal would.
+        let tick = 0;
 
-    // The portal keeps turning from one passage to the next, as one portal would.
-    let tick = 0;
-    /** From page `here` into the portal, and out of it into page `there`. */
-    const passage = (here: Buffer, there: Buffer) => {
-        for (let step = 1; step <= FADE_TICKS; step++) {
-            const out = next(TICK_MS);
-            paintPortal(tick++, out);
-            mix(out, here, step / (FADE_TICKS + 1));
-        }
-        for (let step = 0; step < PORTAL_TICKS; step++) paintPortal(tick++, next(TICK_MS));
-        for (let step = FADE_TICKS; step >= 1; step--) {
-            const out = next(TICK_MS);
-            paintPortal(tick++, out);
-            mix(out, there, step / (FADE_TICKS + 1));
-        }
-    };
-    start.copy(next(HOLD_MS));
-    passage(start, end);
-    end.copy(next(HOLD_MS));
-    // Back to the first frame, which the GIF loops to.
-    passage(end, start);
+        /** The portal's next frame with `page` mixed in, `amount` of the way from the page to the portal. */
+        const through = async (page: Buffer, amount: number) => {
+            paintPortal(tick++, frame);
+            mix(frame, page, amount);
+            await gif.add(frame, TICK_MS);
+        };
+        /** `page` alone for HOLD_MS. */
+        const hold = async (page: Page) => {
+            if (!page.animated) return gif.add(await page.next(), HOLD_MS);
+            for (let step = 0; step < HOLD_MS / TICK_MS; step++) await gif.add(await page.next(), TICK_MS);
+        };
+        /** From page `here` into the portal, and out of it into page `there`, whose frames `arriving` gives. */
+        const passage = async (here: Page, arriving: () => Promise<Buffer>) => {
+            for (let step = 1; step <= FADE_TICKS; step++) await through(await here.next(), step / (FADE_TICKS + 1));
+            for (let step = 0; step < PORTAL_TICKS; step++) {
+                paintPortal(tick++, frame);
+                await gif.add(frame, TICK_MS);
+            }
+            for (let step = FADE_TICKS; step >= 1; step--) await through(await arriving(), step / (FADE_TICKS + 1));
+        };
 
-    return sharp(frames, {
-        raw: { width: OG_SIZE.width, height: OG_SIZE.height * FRAME_COUNT, channels: 4, pageHeight: OG_SIZE.height },
-    })
-        .gif({ delay: delays, loop: 0 })
-        .toBuffer();
+        // The first page's frames as it comes back at the end of the loop come just before the GIF's
+        // first frame, so they're drawn first and kept for the end: a moving page then runs on into
+        // frame 0 without a jump.
+        const returning: Buffer[] = [];
+        for (let step = 0; step < FADE_TICKS; step++) returning.push(Buffer.from(await start.next()));
+        await hold(start);
+        await passage(start, () => end.next());
+        await hold(end);
+        // Back to the first frame, which the GIF loops to.
+        await passage(end, async () => returning.shift()!);
+        return await gif.finish();
+    } finally {
+        start.close();
+        end.close();
+    }
 }

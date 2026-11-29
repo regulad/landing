@@ -2,7 +2,7 @@
 
 import "./clapboard.css"
 import { cn } from "@/lib/utils"
-import { OMIT_ATTRIBUTE } from "@/lib/og/omit"
+import { OMIT_ATTRIBUTE } from "@/lib/og/markers"
 import { League_Spartan } from "next/font/google"
 import { PAUSE, PLAY } from "./glyphs"
 

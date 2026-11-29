@@ -1,7 +1,11 @@
 import { headers } from "next/headers";
 import { DomUtils, parseDocument } from "htmlparser2";
-import { render } from "takumi-js";
-import { OMIT_ATTRIBUTE } from "./omit";
+import { measure, render } from "takumi-js";
+import { OMIT_ATTRIBUTE, PARTICLES_ATTRIBUTE } from "./markers";
+import { particleFrames } from "./particles";
+
+/** A node of Takumi's measurement of a page's layout. */
+type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 
 // A page of the site as an image, for the OpenGraph cards (portalCard.ts): the page itself, as the
 // site serves it, drawn by Takumi (takumi-js) from its own HTML and the stylesheets it links,
@@ -15,8 +19,9 @@ import { OMIT_ATTRIBUTE } from "./omit";
 //
 // A few things don't come across as they are, so they're patched (patchCss, and the markup in
 // pageImage):
-// - Scripts, and whatever carries OMIT_ATTRIBUTE (omit.ts), such as the clapboard, are left out.
-//   What only a script draws, such as the particle background's canvas, is left out with them.
+// - Scripts, and whatever carries OMIT_ATTRIBUTE (markers.ts), such as the clapboard, are left out.
+//   What only a script draws is left out with them, but for the particle background, whose area
+//   (PARTICLES_ATTRIBUTE) gets each frame tsParticles draws (particles.ts), where its canvas goes.
 // - :link becomes [href]: Takumi matches neither :link nor :visited, and a fresh visitor has visited
 //   nothing, so every link with an href is a :link.
 // - Takumi 2.22.1 drops a shorthand that mixes value types when it's !important in a stylesheet,
@@ -86,6 +91,9 @@ function patchCss(text: string, url: URL): string {
             reference.startsWith("data:") ? match : `url("${new URL(reference, url).href}")`,
         )
         .replace(/:link(?![\w-])/g, "[href]")
+        // next/font's metric fallbacks, "<family> Fallback", name the device's own fonts, which
+        // Takumi never reads, and it warns of each on every render.
+        .replace(/,\s*(['"]?)[^,;{}'"]+? Fallback\1(?=\s*[;,}!])/g, "")
         .replace(
             /(?<![\w-])text-decoration\s*:\s*((?:none|underline|overline|line-through)(?:\s+(?:underline|overline|line-through))*)\s*!important/g,
             "text-decoration-line: $1 !important",
@@ -95,11 +103,37 @@ function patchCss(text: string, url: URL): string {
         );
 }
 
+/** `pixels`, RGBA, over white, as a browser's canvas is where nothing on the page has a background. */
+function overWhite(pixels: Uint8Array): Buffer {
+    const out = Buffer.alloc(pixels.length);
+    for (let i = 0; i < pixels.length; i += 4) {
+        const alpha = pixels[i + 3] / 255;
+        for (let channel = 0; channel < 3; channel++) out[i + channel] = Math.round(pixels[i + channel] * alpha + 255 * (1 - alpha));
+        out[i + 3] = 255;
+    }
+    return out;
+}
+
+/** A page, as a card shows it, a frame at a time. */
+export interface Page {
+    /** Whether it moves, so that each frame differs from the last. */
+    readonly animated: boolean;
+    /** Its next frame, a step after the last, as RGBA over white: the same each time for a still page. */
+    next(): Promise<Buffer>;
+    /** Frees what draws it. */
+    close(): void;
+}
+
+/** A text no page contains, which finds the particle area's box in Takumi's measurement. */
+const MEASURE_MARKER = "og-particles-area-measure-marker";
+
 /**
  * The page at `path` of the site at `origin`, laid out in a viewport `scale` times smaller than
- * `size` and drawn at `scale` times, as a screen of that pixel density shows it, as `size`'s RGBA.
+ * `size` and drawn at `scale` times, as a screen of that pixel density shows it, as `size`'s RGBA,
+ * a step of `stepMs` a frame. Where it has a particle background (PARTICLES_ATTRIBUTE), tsParticles
+ * draws it (particles.ts), a frame a step, and the page is drawn around each.
  */
-export async function pageImage(origin: string, path: string, size: { width: number; height: number }, scale: number): Promise<Buffer> {
+export async function loadPage(origin: string, path: string, size: { width: number; height: number }, scale: number, stepMs: number): Promise<Page> {
     const pageUrl = new URL(path, origin);
     const document = parseDocument(await (await fetchOk(pageUrl.href)).text(), { lowerCaseAttributeNames: false });
 
@@ -122,20 +156,43 @@ export async function pageImage(origin: string, path: string, size: { width: num
     const root = DomUtils.findOne((element) => element.name === "html", document.children);
     if (!root) throw new Error(`${pageUrl.href} has no <html> to draw`);
 
-    const pixels = await render(DomUtils.getOuterHTML(root), {
-        ...size,
-        devicePixelRatio: scale,
-        css,
-        format: "raw",
-        // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
-        images: { fetch: fetchOk, allowUrl: (url) => new URL(url).origin === pageUrl.origin },
-    });
-    // Over white, as a browser's canvas is where nothing on the page has a background.
-    const out = Buffer.alloc(pixels.length);
-    for (let i = 0; i < pixels.length; i += 4) {
-        const alpha = pixels[i + 3] / 255;
-        for (let channel = 0; channel < 3; channel++) out[i + channel] = Math.round(pixels[i + channel] * alpha + 255 * (1 - alpha));
-        out[i + 3] = 255;
+    // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
+    const fetching = { fetch: fetchOk, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
+    const draw = async (sources: { src: string; data: Uint8Array }[] = []) =>
+        overWhite(await render(DomUtils.getOuterHTML(root), { ...size, devicePixelRatio: scale, css, format: "raw", images: { ...fetching, sources } }));
+
+    const area = DomUtils.findOne((element) => PARTICLES_ATTRIBUTE in element.attribs, document.children);
+    if (!area) {
+        const still = await draw();
+        return { animated: false, next: async () => still, close: () => {} };
     }
-    return out;
+
+    // The particle area's CSS size, which only layout knows: Takumi measures the page with a block
+    // filling the area, as the frames' image will, holding a marker text that finds its node. The
+    // text sits in a block of its own, not loose in the area, which has a ::before, so Takumi would
+    // wrap loose text in an anonymous line box of its own.
+    const marker = parseDocument(`<div style="display:block;width:100%;height:100%">${MEASURE_MARKER}</div>`).children[0];
+    DomUtils.appendChild(area, marker);
+    const viewport = { width: size.width / scale, height: size.height / scale };
+    const measured = await measure(DomUtils.getOuterHTML(root), { ...viewport, css, images: fetching });
+    DomUtils.removeElement(marker);
+    const find = (node: MeasuredNode): MeasuredNode | undefined =>
+        node.runs.some((run) => run.text.includes(MEASURE_MARKER)) ? node : node.children.map(find).find(Boolean);
+    const box = find(measured);
+    if (!box) throw new Error(`Takumi's measurement of ${pageUrl.href} has no particle area`);
+
+    // The area shows each frame as the canvas does, filling it.
+    const particles = await particleFrames({ width: box.width, height: box.height }, scale, stepMs);
+    const image = parseDocument(`<img alt="" style="display:block;width:100%;height:100%">`).children[0] as Element;
+    DomUtils.appendChild(area, image);
+    let step = 0;
+    return {
+        animated: true,
+        next: async () => {
+            // A URL of its own a frame, so Takumi never reuses the last frame's image.
+            image.attribs.src = new URL(`/__og-particles/${step++}.png`, pageUrl).href;
+            return draw([{ src: image.attribs.src, data: particles.next() }]);
+        },
+        close: () => particles.close(),
+    };
 }

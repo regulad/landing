@@ -202,10 +202,22 @@ the pages, and the clapboard hides on any page without a counterpart.
 - The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
   page's HTML and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them, with their fonts.
   It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
-  `OMIT_ATTRIBUTE` (`omit.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; and `text-decoration`
+  `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; and `text-decoration`
   and `border` with `!important` are split into their longhands, since Takumi 2.22.1 drops shorthands that mix value
-  types when they're `!important` (kane50613/takumi#2797). What only a script draws, such as the particle background,
-  isn't in the card. sharp writes the GIF.
+  types when they're `!important` (kane50613/takumi#2797). What only a script draws isn't in the card, but for the
+  particle background.
+- The particle background moves in the card, drawn by tsParticles itself (`src/lib/og/particles.ts`): its browser
+  bundle runs in a jsdom window with the page's own options (`particleOptions.ts`), drawing into a node-canvas canvas,
+  on a clock the card advances a tick a frame, and with a seeded `Math.random`, so every deployment draws the same
+  particles. `ParticleBackground` server-renders the area the canvas mounts in, marked with `PARTICLES_ATTRIBUTE`, and
+  that area carries the size, opacity and gradient, so Takumi measures it and draws each frame in it as an image, placed
+  and faded by the page's own CSS. A page with particles holds a frame a tick rather than one frame, and the first
+  page's frames for its return come first, so the loop runs on into frame 0.
+- `gif.ts` keeps each frame as a PNG as it's drawn, since a card's frames raw are hundreds of megabytes, and sharp
+  joins them into the animation (`join: { animated: true }`), its encoder giving a frame a palette of its own only
+  where the last one's doesn't fit. Encoding each frame with sharp on its own, four at a time, and stitching the GIF
+  together by hand was three times as fast (`/`'s card in 9.7 s, against 28.6 s, on `next start` here), but it was a
+  GIF writer of our own, and its GIF was larger (18.7 MB, against 13.4 MB).
 - **Parker is unhappy with fetching the pages over HTTP.** Next.js has no supported way for a route to render another
   route in its own process, and reading the build's prerendered files from disk was ruled out. If the fetch ever
   breaks, the replacement is Next.js's internals, not another workaround.
@@ -214,7 +226,12 @@ the pages, and the clapboard hides on any page without a counterpart.
   `Vercel-CDN-Cache-Control` keeps each on Vercel's CDN for the rest of the deployment. Preview deployments behind
   Vercel Authentication need the project's Protection Bypass for Automation, whose secret Vercel provides as
   `VERCEL_AUTOMATION_BYPASS_SECRET`, which the fetches send.
-- `takumi-js` loads a native addon, so `next.config.ts` keeps it out of the bundle (`serverExternalPackages`).
+- `takumi-js` loads a native addon, so `next.config.ts` keeps it out of the bundle (`serverExternalPackages`); jsdom and
+  `canvas` are on Next.js's own list of such packages. `particles.ts` reads tsParticles' bundle from disk rather than
+  importing it, so `outputFileTracingIncludes` puts it in the deployment. `canvas`'s install script fetches its
+  prebuilt binary, which `allowBuilds` in `pnpm-workspace.yaml` lets run.
+- jsdom 31 draws its own `<canvas>` with `@napi-rs/canvas`, not `canvas`, but `particles.ts` doesn't use jsdom's
+  canvas: the element only reports the area's size, and hands tsParticles a node-canvas canvas to draw into.
 - Satori was tried first, through `next/og` and on its own. `next/og`'s Satori 0.29 lays out only flex boxes and takes
   no stylesheets, so it needed hand-made copies of the pages. Satori 0.63 renders the real pages, but only at a variable
   font's default instance, which lost Libre Franklin's weights. Takumi applies `font-weight` to a variable font's axis.
