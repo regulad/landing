@@ -1,0 +1,9 @@
+/* What hasn't arrived yet in a load over the modem (modemLoad.tsx): elements, by the attribute
+   they carry until then, which hides their descendants with them, and text, through a highlight. */
+[data-modem-pending] {
+    visibility: hidden !important;
+}
+
+::highlight(modem-pending) {
+    color: transparent;
+}

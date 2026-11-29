@@ -66,6 +66,18 @@ from `master`. [README.md](README.md) covers running it.
   starts the bar inside the navigation's React transition. Other links don't show it.
 - A prefetched page commits in the same render as the click, so the bar paints only when something is loading.
 
+## The play side's 56k loads
+
+- Navigating between the play side's pages loads like a page over a 56k modem did (`src/components/ui/modemLoad/`,
+  whose header comment gives the details). `ModemLoad` renders `#bodySurrogate`; when its path changes, the new page is
+  blanked in a layout effect, before it's painted, and its nodes appear in document order as their bytes arrive at
+  `MODEM_BITS_PER_SECOND`: an element once its start tag has, text once all of it has. Once the next node is below the
+  viewport, the rest snaps in; a resize, or a scroll the visitor makes, ends it at once.
+- Nothing React renders is changed to hide it. Pending elements carry `data-modem-pending`, which React doesn't manage,
+  and pending text is a CSS Custom Highlight with transparent text, since a text node can't carry an attribute.
+- It doesn't run as a page first loads, on arriving through the clapboard (`ModemLoad` mounts fresh then), or for a
+  visitor who prefers reduced motion. While it runs, `<html>` carries `data-modem`, which gives the busy cursor.
+
 ## Content
 
 The play side is written in MDX, in `content/` at the repository's root, beside `src/` rather than in it, since it's

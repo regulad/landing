@@ -6,6 +6,7 @@ import "./classicAddendum.css"
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
 import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
+import { ModemLoad } from "@/components/ui/modemLoad/modemLoad";
 import { footerLines } from "@/constants";
 
 export default async function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
@@ -16,7 +17,8 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
             <VTClapboardWrapper classic>
                 <main lang="en" className="mb-32">
                     <div id="htmlSurrogate">
-                        <div id="bodySurrogate">
+                        {/* Its pages load as if over a 56k modem when the visitor navigates between them. */}
+                        <ModemLoad id="bodySurrogate">
                             <nav>
                                 {/* One line: a line may otherwise break after the logo, an inline-block, or between the
                                     words. The links after it wrap as they like. */}
@@ -55,7 +57,7 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                                     <FooterLine segments={line} />
                                 </p>
                             ))}
-                        </div>
+                        </ModemLoad>
                     </div>
                 </main>
             </VTClapboardWrapper>

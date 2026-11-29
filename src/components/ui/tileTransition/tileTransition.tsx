@@ -41,6 +41,7 @@ import {
   type RefObject,
 } from "react";
 import { NAVIGATING_ATTRIBUTE, markNavigationEnd } from "@/lib/navigationBusy";
+import { MODEM_ATTRIBUTE } from "../modemLoad/modemLoad";
 import { FinalOverlay } from "./finalOverlay";
 import { drawSleight, fadeIn } from "./sleightOverlay";
 import { MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS, gridFor, revealDuration, type Viewport } from "./tileGrid";
@@ -67,8 +68,8 @@ const SILENCE_VIEW_TRANSITION = `
 /** Set on <html> while a transition runs, from its start until its tiles are gone. */
 const RUNNING_ATTRIBUTE = "data-tile-transition";
 
-// While a transition runs, or any other navigation (navigationBusy.ts), the whole site shows the
-// busy cursor, both sides and the clapboard alike. It's !important in a layer of its own: an
+// While a transition runs, or any other navigation (navigationBusy.ts), or a play page loads over
+// the modem (modemLoad.tsx), the whole site shows the busy cursor, both sides and the clapboard alike. It's !important in a layer of its own: an
 // !important in a layer beats every !important outside one, whatever their specificity, as
 // classic.css's `#htmlSurrogate button` is.
 const BUSY_CURSOR = `
@@ -76,7 +77,9 @@ const BUSY_CURSOR = `
   :root[${RUNNING_ATTRIBUTE}],
   :root[${RUNNING_ATTRIBUTE}] *,
   :root[${NAVIGATING_ATTRIBUTE}],
-  :root[${NAVIGATING_ATTRIBUTE}] * {
+  :root[${NAVIGATING_ATTRIBUTE}] *,
+  :root[${MODEM_ATTRIBUTE}],
+  :root[${MODEM_ATTRIBUTE}] * {
     cursor: wait !important;
   }
 }
