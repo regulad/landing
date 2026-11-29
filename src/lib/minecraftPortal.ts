@@ -33,7 +33,7 @@ const RANDOM_MASK = (1n << 48n) - 1n;
  * next and nextFloat (https://docs.oracle.com/javase/8/docs/api/java/util/Random.html). No
  * maintained port is on npm: java-random was last published in 2018, and java-util-random in 2023.
  */
-function javaRandomFloats(seed: bigint): () => number {
+export function javaRandomFloats(seed: bigint): () => number {
     // setSeed.
     let state = (seed ^ RANDOM_MULTIPLIER) & RANDOM_MASK;
     return () => {

@@ -190,6 +190,22 @@ the pages, and the clapboard hides on any page without a counterpart.
   still changes colour at the swap.
 - snapdom ships an agent skill, which `pnpm-workspace.yaml` denies.
 
+## The OpenGraph cards
+
+- A paired page's `opengraph-image.tsx` is an animated GIF (`src/lib/og/portalCard.ts`, whose header comment gives the
+  details): the page, then Minecraft's nether portal (`src/lib/minecraftPortal.ts`) in motion, then its counterpart on
+  the other side, and back the same way, so the loop has no seam. Frame 0 is the page itself, for the sites that show
+  only a GIF's first frame. `/_github` serves `/`'s card at a fixed address for the README; its folder is `%5Fgithub`,
+  since a folder starting with `_` is private to the App Router.
+- Satori, through `next/og`, draws each page (`workHome.tsx`, `playHome.tsx`) from the page's own sources: `constants.ts`,
+  regulad/brand's logo (`logoSvg`), and `content/index.mdx` itself. Satori 0.29 lays out only flex boxes, so
+  `InlineFlow` splits a paragraph into words to flow its links and emphasis. It reads only TTF, OTF and WOFF, so the
+  faces are `@fontsource`'s WOFFs of the families next/font serves. sharp reads the PNGs it makes and writes the GIF.
+- `PAGE_SCALE` sets how big the pages are drawn: each is laid out in a viewport that many times smaller than the
+  1200 × 630 card, as a screen of that pixel density shows it. `TEXEL_PIXELS` sets the portal's size. Parker tunes both
+  by eye.
+- They're built once, at build, since they read nothing from the request.
+
 ## Sentry's files
 
 - `sentry.server.config.ts` and `sentry.edge.config.ts` stay at the project root, not in `src/` or a config directory.
