@@ -56,12 +56,6 @@ export const socials = [
     "isPriority": true
   },
   {
-    "name": "Email",
-    "iconComponent": FiMail,
-    "url": "mailto:pw@regulad.net",
-    "isPriority": false
-  },
-  {
     "name": "YouTube",
     "iconComponent": TbBrandYoutube,
     "url": "https://www.youtube.com/@regulad",
