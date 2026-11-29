@@ -12,6 +12,18 @@
    served by the site, so these pages don't depend on the device having either font (AGENTS.md,
    "Goals"). */
 
+/* Sunken and raised borders, inset and outset of #eeeeee, written as their colours: CSS leaves
+   those styles' shades to each browser, "slightly lighter and darker" (CSS Backgrounds 3, 3.2), so
+   they're spelled out for every browser, and the OpenGraph cards' renderer, to draw alike. Inset
+   darkens the top and left; outset, the bottom and right. --classic-border-dark is Chrome's darker
+   shade of #eeeeee, sampled from its rendering of inset (2026-11-29). */
+#htmlSurrogate {
+    --classic-border-light: #eeeeee;
+    --classic-border-dark: #9a9a9a;
+    --classic-border-inset: var(--classic-border-dark) var(--classic-border-light) var(--classic-border-light) var(--classic-border-dark);
+    --classic-border-outset: var(--classic-border-light) var(--classic-border-dark) var(--classic-border-dark) var(--classic-border-light);
+}
+
 /* Basic document styling - only when html has "classic" class */
 #htmlSurrogate:not(.immune):not(.immune *) {
     font-family: var(--font-tinos) !important;
@@ -175,7 +187,9 @@
 #htmlSurrogate input[type="password"],
 #htmlSurrogate input[type="email"],
 #htmlSurrogate textarea {
-    border: 2px inset #eeeeee !important;
+    border-width: 2px !important;
+    border-style: solid !important;
+    border-color: var(--classic-border-inset) !important;
     padding: 1px !important;
     background-color: white !important;
     border-radius: 0 !important;
@@ -184,7 +198,9 @@
 #htmlSurrogate input[type="submit"],
 #htmlSurrogate input[type="button"],
 #htmlSurrogate button {
-    border: 2px outset #eeeeee !important;
+    border-width: 2px !important;
+    border-style: solid !important;
+    border-color: var(--classic-border-outset) !important;
     padding: 2px 6px !important;
     background-color: #eeeeee !important;
     cursor: pointer !important;
@@ -194,11 +210,13 @@
 #htmlSurrogate input[type="submit"]:active,
 #htmlSurrogate input[type="button"]:active,
 #htmlSurrogate button:active {
-    border: 2px inset #eeeeee !important;
+    border-color: var(--classic-border-inset) !important;
 }
 
 #htmlSurrogate select {
-    border: 2px inset #eeeeee !important;
+    border-width: 2px !important;
+    border-style: solid !important;
+    border-color: var(--classic-border-inset) !important;
     background-color: white !important;
     border-radius: 0 !important;
 }
@@ -218,9 +236,11 @@
     text-decoration: underline !important;
 }
 
-/* Horizontal rule - only when html has "classic" class */
+/* Horizontal rule - only when html has "classic" class. A 1px sunken border (--classic-border-inset). */
 #htmlSurrogate hr {
-    border: 1px inset #eeeeee !important;
+    border-width: 1px !important;
+    border-style: solid !important;
+    border-color: var(--classic-border-inset) !important;
     margin: 0.5em auto !important;
     height: 2px !important;
 }

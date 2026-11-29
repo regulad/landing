@@ -202,10 +202,10 @@ the pages, and the clapboard hides on any page without a counterpart.
 - The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
   page's HTML and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them, with their fonts.
   It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
-  `OMIT_ATTRIBUTE` (`omit.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; and
-  `text-decoration` with `!important` becomes `text-decoration-line`, for a bug in Takumi 2.22.1
-  (kane50613/takumi#2797). What only a script draws, such as the particle background, isn't in the card. sharp writes
-  the GIF.
+  `OMIT_ATTRIBUTE` (`omit.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; and `text-decoration`
+  and `border` with `!important` are split into their longhands, since Takumi 2.22.1 drops shorthands that mix value
+  types when they're `!important` (kane50613/takumi#2797). What only a script draws, such as the particle background,
+  isn't in the card. sharp writes the GIF.
 - **Parker is unhappy with fetching the pages over HTTP.** Next.js has no supported way for a route to render another
   route in its own process, and reading the build's prerendered files from disk was ruled out. If the fetch ever
   breaks, the replacement is Next.js's internals, not another workaround.

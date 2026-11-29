@@ -19,9 +19,10 @@ import { OMIT_ATTRIBUTE } from "./omit";
 //   What only a script draws, such as the particle background's canvas, is left out with them.
 // - :link becomes [href]: Takumi matches neither :link nor :visited, and a fresh visitor has visited
 //   nothing, so every link with an href is a :link.
-// - text-decoration with !important becomes text-decoration-line: Takumi 2.22.1 drops the
-//   shorthand when it's !important in a stylesheet, but applies the longhand
-//   (https://github.com/kane50613/takumi/issues/2797). Once that's fixed, this patch can go.
+// - Takumi 2.22.1 drops a shorthand that mixes value types when it's !important in a stylesheet,
+//   though it applies the longhands (https://github.com/kane50613/takumi/issues/2797). So those
+//   the site uses are split: text-decoration becomes text-decoration-line, and border, or a side's,
+//   becomes its width, style and colour (splitBorder). Once that's fixed, these patches can go.
 // - URLs become absolute, so Takumi fetches fonts and images from the page's own origin.
 
 type Element = ReturnType<typeof DomUtils.findAll>[number];
@@ -55,6 +56,29 @@ export async function requestOrigin(): Promise<string> {
     return `${protocol}://${host}`;
 }
 
+/** The values of border-style, which tell a border shorthand's style from its width and colour. */
+const BORDER_STYLES = new Set(["none", "hidden", "dotted", "dashed", "solid", "double", "groove", "ridge", "inset", "outset"]);
+/** A border width: a keyword, a length, or a math function, which a colour never is. */
+const BORDER_WIDTH = /^(?:thin|medium|thick|[-+]?[\d.]+[a-z%]*|(?:calc|min|max|clamp)\(.*\))$/i;
+
+/**
+ * `border` or a side's shorthand, `property`, with `value`, as its width, style and colour
+ * longhands, each !important. A part the shorthand leaves out takes its initial value, as it does
+ * in the shorthand.
+ */
+function splitBorder(property: string, value: string): string {
+    // Its parts, split at spaces outside parentheses, since a colour such as rgb(0 0 0) has some.
+    const parts = value.match(/(?:[^\s(]+|\([^)]*\))+/g) ?? [];
+    const style = parts.find((part) => BORDER_STYLES.has(part.toLowerCase()));
+    const width = parts.find((part) => part !== style && BORDER_WIDTH.test(part));
+    const color = parts.filter((part) => part !== style && part !== width).join(" ");
+    return [
+        `${property}-width: ${width ?? "medium"} !important`,
+        `${property}-style: ${style ?? "none"} !important`,
+        `${property}-color: ${color || "currentColor"} !important`,
+    ].join("; ");
+}
+
 /** A stylesheet's text, from `url`, patched for Takumi (see above). */
 function patchCss(text: string, url: URL): string {
     return text
@@ -65,6 +89,9 @@ function patchCss(text: string, url: URL): string {
         .replace(
             /(?<![\w-])text-decoration\s*:\s*((?:none|underline|overline|line-through)(?:\s+(?:underline|overline|line-through))*)\s*!important/g,
             "text-decoration-line: $1 !important",
+        )
+        .replace(/(?<![\w-])(border(?:-(?:top|right|bottom|left))?)\s*:\s*([^;{}!]+?)\s*!important/g, (_, property: string, value: string) =>
+            splitBorder(property, value),
         );
 }
 
