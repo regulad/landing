@@ -55,4 +55,5 @@ releases remove public options within a major, as 3.3.6 dropped `layoutZoom` (it
 ## Licence
 
 Free software, under the GNU Affero General Public License, version 3 or (at your option) any later version
-([`LICENSE.md`](LICENSE.md)).
+([`LICENSE.md`](LICENSE.md)). The content and code blocks the site shows have their own licences, which its footer
+states.

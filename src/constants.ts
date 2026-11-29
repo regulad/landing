@@ -197,3 +197,25 @@ export const socials = [
 
 export const bio = "NC State 2029 Electrical Engineering & Computer Engineering student. " +
   "Amateur software engineer & hobby photographer. ";
+
+/** A run of a footer line: plain text, or a link. */
+export type FooterSegment = string | { text: string; url: string };
+
+/** The footer both sides draw (`FooterLine`), one paragraph per line. */
+export const footerLines = [
+  ["Copyright © 2006-2026 Parker Edward \"regulad\" Wahle"],
+  [
+    "Content on this site is licensed under ",
+    { text: "CC BY-NC-SA 4.0", url: "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
+    " unless otherwise noted. The site's code is free software under the ",
+    { text: "GNU AGPL", url: "https://www.gnu.org/licenses/agpl-3.0.html" },
+    ", version 3 or later; its source is at ",
+    { text: "github.com/regulad/landing", url: "https://github.com/regulad/landing" },
+    ".",
+  ],
+  [
+    "Code blocks on this site are licensed under the ",
+    { text: "Apache License 2.0", url: "https://www.apache.org/licenses/LICENSE-2.0" },
+    " unless otherwise noted.",
+  ],
+] satisfies FooterSegment[][];

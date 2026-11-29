@@ -41,20 +41,12 @@ export default function Home() {
               priority={true}
               placeholder="blur"
               alt="Parker Wahle Portrait"
-              className="rounded-xl w-full max-w-[400px] h-auto"
+              className="rounded-xl w-full max-w-100 h-auto"
             />
           </div>
         </div>
-        <section className="w-full max-w-5xl mx-auto px-4 md:px-6 py-12 md:py-20">
-          <p className="text-muted-foreground text-lg md:text-xl my-4">
-            <Link href="/contact" className="classic-link">Reach out today!</Link> I love meeting new people and am always
-            open to new opportunities.
-          </p>
-          <p className="text-muted-foreground text-lg md:text-xl my-4">
-            Copyright © 2025 Parker Wahle
-          </p>
-        </section>
       </div>
+      <div className="min-h-[30vh]" />
     </>
   );
 }

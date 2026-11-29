@@ -19,6 +19,9 @@ from `master`. [README.md](README.md) covers running it.
   - The site preloads liberally, so a transition never waits on loading: any delay in a transition is intentional, part
     of its design. Faces any page uses are declared in the root layout, so every page preloads them, and the clapboard
     prefetches its destination.
+  - Noto Sans JP, which draws the U+FF20 that `BogusEmail` puts in place of an address's `@`, is the one face that isn't
+    preloaded. Google Fonts serves that glyph in a slice with no subset name, and next/font preloads only named subsets
+    (`layout.tsx`). The build hosts every slice; the browser fetches only that one, when a page draws it.
 
 ## Conventions
 
@@ -26,6 +29,14 @@ from `master`. [README.md](README.md) covers running it.
   size or posting from a worker are. Code gets what it depends on through dependency injection: props, context and refs.
   The particle background hands the tile transition a ref to itself through `useTileBackdrop`, for example, rather than
   the transition finding tsParticles' engine on `globalThis`.
+
+## Licences
+
+- The code is AGPL-3.0-or-later ([LICENSE.md](LICENSE.md)). What the site shows has its own licences, which the footer
+  on both sides states, from `footerLines` in `src/constants.ts`: CC BY-NC-SA 4.0 for its content, and Apache-2.0 for
+  code blocks on its pages.
+- They mix within files, by choice: a page's prose is CC BY-NC-SA 4.0 though the `.tsx` file it sits in is AGPL. There's
+  no content directory or per-file licence marking.
 
 ## Domains
 
