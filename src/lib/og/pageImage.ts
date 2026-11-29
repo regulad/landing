@@ -202,7 +202,12 @@ export async function loadPage(
 
         // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
         const fetching = { fetch: fetchOk, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
-        const draw = async (sources: { src: string; data: Uint8Array }[], extraCss: string) =>
+        /**
+         * The page as it stands, with `sources` for its images and `extraCss` added, at `timeMs`, the
+         * clock that animated images and CSS animations run on: Takumi draws an animated GIF's frame
+         * for that time, by the GIF's own delays, as a browser plays it.
+         */
+        const draw = async (sources: { src: string; data: Uint8Array }[], extraCss: string, timeMs = 0) =>
             overCanvas(
                 await render(root.outerHTML, {
                     ...size,
@@ -210,6 +215,7 @@ export async function loadPage(
                     css: extraCss ? [...css, extraCss] : css,
                     format: "raw",
                     images: { ...fetching, sources },
+                    timeMs,
                 }),
                 CANVAS[colorScheme],
             );
@@ -223,6 +229,12 @@ export async function loadPage(
         }
 
         let started = false;
+        /**
+         * The load's clock, from its first frame, which the hourglass (BUSY_ATTRIBUTE) plays on while
+         * the load runs, from its first frame as a browser plays a GIF from when it first shows it.
+         * The play side has no CSS animations for it to move.
+         */
+        let loadMs = 0;
         /** The page once it's still: in, with nothing moving. */
         let still: Buffer | undefined;
         return {
@@ -233,9 +245,11 @@ export async function loadPage(
             next: async () => {
                 if (still) return still;
                 // The load starts with the first frame, which shows it before anything has arrived.
-                modem?.step(started ? stepMs : 0);
+                const ms = started ? stepMs : 0;
+                modem?.step(ms);
+                loadMs += ms;
                 started = true;
-                const frame = await draw(particles ? [particles.next()] : [], modem?.css ?? "");
+                const frame = await draw(particles ? [particles.next()] : [], modem?.css ?? "", modem?.loading ? loadMs : 0);
                 if (!particles && !modem?.loading) still = frame;
                 return frame;
             },

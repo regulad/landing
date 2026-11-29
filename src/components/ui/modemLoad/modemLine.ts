@@ -1,3 +1,5 @@
+import { BUSY_ATTRIBUTE } from "@/lib/og/markers";
+
 // The modem's line: how a page loads over a 56k modem, shared by the play side's navigations
 // (modemLoad.tsx) and the OpenGraph cards, which show a play-side page arriving the same way
 // (src/lib/og/modemPage.ts). It works on a DOM, a browser's or jsdom's, and leaves to its caller
@@ -120,6 +122,8 @@ export function arrivals(root: Element): { queue: Arrival[]; bytes: number } {
             queue.push({ node: text, byte });
         } else if (node.nodeType === node.ELEMENT_NODE) {
             const element = node as Element;
+            // What only a card shows while the page arrives isn't part of the page.
+            if (element.hasAttribute(BUSY_ATTRIBUTE)) return;
             let start = `<${element.localName}`;
             for (const { name, value } of element.attributes) start += ` ${name}="${escapeHtml(value, true)}"`;
             byte += bytes(`${start}>`);

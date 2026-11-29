@@ -15,3 +15,10 @@ export const PARTICLES_ATTRIBUTE = "data-og-particles";
  * the page is the counterpart it arrives at (modemPage.ts).
  */
 export const MODEM_ROOT_ATTRIBUTE = "data-og-modem";
+
+/**
+ * Marks what shows only while a card's page arrives over the modem (modemPage.ts), from its first
+ * frame until it's in, such as the play side's hourglass. The site never shows it, and it isn't
+ * part of the page the modem load counts (modemLine.ts).
+ */
+export const BUSY_ATTRIBUTE = "data-og-busy";

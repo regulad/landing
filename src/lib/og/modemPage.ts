@@ -1,5 +1,5 @@
 import { arrivals, clipToDrawn, downloads as downloadsOf, IMAGE_ATTRIBUTE, ModemLine, PENDING_ATTRIBUTE, type Arrival, type Download } from "@/components/ui/modemLoad/modemLine";
-import { MODEM_ROOT_ATTRIBUTE } from "./markers";
+import { BUSY_ATTRIBUTE, MODEM_ROOT_ATTRIBUTE } from "./markers";
 
 // A play-side page arriving over the modem in an OpenGraph card (portalCard.ts), as the site loads
 // it when the visitor navigates to it (modemLoad.tsx): the same line (modemLine.ts), stepped a frame
@@ -14,6 +14,8 @@ import { MODEM_ROOT_ATTRIBUTE } from "./markers";
 //   element;
 // - an image's crop to what's drawn of it is a rule in a stylesheet of the load's own, as in the
 //   browser.
+// What the site marks for a card's load alone (BUSY_ATTRIBUTE), such as the play side's hourglass,
+// shows from the load's first frame, even within what's yet to arrive, until the load is in.
 // Takumi doesn't say where a node lies, so where the load snaps in is found from what's drawn: it's
 // the first node from which nothing left to arrive draws in the viewport, which the card's frame is.
 // An image is in view where cropping it away changes the frame.
@@ -26,6 +28,11 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
  * which turned a <code>'s Cousine into it.
  */
 const TEXT_WRAPPER = "og-modem-text";
+/**
+ * What shows only while a load runs (BUSY_ATTRIBUTE), which the site hides: shown, and visible within
+ * an element yet to arrive, which hides what's in it.
+ */
+const BUSY_SHOWN = `[${BUSY_ATTRIBUTE}] { display: block !important; visibility: visible !important; }`;
 /** Elements whose text isn't drawn, or isn't text: wrapping it would break them. */
 const RAW_TEXT = new Set(["script", "style", "textarea", "title"]);
 
@@ -132,7 +139,7 @@ export async function startModemLoad(plan: ModemPlan, draw: (css: string) => Pro
             return loading;
         },
         get css() {
-            return loading ? crops((download) => download.lines) : "";
+            return loading ? `${crops((download) => download.lines)}\n${BUSY_SHOWN}` : "";
         },
         step(ms) {
             if (!loading) return;

@@ -74,7 +74,8 @@ from `master`. [README.md](README.md) covers running it.
 - regulad/brand's assets, the logo among them, are under neither: its README reserves all rights to them.
 - Microsoft's Windows pointers are under none of these licences: the hourglasses as GIFs in `assets/`, whose README
   gives their source and how they were converted, and XP's default cursors in `src/app/(play)/xpCursors.css`, whose
-  generator, `scripts/xpCursors.ts`, does the same.
+  generator, `scripts/xpCursors.ts`, does the same. The site serves `hourglas.gif`, for the OpenGraph cards' modem
+  load.
 - `src/lib/minecraftPortal.ts`, which generates Minecraft's nether portal texture, is AGPL like the rest of the code. It
   ports the Minecraft Wiki's recreation of Mojang's generator, and its comments credit both.
 
@@ -262,6 +263,13 @@ the pages, and the clapboard hides on any page without a counterpart.
   as an image no stylesheet reaches, SVG's `visibility="hidden"`; pending text sits in an `<og-modem-text>`, not a
   `<span>`, which classic.css sets in Tinos. Takumi doesn't say where a node lies, so where the load snaps in is found
   from renders.
+- While a play-side counterpart loads, Windows' hourglass (`assets/hourglas.gif`) shows at the right of the play
+  side's nav, from the load's first frame until it's in. The nav is a flex row with the links on the left and the
+  hourglass on the right, as the work side's header once had its Linktree button. The site never shows it: it's
+  `hidden` and lazy, so a browser never fetches it, and it carries `BUSY_ATTRIBUTE` (`markers.ts`), which
+  `modemPage.ts` reveals while the load runs, even inside the pending nav, and which keeps it out of the bytes
+  `modemLine.ts` counts. It plays at the GIF's own rate, as a browser shows it: the card passes the load's clock, from
+  its first frame, to Takumi as `timeMs`, and Takumi draws an animated GIF's frame for that time by its delays.
 - The particle background moves in the card, drawn by tsParticles itself (`src/lib/og/particles.ts`): its browser
   bundle runs in a jsdom window with the page's own options (`particleOptions.ts`), drawing into an `@napi-rs/canvas`,
   on a clock the card advances a tick a frame, and with a seeded `Math.random`, so every deployment draws the same
