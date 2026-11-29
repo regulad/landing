@@ -1,14 +1,20 @@
+import { headers } from "next/headers";
+import Negotiator from "negotiator";
 import { minecraftPortal, PORTAL_FRAME_SIZE, PORTAL_FRAMES } from "@/lib/minecraftPortal";
-import { GifWriter } from "./gif";
-import { loadPage, type ColorScheme, type Page } from "./pageImage";
+import { AnimationWriter, CARD_TYPES, type CardFormat } from "./animation";
+import { loadPage, requestOrigin, type ColorScheme, type Page } from "./pageImage";
 
 // The OpenGraph card of a page paired with one on the other side (the clapboard's pairs,
-// vtwrapper.tsx): an animated GIF that holds on the page, fades into Minecraft's nether portal
+// vtwrapper.tsx): an animation that holds on the page, fades into Minecraft's nether portal
 // (src/lib/minecraftPortal.ts) in motion, tiled over the card, fades out of it into the page's
 // counterpart, holds there, and comes back the same way, so its loop has no seam. The first frame
-// is the whole page, for the sites that show only a GIF's first frame. Each page is the top of the
-// real page, as the site serves it (pageImage.ts), laid out in a viewport PAGE_SCALE times smaller
-// than the card and drawn at PAGE_SCALE times, as a screen of that pixel density shows it.
+// is the whole page, for the sites that show only an animation's first frame. Each page is the top
+// of the real page, as the site serves it (pageImage.ts), laid out in a viewport PAGE_SCALE times
+// smaller than the card and drawn at PAGE_SCALE times, as a screen of that pixel density shows it.
+//
+// Every frame is drawn at a tick, but the fades and the portal show only every PASSAGE_STEP-th, to
+// keep the card under CARD_BYTE_LIMIT. It comes as an animated WebP, or in another format for a
+// request that takes no WebP (animation.ts, portalCardResponse).
 //
 // A play-side counterpart arrives over the modem, as the site loads a play-side page the visitor
 // navigates to (modemPage.ts): blank as it starts to fade in, its nodes coming in through the fade
@@ -58,6 +64,13 @@ const HOLD_MS = 2000;
 const FADE_TICKS = 10;
 /** Ticks the portal shows alone between the fades: one loop of its animation. */
 const PORTAL_TICKS = PORTAL_FRAMES;
+/**
+ * Each stretch of a passage, its fades and its portal, shows every PASSAGE_STEP-th of the frames
+ * drawn for it, each for that many ticks: half its frame rate, chosen by Parker over a smaller card
+ * at every frame, which keeps a card under CARD_BYTE_LIMIT (AGENTS.md). The holds and a counterpart's
+ * load past its fade keep every frame.
+ */
+const PASSAGE_STEP = 2;
 
 /** The bytes of one frame of the card, as RGBA. */
 const FRAME_BYTES = OG_SIZE.width * OG_SIZE.height * 4;
@@ -101,9 +114,6 @@ function mix(out: Buffer, page: Buffer, amount: number) {
     for (let i = 0; i < FRAME_BYTES; i++) out[i] = Math.round(page[i] + (out[i] - page[i]) * amount);
 }
 
-/** The MIME type of the card. */
-export const CARD_TYPE = "image/gif";
-
 /**
  * The most a card may weigh, in bytes: under Vercel's limit on a function's response body that
  * isn't streamed, "4.5 MB" (its docs, "Vercel Functions Limits", "Request body size"), which covers
@@ -114,72 +124,117 @@ export const CARD_TYPE = "image/gif";
 export const CARD_BYTE_LIMIT = 4_400_000;
 
 /**
- * `card` as an HTTP response, which Vercel's CDN keeps for the rest of the deployment: its cache
- * starts afresh with each deployment, and Vercel-CDN-Cache-Control wins over the Cache-Control
- * Next.js gives a route rendered on request (Vercel's docs, "Cache-Control headers"). `what` names
- * the card in the warning a card over CARD_BYTE_LIMIT gets; `type` is its MIME type, a GIF's unless
- * it's another image, such as a still page (pageStill.ts).
+ * `card`, in `format`, as an HTTP response, which Vercel's CDN keeps for the rest of the
+ * deployment: its cache starts afresh with each deployment, and Vercel-CDN-Cache-Control wins over
+ * the Cache-Control Next.js gives a route rendered on request (Vercel's docs, "Cache-Control
+ * headers"). It varies by Accept, which Vercel's CDN keys its cache on anyway, so caches downstream
+ * do too. `what` names the card in the warning a card over CARD_BYTE_LIMIT gets.
  */
-export function cardResponse(card: Buffer, what: string, type: string = CARD_TYPE): Response {
+export function cardResponse(card: Buffer, what: string, format: CardFormat): Response {
     if (card.length > CARD_BYTE_LIMIT) {
         console.warn(`${what} is ${(card.length / 1e6).toFixed(2)} MB, over the ${CARD_BYTE_LIMIT / 1e6} MB a card may weigh (CARD_BYTE_LIMIT in portalCard.ts)`);
     }
     return new Response(new Uint8Array(card), {
-        headers: { "Content-Type": type, "Vercel-CDN-Cache-Control": "max-age=31536000" },
+        headers: { "Content-Type": CARD_TYPES[format], Vary: "Accept", "Vercel-CDN-Cache-Control": "max-age=31536000" },
     });
 }
 
 /**
- * The card from the page at path `from` through the portal to the page at path `to` and back, as
- * a looping GIF, both pages drawn as the site at `origin` serves them to a browser preferring
- * `colorScheme`.
+ * Of `formats`, in the order given, the first this request's Accept takes, as negotiator reads it,
+ * q-values and wildcards included; the first of them without an Accept. Undefined when it takes
+ * none: an image is only ever sent in a format the request accepts.
  */
-export async function portalCard(origin: string, from: string, to: string, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Buffer> {
+export async function acceptedFormat(formats: readonly CardFormat[]): Promise<CardFormat | undefined> {
+    const accept = (await headers()).get("accept") ?? undefined;
+    const acceptable = new Negotiator({ headers: { accept } }).mediaTypes(formats.map((format) => CARD_TYPES[format]));
+    return formats.find((format) => acceptable.includes(CARD_TYPES[format]));
+}
+
+/** The answer to a request that takes none of `formats`. */
+export function notAcceptable(formats: readonly CardFormat[]): Response {
+    return new Response(`this image comes as ${formats.map((format) => CARD_TYPES[format]).join(", ")}`, { status: 406, headers: { Vary: "Accept" } });
+}
+
+/**
+ * The formats a card comes in, by preference: the animation as WebP; as a smaller GIF, for a request
+ * that takes no WebP; and its first frame still, as PNG or else JPEG, for one that takes neither
+ * (animation.ts).
+ */
+const CARD_FORMATS: readonly CardFormat[] = ["webp", "gif", "png", "jpeg"];
+
+/**
+ * The card from the page at path `from` to the page at path `to` (portalCard), drawn as a browser
+ * preferring `colorScheme` shows them, as a response in the format this request takes best of
+ * CARD_FORMATS. `what` names it in a warning.
+ */
+export async function portalCardResponse(from: string, to: string, what: string, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Response> {
+    const format = await acceptedFormat(CARD_FORMATS);
+    if (!format) return notAcceptable(CARD_FORMATS);
+    return cardResponse(await portalCard(await requestOrigin(), from, to, format, colorScheme), `${what} (${format})`, format);
+}
+
+/**
+ * The card from the page at path `from` through the portal to the page at path `to` and back, as
+ * a looping animation in `format`, both pages drawn as the site at `origin` serves them to a
+ * browser preferring `colorScheme`.
+ */
+export async function portalCard(origin: string, from: string, to: string, format: CardFormat, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Buffer> {
     const [start, end] = await Promise.all([
         loadPage(origin, from, OG_SIZE, PAGE_SCALE, TICK_MS, { colorScheme }),
         loadPage(origin, to, OG_SIZE, PAGE_SCALE, TICK_MS, { overModem: true, colorScheme }),
     ]);
     try {
         const paintPortal = portalPainter();
-        // Each frame is drawn into this one buffer, and the writer keeps a compressed copy (gif.ts).
-        const gif = new GifWriter(OG_SIZE.width, OG_SIZE.height);
+        // Each frame is drawn into this one buffer, and the writer keeps a compressed copy (animation.ts).
+        const writer = new AnimationWriter(OG_SIZE.width, OG_SIZE.height);
         const frame = Buffer.alloc(FRAME_BYTES);
         // The portal keeps turning from one passage to the next, as one portal would.
         let tick = 0;
 
-        /** The portal's next frame with `page` mixed in, `amount` of the way from the page to the portal. */
-        const through = async (page: Buffer, amount: number) => {
+        /**
+         * How long step `step` of a stretch of `steps` shows: PASSAGE_STEP ticks for every
+         * PASSAGE_STEP-th, fewer at the stretch's end, and 0, not shown, for the rest.
+         */
+        const shownMs = (step: number, steps: number) => (step % PASSAGE_STEP === 0 ? TICK_MS * Math.min(PASSAGE_STEP, steps - step) : 0);
+        /** The portal's next frame with `page` mixed in, `amount` of the way from the page to the portal, shown for `delayMs`. */
+        const through = async (page: Buffer, amount: number, delayMs: number) => {
             paintPortal(tick++, frame);
+            if (!delayMs) return;
             mix(frame, page, amount);
-            await gif.add(frame, TICK_MS);
+            await writer.add(frame, delayMs);
         };
         /** `page` alone until it's in, a frame a tick, then for HOLD_MS. */
         const hold = async (page: Page) => {
-            while (page.loading) await gif.add(await page.next(), TICK_MS);
-            if (!page.animated) return gif.add(await page.next(), HOLD_MS);
-            for (let step = 0; step < HOLD_MS / TICK_MS; step++) await gif.add(await page.next(), TICK_MS);
+            while (page.loading) await writer.add(await page.next(), TICK_MS);
+            if (!page.animated) return writer.add(await page.next(), HOLD_MS);
+            for (let step = 0; step < HOLD_MS / TICK_MS; step++) await writer.add(await page.next(), TICK_MS);
         };
-        /** From page `here` into the portal, and out of it into page `there`, whose frames `arriving` gives. */
+        /**
+         * From page `here` into the portal, and out of it into the page whose frames `arriving`
+         * gives. Every step draws its frame, so the pages' and the portal's clocks run a tick a step,
+         * whether or not it shows.
+         */
         const passage = async (here: Page, arriving: () => Promise<Buffer>) => {
-            for (let step = 1; step <= FADE_TICKS; step++) await through(await here.next(), step / (FADE_TICKS + 1));
+            for (let step = 0; step < FADE_TICKS; step++) await through(await here.next(), (step + 1) / (FADE_TICKS + 1), shownMs(step, FADE_TICKS));
             for (let step = 0; step < PORTAL_TICKS; step++) {
                 paintPortal(tick++, frame);
-                await gif.add(frame, TICK_MS);
+                const delayMs = shownMs(step, PORTAL_TICKS);
+                if (delayMs) await writer.add(frame, delayMs);
             }
-            for (let step = FADE_TICKS; step >= 1; step--) await through(await arriving(), step / (FADE_TICKS + 1));
+            for (let step = 0; step < FADE_TICKS; step++) await through(await arriving(), (FADE_TICKS - step) / (FADE_TICKS + 1), shownMs(step, FADE_TICKS));
         };
 
-        // The first page's frames as it comes back at the end of the loop come just before the GIF's
-        // first frame, so they're drawn first and kept for the end: a moving page then runs on into
-        // frame 0 without a jump.
+        // The first page's frames as it comes back at the end of the loop come just before the
+        // animation's first frame, so they're drawn first and kept for the end: a moving page then
+        // runs on into frame 0 without a jump.
         const returning: Buffer[] = [];
         for (let step = 0; step < FADE_TICKS; step++) returning.push(Buffer.from(await start.next()));
         await hold(start);
         await passage(start, () => end.next());
         await hold(end);
-        // Back to the first frame, which the GIF loops to.
+        // Back to the first frame, which the animation loops to.
         await passage(end, async () => returning.shift()!);
-        return await gif.finish();
+        return await writer.finish(format);
     } finally {
         start.close();
         end.close();

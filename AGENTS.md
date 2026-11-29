@@ -240,13 +240,13 @@ the pages, and the clapboard hides on any page without a counterpart.
 
 ## The OpenGraph cards
 
-- A paired page's `opengraph-image.tsx` is an animated GIF (`src/lib/og/portalCard.ts`, whose header comment gives the
+- A paired page's `opengraph-image.tsx` is an animation (`src/lib/og/portalCard.ts`, whose header comment gives the
   details): the page, then Minecraft's nether portal (`src/lib/minecraftPortal.ts`) in motion, then its counterpart on
   the other side, and back the same way, so the loop has no seam. Frame 0 is the page itself, for the sites that show
-  only a GIF's first frame. `/_github` serves `/`'s card at a fixed address for the README; its folder is `%5Fgithub`,
-  since a folder starting with `_` is private to the App Router. Its `?mode=light` or `?mode=dark` draws the pages in
-  that scheme (dark, as every card, without one; 400 for anything else), for a `<picture>`'s `prefers-color-scheme`
-  sources. It's the only card whose scheme can be chosen.
+  only an animation's first frame. `/_github` serves `/`'s card at a fixed address for the README; its folder is
+  `%5Fgithub`, since a folder starting with `_` is private to the App Router. Its `?mode=light` or `?mode=dark` draws
+  the pages in that scheme (dark, as every card, without one; 400 for anything else), for a `<picture>`'s
+  `prefers-color-scheme` sources. It's the only card whose scheme can be chosen.
 - The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
   page's HTML, which jsdom parses, and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them,
   with their fonts. jsdom replaced htmlparser2 once the modem load needed a standard DOM to count bytes on.
@@ -277,11 +277,17 @@ the pages, and the clapboard hides on any page without a counterpart.
   that area carries the size, opacity and gradient, so Takumi measures it and draws each frame in it as an image, placed
   and faded by the page's own CSS. A page with particles holds a frame a tick rather than one frame, and the first
   page's frames for its return come first, so the loop runs on into frame 0.
-- `gif.ts` keeps each frame as a PNG as it's drawn, since a card's frames raw are hundreds of megabytes, and sharp
-  joins them into the animation (`join: { animated: true }`), its encoder giving a frame a palette of its own only
-  where the last one's doesn't fit. Encoding each frame with sharp on its own, four at a time, and stitching the GIF
-  together by hand was three times as fast (`/`'s card in 9.7 s, against 28.6 s, on `next start` here), but it was a
-  GIF writer of our own, and its GIF was larger (18.7 MB, against 13.4 MB).
+- **A card comes in a format the request's `Accept` takes** (`acceptedFormat`, which reads it with `negotiator`), by
+  preference: an animated WebP, lossless, at the full 1200 × 630; an animated GIF at half that, nearest-neighbour, for a
+  request that takes no WebP; frame 0 alone as PNG, or else JPEG, for one that takes neither; and a 406 for one that
+  takes none of them (`animation.ts`, `portalCardResponse`). Each response says `Vary: Accept`, which Vercel's CDN
+  keys its cache on anyway. A still page's image (below) comes as PNG or JPEG the same way.
+- Parker chose WebP after pasting test links into Discord and iMessage (2026-11-29): both animated the GIF and the
+  WebP, only iMessage the APNG, and the WebP looked best. Discordbot sent no `Accept` for the image, and Apple's
+  fetchers `*/*` or a list with `image/webp` first, so both get the WebP.
+- `animation.ts` keeps each frame as a PNG as it's drawn, since a card's frames raw are hundreds of megabytes, and
+  sharp joins them into the animation (`join: { animated: true }`). Encoding each frame with sharp on its own and
+  stitching the GIF together by hand was faster, but it was a GIF writer of our own.
 - **Parker is unhappy with fetching the pages over HTTP.** Next.js has no supported way for a route to render another
   route in its own process, and reading the build's prerendered files from disk was ruled out. If the fetch ever
   breaks, the replacement is Next.js's internals, not another workaround.
@@ -319,15 +325,28 @@ the pages, and the clapboard hides on any page without a counterpart.
   - WhatsApp (under 600 KB) and Bluesky (which makes the image a JPEG under 1 MB) don't show a card as it is.
 - **How a card gets under it, by Parker's decision:** the canvas stays 1200 × 630, which every scalar here is tuned for
   (`PAGE_SCALE`, `TEXEL_PIXELS`, the fades' and holds' timing), so the pages and the portal are always drawn at that
-  size, and whatever makes a card smaller happens after they're drawn, on the frames or in encoding the GIF. Only the
+  size, and whatever makes a card smaller happens after they're drawn, on the frames or in encoding them. Only the
   size counts, not the time it takes to draw: a card is drawn once a deployment, on its first request, and Vercel's CDN
   keeps it.
+- **What does it:** the fades and the portal show every second frame drawn (`PASSAGE_STEP`), each for two ticks,
+  which Parker could barely tell from every frame, and the card is a lossless WebP at full size, which he put ahead of
+  frame rate. That came to 2.92 MB for `/`, 3.48 MB for `/play`, 0.65 MB for `/contact` and 0.81 MB for `/connect`
+  (2026-11-29). What didn't:
+  - As a GIF, the portal alone is about 4.8 MB however it's encoded, without losing anything.
+  - libvips's lossy GIF settings turned the portal blue, since `interPaletteMaxError` let it reuse a page's palette,
+    and left portal pixels on the page, since `interFrameMaxError` skips pixels near the last frame's.
+  - Smoothing a card down to a smaller size made it bigger, as GIF and as WebP: resampling the portal's 16-pixel
+    texels and the text adds colours, which both compress badly. Nearest-neighbour halving keeps them whole, which the
+    GIF fallback uses.
+  - Lossy WebP was bigger than lossless; mixed lossy and lossless frames fit at every frame, but Parker took lossless
+    at half rate.
 - A page outside the four pairs, such as a content page under `/c/`, gets a still PNG of itself, as `next/og` makes
-  PNGs, rather than a card (`src/lib/og/pageStill.ts`). `/og/<path>` serves it for any page of the site, a 404 for a
-  path that isn't one, and a page points to it with `openGraph: { images: [stillImage(path)] }` in its metadata, as
-  `/c/[...path]`'s `generateMetadata` does for every content page; a new static page does the same. It can't be an
-  `opengraph-image.tsx`: a root one can't know which page it's for, and Next.js refuses one under a catch-all segment
-  ("Catch-all must be the last part of the URL"), which fails the build and takes the dev server down.
+  PNGs, or a JPEG for a request that takes no PNG, rather than a card (`src/lib/og/pageStill.ts`). `/og/<path>` serves
+  it for any page of the site, a 404 for a path that isn't one, and a page points to it with
+  `openGraph: { images: [stillImage(path)] }` in its metadata, as `/c/[...path]`'s `generateMetadata` does for every
+  content page; a new static page does the same. It can't be an `opengraph-image.tsx`: a root one can't know which page
+  it's for, and Next.js refuses one under a catch-all segment ("Catch-all must be the last part of the URL"), which
+  fails the build and takes the dev server down.
 
 ## Sentry's files
 

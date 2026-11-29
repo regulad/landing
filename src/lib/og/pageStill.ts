@@ -1,10 +1,12 @@
 import sharp from "sharp";
+import { CARD_TYPES, encodeStill, type StillFormat } from "./animation";
 import { loadPage, requestOrigin, type ColorScheme } from "./pageImage";
-import { CARD_COLOR_SCHEME, cardResponse, OG_SIZE, PAGE_SCALE } from "./portalCard";
+import { acceptedFormat, CARD_COLOR_SCHEME, cardResponse, notAcceptable, OG_SIZE, PAGE_SCALE } from "./portalCard";
 
 // The OpenGraph image of a page with no counterpart on the other side, so no portal card
-// (portalCard.ts): the page itself, still, as PNG, as next/og draws its images. It's drawn as the
-// cards draw their pages (pageImage.ts), at their size and scale, in their colour scheme.
+// (portalCard.ts): the page itself, still, as PNG, as next/og draws its images, or as JPEG for a
+// request that takes no PNG. It's drawn as the cards draw their pages (pageImage.ts), at their size
+// and scale, in their colour scheme.
 //
 // /og/<path> serves it for the page at <path> (src/app/og/[...path]/route.ts), and a page points to
 // it in its metadata (stillImage). It can't be an opengraph-image.tsx beside such a page: Next.js
@@ -12,25 +14,28 @@ import { CARD_COLOR_SCHEME, cardResponse, OG_SIZE, PAGE_SCALE } from "./portalCa
 // page, and none can sit under a catch-all segment such as /c/[...path], since its URL would follow
 // the catch-all.
 
-/** The MIME type of a still page. */
-export const STILL_TYPE = "image/png";
-
-/** The page at `path` of the site at `origin`, still, as PNG, drawn as a browser preferring `colorScheme` shows it. */
-export async function pageStill(origin: string, path: string, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Buffer> {
+/** The page at `path` of the site at `origin`, still, in `format`, drawn as a browser preferring `colorScheme` shows it. */
+export async function pageStill(origin: string, path: string, format: StillFormat, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Buffer> {
     // A still has no steps, so its particles, if it had any, would stay where they start.
     const page = await loadPage(origin, path, OG_SIZE, PAGE_SCALE, 0, { colorScheme });
     try {
-        return await sharp(await page.next(), { raw: { ...OG_SIZE, channels: 4 } })
-            .png({ compressionLevel: 9 })
-            .toBuffer();
+        return await encodeStill(sharp(await page.next(), { raw: { ...OG_SIZE, channels: 4 } }), format);
     } finally {
         page.close();
     }
 }
 
-/** The page at `path` of the site answering this request, still, as an HTTP response (cardResponse). */
+/** The formats a still comes in, by preference: PNG, lossless, then JPEG. */
+const STILL_FORMATS: readonly StillFormat[] = ["png", "jpeg"];
+
+/**
+ * The page at `path` of the site answering this request, still, as an HTTP response (cardResponse)
+ * in the format the request takes best of STILL_FORMATS, or a 406 for one that takes neither.
+ */
 export async function stillResponse(path: string): Promise<Response> {
-    return cardResponse(await pageStill(await requestOrigin(), path), `${path}'s OpenGraph image`, STILL_TYPE);
+    const format = await acceptedFormat(STILL_FORMATS);
+    if (!format) return notAcceptable(STILL_FORMATS);
+    return cardResponse(await pageStill(await requestOrigin(), path, format as StillFormat), `${path}'s OpenGraph image`, format);
 }
 
 /**
@@ -38,5 +43,5 @@ export async function stillResponse(path: string): Promise<Response> {
  * Its size and type are given, so a scraper such as Discord's needn't fetch it to measure it.
  */
 export function stillImage(path: string) {
-    return { url: `/og${path}`, width: OG_SIZE.width, height: OG_SIZE.height, type: STILL_TYPE };
+    return { url: `/og${path}`, width: OG_SIZE.width, height: OG_SIZE.height, type: CARD_TYPES.png };
 }

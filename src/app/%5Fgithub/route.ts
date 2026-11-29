@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
-import { requestOrigin, type ColorScheme } from "@/lib/og/pageImage";
-import { CARD_COLOR_SCHEME, cardResponse, portalCard } from "@/lib/og/portalCard";
+import type { ColorScheme } from "@/lib/og/pageImage";
+import { CARD_COLOR_SCHEME, portalCardResponse } from "@/lib/og/portalCard";
 
 // /_github: /'s card (src/lib/og/portalCard.ts) at a fixed address, for regulad/landing's
 // README.md. The folder's %5F is an underscore: a folder whose name starts with one is private to
@@ -20,5 +20,5 @@ export async function GET(request: NextRequest) {
     if (!MODES.includes(mode as ColorScheme)) {
         return new Response(`mode must be ${MODES.join(" or ")}`, { status: 400 });
     }
-    return cardResponse(await portalCard(await requestOrigin(), "/", "/play", mode as ColorScheme), `/_github's ${mode} card`);
+    return portalCardResponse("/", "/play", `/_github's ${mode} card`, mode as ColorScheme);
 }

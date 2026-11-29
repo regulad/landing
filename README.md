@@ -71,6 +71,10 @@ draws into there, is pinned exactly too: neither its README nor its CHANGELOG sa
 the library's, and its patches are its own (its README, "How do Definitely Typed package versions relate to versions of
 the corresponding library?"). Its latest, 30.0.0, describes jsdom 30; there's none for 31 yet.
 
+`negotiator`, which picks a card's format from a request's `Accept`, is pinned exactly: its README doesn't say it
+follows SemVer (checked 2026-11-29). `@types/negotiator` is pinned exactly too, for DefinitelyTyped's reason above. Its
+latest, 0.6.5, describes negotiator 0.6, but the constructor and `mediaTypes` the cards use are the same in 1.1.0.
+
 ## Licence
 
 Free software, under the GNU Affero General Public License, version 3 or (at your option) any later version
