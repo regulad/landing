@@ -43,6 +43,8 @@ from `master`. [README.md](README.md) covers running it.
 - They mix within files, by choice: a page's prose is CC BY-NC-SA 4.0 though the `.tsx` file it sits in is AGPL, and
   there's no per-file licence marking. `content/` holds the play side's pages, but it isn't a licence boundary either.
 - regulad/brand's assets, the logo among them, are under neither: its README reserves all rights to them.
+- `assets/` holds Microsoft's Windows hourglass pointers as GIFs, which none of these licences covers. Its README gives
+  their source and how they were converted.
 - `src/lib/minecraftPortal.ts`, which generates Minecraft's nether portal texture, is AGPL like the rest of the code. It
   ports the Minecraft Wiki's recreation of Mojang's generator, and its comments credit both.
 
