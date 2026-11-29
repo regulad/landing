@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cousine, Inter, Libre_Franklin, Tinos } from "next/font/google";
+import { Cousine, Inter, Libre_Franklin, Noto_Sans_JP, Tinos } from "next/font/google";
 import { GoogleAnalytics } from "@next/third-parties/google"
 import "./globals.css";
 import { clsx } from "clsx";
@@ -24,6 +24,13 @@ const libre_franklin = Libre_Franklin({
 const tinos = Tinos({ subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"], variable: "--font-tinos" });
 const cousine = Cousine({ subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"], variable: "--font-cousine" });
 
+// A face for U+FF20 FULLWIDTH COMMERCIAL AT, which BogusEmail draws in place of an address's "@" and
+// none of the faces above has, for the theme's fullwidth family (globals.css). Google Fonts serves
+// Noto Sans JP's fullwidth forms in numbered unicode-range slices, not in a named subset, so
+// next/font can't preload them: it hosts every slice, and the browser fetches only the one holding
+// U+FF20, when a page draws it.
+const notoSansJp = Noto_Sans_JP({ preload: false, variable: "--font-noto_sans_jp" });
+
 export const metadata: Metadata = {
   title: {
     template: "%s | Parker Wahle",
@@ -38,7 +45,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={clsx(libre_franklin.variable, tinos.variable, cousine.variable)}>
+    <html lang="en" className={clsx(libre_franklin.variable, tinos.variable, cousine.variable, notoSansJp.variable)}>
       <body className={clsx(inter.className, libre_franklin.className)}>
         <TileTransitionProvider>
           {children}
