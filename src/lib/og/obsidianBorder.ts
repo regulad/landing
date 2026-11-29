@@ -1,6 +1,5 @@
 import sharp from "sharp";
-import { Agent, cacheStores, fetch, interceptors } from "undici";
-import { FetchError } from "./pageImage";
+import { fetchOk } from "./cachingFetch";
 
 // The border /_github draws around its card, for regulad/regulad's README: a nether portal's frame,
 // one block of Minecraft's obsidian thick, with cobblestone in its corners, which a portal's frame
@@ -11,8 +10,8 @@ import { FetchError } from "./pageImage";
 // card to fit whole blocks (AGENTS.md, "The OpenGraph cards").
 //
 // The textures are Mojang's, as the Minecraft Wiki serves them (AGENTS.md, "Licences"), fetched
-// through an HTTP cache kept in this process's memory (cachingAgent), so the wiki is asked for them
-// only once the copy here goes stale, not each time a card is drawn.
+// through the cards' HTTP cache, kept in this process's memory (cachingFetch.ts), so the wiki is
+// asked for them only once the copy here goes stale, not each time a card is drawn.
 
 /** The textures: Mojang's, square, from the Minecraft Wiki's block sprites. */
 const TEXTURES = {
@@ -27,18 +26,12 @@ const TEXTURES = {
 const TEXEL_PIXELS = 6;
 
 /**
- * An HTTP client that keeps responses in this process's memory as RFC 9111 has a cache keep them
- * (undici's cache interceptor, a shared cache unless told otherwise). The wiki serves the textures
- * with `s-maxage=86400`, so a server instance asks for each at most once a day, and then with
- * If-Modified-Since, from their Last-Modified.
+ * The texture at `url`, as its file, failing with a FetchError on an error status. The wiki serves
+ * the textures with `s-maxage=86400`, so a server instance asks for each at most once a day, and
+ * then with If-Modified-Since, from their Last-Modified.
  */
-const cachingAgent = new Agent().compose(interceptors.cache({ store: new cacheStores.MemoryCacheStore() }));
-
-/** The texture at `url`, as its file, failing with a FetchError on an error status. */
 async function texture(url: string): Promise<Buffer> {
-    const response = await fetch(url, { dispatcher: cachingAgent });
-    if (!response.ok) throw new FetchError(url, response.status, response.statusText);
-    return Buffer.from(await response.arrayBuffer());
+    return Buffer.from(await (await fetchOk(url)).arrayBuffer());
 }
 
 /** A card's size. */

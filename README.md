@@ -75,8 +75,8 @@ the corresponding library?"). Its latest, 30.0.0, describes jsdom 30; there's no
 follows SemVer (checked 2026-11-29). `@types/negotiator` is pinned exactly too, for DefinitelyTyped's reason above. Its
 latest, 0.6.5, describes negotiator 0.6, but the constructor and `mediaTypes` the cards use are the same in 1.1.0.
 
-`undici`, whose HTTP cache keeps the textures of `/_github`'s border, is pinned exactly, at the version jsdom already
-brought in: its README doesn't say it follows SemVer (checked 2026-11-29).
+`undici`, whose HTTP cache the OpenGraph images fetch through, is pinned exactly, at the version jsdom already brought
+in: its README doesn't say it follows SemVer (checked 2026-11-29).
 
 ## Licence
 

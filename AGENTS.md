@@ -258,10 +258,14 @@ the pages, and the clapboard hides on any page without a counterpart.
   fewer, and over scaling the card, cropping it, or repeating rows of it in seams to fit whole blocks (2026-11-29).
   `TEXEL_PIXELS` sets the blocks' size, 48 pixels as regulad/regulad's README shows the card, at half size, which
   Parker tunes by eye.
-- The border's textures come from the Minecraft Wiki through undici's HTTP cache (`interceptors.cache` with a
-  `MemoryCacheStore`), in the server's memory, so the wiki isn't asked for them each time a card is drawn: with the
-  wiki's `s-maxage=86400`, an instance asks at most once a day, and then only whether they've changed. Parker asked for
-  a caching client rather than a cache of our own.
+- Everything the cards fetch goes through one HTTP client with a cache in the server's memory
+  (`src/lib/og/cachingFetch.ts`: undici's `interceptors.cache` with a `MemoryCacheStore`, which follows RFC 9111):
+  the site's own pages and their stylesheets, fonts and images, and the border's textures from the Minecraft Wiki. An
+  instance then doesn't fetch again what it fetched for an earlier card, as far as each response's `Cache-Control` lets
+  it: a deployment's `/_next/static` and `/_next/image` files are immutable, its pages are asked after again with
+  `If-None-Match`, and the wiki's textures keep for a day (`s-maxage=86400`). Parker asked for a caching client rather
+  than a cache of our own, first for the textures, so the wiki isn't asked for them each time a card is drawn, then for
+  the site's own origin (2026-11-29). The protection bypass is added for the site's own origin only (`pageImage.ts`).
 - The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
   page's HTML, which jsdom parses, and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them,
   with their fonts. jsdom replaced htmlparser2 once the modem load needed a standard DOM to count bytes on.

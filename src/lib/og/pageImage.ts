@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { JSDOM } from "jsdom";
 import { measure, render } from "takumi-js";
+import { fetchOk } from "./cachingFetch";
 import { OMIT_ATTRIBUTE, PARTICLES_ATTRIBUTE } from "./markers";
 import { planModemLoad, startModemLoad } from "./modemPage";
 import { particleFrames } from "./particles";
@@ -57,22 +58,12 @@ function protectionBypass(): Record<string, string> {
     return secret ? { "x-vercel-protection-bypass": secret } : {};
 }
 
-/** A fetch for an OpenGraph image that the site answered with an error status. */
-export class FetchError extends Error {
-    constructor(
-        readonly url: string,
-        readonly status: number,
-        statusText: string,
-    ) {
-        super(`Fetching ${url} for an OpenGraph image: ${status} ${statusText}`);
-    }
-}
-
-/** `url` fetched with the protection bypass, failing with a FetchError on an error status. */
-async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
-    const response = await fetch(url, { ...init, headers: { ...init?.headers, ...protectionBypass() } });
-    if (!response.ok) throw new FetchError(url, response.status, response.statusText);
-    return response;
+/**
+ * `url`, from the site's own origin, fetched through the cards' cache (cachingFetch.ts) with the
+ * protection bypass, failing with a FetchError on an error status.
+ */
+function fetchSite(url: string, init?: RequestInit): Promise<Response> {
+    return fetchOk(url, { ...init, headers: { ...init?.headers, ...protectionBypass() } });
 }
 
 /** The origin of the deployment answering this request, which serves the pages the cards show. */
@@ -186,7 +177,7 @@ export async function loadPage(
     { overModem = false, colorScheme }: { overModem?: boolean; colorScheme: ColorScheme },
 ): Promise<Page> {
     const pageUrl = new URL(path, origin);
-    const { window } = new JSDOM(await (await fetchOk(pageUrl.href)).text(), { url: pageUrl.href });
+    const { window } = new JSDOM(await (await fetchSite(pageUrl.href)).text(), { url: pageUrl.href });
     // A DOM Document: @types/jsdom's window gives it as any.
     const document: Document = window.document;
     const closers = [() => window.close()];
@@ -198,7 +189,7 @@ export async function loadPage(
         const css = await Promise.all(
             Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(async (link) => {
                 const url = new URL(link.getAttribute("href") ?? "", pageUrl);
-                return patchCss(await (await fetchOk(url.href)).text(), url, colorScheme);
+                return patchCss(await (await fetchSite(url.href)).text(), url, colorScheme);
             }),
         );
         for (const element of document.querySelectorAll([...OMITTED, `[${OMIT_ATTRIBUTE}]`].join(", "))) element.remove();
@@ -212,7 +203,7 @@ export async function loadPage(
         const root = document.documentElement;
 
         // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
-        const fetching = { fetch: fetchOk, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
+        const fetching = { fetch: fetchSite, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
         /**
          * The page as it stands, with `sources` for its images and `extraCss` added, at `timeMs`, the
          * clock that animated images and CSS animations run on: Takumi draws an animated GIF's frame
@@ -283,7 +274,7 @@ async function particleArea(
     scale: number,
     stepMs: number,
     css: string[],
-    fetching: { fetch: typeof fetchOk; allowUrl: (url: string) => boolean },
+    fetching: { fetch: typeof fetchSite; allowUrl: (url: string) => boolean },
 ): Promise<{ next(): { src: string; data: Uint8Array }; close(): void } | undefined> {
     const area = document.querySelector(`[${PARTICLES_ATTRIBUTE}]`);
     if (!area) return undefined;

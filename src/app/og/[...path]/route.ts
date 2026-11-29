@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { FetchError } from "@/lib/og/pageImage";
+import { FetchError } from "@/lib/og/cachingFetch";
 import { stillResponse } from "@/lib/og/pageStill";
 
 // /og/<path>: the page at /<path>, still, as its OpenGraph image (src/lib/og/pageStill.ts), for a
