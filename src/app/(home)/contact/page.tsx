@@ -15,7 +15,7 @@ export default function Contact() {
         likely to repond fastest on Twitter (X), LinkedIn, or Discord.
       </p>
       <div className="my-4">
-        <div className="flex items-center space-x-4">
+        <div className="flex flex-wrap items-center gap-4">
           {[...socials].map((social) => (
             <a href={social.url} key={social.name} title={social.name}>
               <Button variant="outline" size="icon">
