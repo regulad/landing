@@ -1,10 +1,9 @@
 import { socials } from "@/constants";
-import { Button } from "@/components/ui/button";
 import React from "react";
 import { BogusEmail } from "@/components/ui/bogusEmail/bogusEmail";
 
 export const metadata = {
-  title: "Contact",
+  title: "Connect",
 };
 
 export default function Contact() {
