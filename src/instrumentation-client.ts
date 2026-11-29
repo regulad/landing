@@ -3,6 +3,8 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
+import type { RouterTransitionType } from "next";
+import { markNavigationStart } from "@/lib/navigationBusy";
 import { dataCollection } from "../sentry.data-collection";
 import { dsn, enabled } from "../sentry.dsn";
 
@@ -39,5 +41,9 @@ Sentry.init({
   dataCollection,
 });
 
-// Traces client-side navigations
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+// Traces client-side navigations, and shows the busy cursor through each (src/lib/navigationBusy.ts)
+export function onRouterTransitionStart(url: string, navigationType: RouterTransitionType): void {
+  Sentry.captureRouterTransitionStart(url, navigationType);
+  // This file runs outside React, where the global document is the only way to reach the page.
+  markNavigationStart(url, document);
+}

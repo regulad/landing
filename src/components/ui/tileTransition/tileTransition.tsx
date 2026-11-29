@@ -15,6 +15,9 @@
 //
 // Resizing the window at any point aborts the transition, leaving whichever page is beneath.
 //
+// From the click until the tiles are gone, the whole site shows the busy cursor (BUSY_CURSOR), as
+// it does through any other navigation (src/lib/navigationBusy.ts).
+//
 // A click on the clapboard during a transition queues one more, and only one, however many come.
 // It's accepted MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS (tileGrid.ts) into the reveal
 // (step 4's tiles turning away), or at the reveal's end if that's sooner, or at once if it comes
@@ -37,6 +40,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { NAVIGATING_ATTRIBUTE, markNavigationEnd } from "@/lib/navigationBusy";
 import { FinalOverlay } from "./finalOverlay";
 import { drawSleight, fadeIn } from "./sleightOverlay";
 import { MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS, gridFor, revealDuration, type Viewport } from "./tileGrid";
@@ -57,6 +61,24 @@ const SILENCE_VIEW_TRANSITION = `
 }
 :root:active-view-transition-type(${TILE_TRANSITION_TYPE})::view-transition-old(*) {
   display: none;
+}
+`;
+
+/** Set on <html> while a transition runs, from its start until its tiles are gone. */
+const RUNNING_ATTRIBUTE = "data-tile-transition";
+
+// While a transition runs, or any other navigation (navigationBusy.ts), the whole site shows the
+// busy cursor, both sides and the clapboard alike. It's !important in a layer of its own: an
+// !important in a layer beats every !important outside one, whatever their specificity, as
+// classic.css's `#htmlSurrogate button` is.
+const BUSY_CURSOR = `
+@layer tile-transition {
+  :root[${RUNNING_ATTRIBUTE}],
+  :root[${RUNNING_ATTRIBUTE}] *,
+  :root[${NAVIGATING_ATTRIBUTE}],
+  :root[${NAVIGATING_ATTRIBUTE}] * {
+    cursor: wait !important;
+  }
 }
 `;
 
@@ -325,6 +347,7 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
 
   useEffect(() => {
     onCommit.current?.(pathname);
+    if (container.current) markNavigationEnd(pathname, container.current.ownerDocument);
   }, [pathname]);
 
   useEffect(
@@ -356,6 +379,11 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
 
     const notifyBusy = () => {
       for (const onChange of busyListeners.current) onChange();
+    };
+
+    /** Marks <html> as running a transition, or not, which gives the site the busy cursor (BUSY_CURSOR). */
+    const markRunning = (on: boolean) => {
+      container.current?.ownerDocument.documentElement.toggleAttribute(RUNNING_ATTRIBUTE, on);
     };
 
     /** Starts the mounted clapboard's transition, the one registered last. */
@@ -436,6 +464,7 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
         }
 
         running.current = true;
+        markRunning(true);
         notifyBusy();
         const origin = location.pathname;
         const viewport = currentViewport();
@@ -525,6 +554,8 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
             onCommit.current = null;
             const next = finished && queued.current;
             running.current = queueable.current = queued.current = false;
+            // A queued transition marks it again at once, in the same task, so the cursor doesn't flicker.
+            markRunning(false);
             notifyBusy();
             // Last, once this transition has let go of the overlays, scrolling and the backdrops,
             // which the next one takes again at once. The clapboard that starts it is the new
@@ -545,7 +576,7 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
   return (
     <TileTransitionContext value={transition}>
       <style href="tile-transition" precedence="default">
-        {SILENCE_VIEW_TRANSITION}
+        {SILENCE_VIEW_TRANSITION + BUSY_CURSOR}
       </style>
       {children}
       {/* Above the page and below the clapboard (z-50): the sleight overlay, then the final

@@ -105,6 +105,12 @@ the pages, and the clapboard hides on any page without a counterpart.
   to the device pixel, and the transition's sizes, colours and timing are tuned there. The provider sits in the root
   layout, since the layout that starts the transition unmounts during it.
 - Resizing the window aborts the transition, leaving whichever page is beneath.
+- While a transition runs, `<html>` carries `data-tile-transition`, and the whole site shows the busy cursor
+  (`cursor: wait`). The rule is `!important` in a cascade layer of its own, which beats every `!important` outside a
+  layer whatever its specificity, such as `classic.css`'s `#htmlSurrogate button`.
+- Every other navigation shows it too (`src/lib/navigationBusy.ts`). `instrumentation-client.ts`'s
+  `onRouterTransitionStart` marks `<html>` with `data-navigating`, the path it's headed for. Next.js has no hook for a
+  navigation's end, so the provider clears the mark once that path commits, after its view transition's `finished`.
 - People click the clapboard over and over for fun, so a click during a transition queues one more. It's a flag, not a
   count: however many clicks come, one transition waits, so a burst doesn't send the page back and forth for long. The
   click is accepted `MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS` (`tileGrid.ts`) into the reveal, as the final
