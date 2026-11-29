@@ -61,15 +61,15 @@ any release. `framer-motion`, its peer, says it adheres to Semantic Versioning (
 contribute guide only says releases bump a "patch, minor, or major", checked 2026-11-28), so a minor release could
 break, but a patch is taken as safe.
 
-`takumi-js` and `htmlparser2`, which draw the OpenGraph cards, are pinned exactly: neither says it follows SemVer, and
-Takumi releases every few days (checked 2026-11-29). `sharp`'s `^0.35.5` takes patches only, being a 0.x range.
+`takumi-js`, which draws the OpenGraph cards, is pinned exactly: it doesn't say it follows SemVer, and it releases every
+few days (checked 2026-11-29). `sharp`'s `^0.35.5` takes patches only, being a 0.x range.
 
-`jsdom`, in which tsParticles draws the cards' particle background, is pinned exactly: it doesn't say it follows SemVer
-(its README and release notes, checked 2026-11-29). `@napi-rs/canvas`, which tsParticles draws into there, is pinned
-exactly too: neither its README nor its CHANGELOG says it follows SemVer (checked 2026-11-29). `@types/jsdom` is pinned
-exactly: DefinitelyTyped aligns only a package's major and minor versions with the library's, and its patches are its
-own (its README, "How do Definitely Typed package versions relate to versions of the corresponding library?"). Its
-latest, 30.0.0, describes jsdom 30; there's none for 31 yet.
+`jsdom`, which parses the cards' pages and in which tsParticles draws their particle background, is pinned exactly: it
+doesn't say it follows SemVer (its README and release notes, checked 2026-11-29). `@napi-rs/canvas`, which tsParticles
+draws into there, is pinned exactly too: neither its README nor its CHANGELOG says it follows SemVer (checked
+2026-11-29). `@types/jsdom` is pinned exactly: DefinitelyTyped aligns only a package's major and minor versions with
+the library's, and its patches are its own (its README, "How do Definitely Typed package versions relate to versions of
+the corresponding library?"). Its latest, 30.0.0, describes jsdom 30; there's none for 31 yet.
 
 ## Licence
 

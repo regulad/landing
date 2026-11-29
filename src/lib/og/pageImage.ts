@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
-import { DomUtils, parseDocument } from "htmlparser2";
+import { JSDOM } from "jsdom";
 import { measure, render } from "takumi-js";
 import { OMIT_ATTRIBUTE, PARTICLES_ATTRIBUTE } from "./markers";
+import { planModemLoad, startModemLoad } from "./modemPage";
 import { particleFrames } from "./particles";
 
 /** A node of Takumi's measurement of a page's layout. */
@@ -11,7 +12,8 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 // site serves it, drawn by Takumi (takumi-js) from its own HTML and the stylesheets it links,
 // without a browser. Takumi lays out block, inline, flex and grid, applies the stylesheets'
 // cascade, @media at the image's viewport included, and reads the fonts their @font-face rules
-// name, variable fonts at the weights the page asks for.
+// name, variable fonts at the weights the page asks for. The HTML is parsed into a jsdom document,
+// the DOM a browser would build from it, which the card changes before Takumi draws it.
 //
 // The page comes over HTTP, from the deployment answering the request: Next.js has no supported
 // way for a route to render another in its own process. Parker is unhappy with this; should it
@@ -21,7 +23,8 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 // pageImage):
 // - Scripts, and whatever carries OMIT_ATTRIBUTE (markers.ts), such as the clapboard, are left out.
 //   What only a script draws is left out with them, but for the particle background, whose area
-//   (PARTICLES_ATTRIBUTE) gets each frame tsParticles draws (particles.ts), where its canvas goes.
+//   (PARTICLES_ATTRIBUTE) gets each frame tsParticles draws (particles.ts), where its canvas goes,
+//   and a play-side page's load over the modem, which a card can show (modemPage.ts).
 // - :link becomes [href]: Takumi matches neither :link nor :visited, and a fresh visitor has visited
 //   nothing, so every link with an href is a :link.
 // - Takumi 2.22.1 drops a shorthand that mixes value types when it's !important in a stylesheet,
@@ -30,10 +33,8 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 //   becomes its width, style and colour (splitBorder). Once that's fixed, these patches can go.
 // - URLs become absolute, so Takumi fetches fonts and images from the page's own origin.
 
-type Element = ReturnType<typeof DomUtils.findAll>[number];
-
 /** Elements whose content never draws, or that only work in a browser. */
-const OMITTED = new Set(["script", "noscript", "template", "link", "meta", "title"]);
+const OMITTED = ["script", "noscript", "template", "link", "meta", "title"];
 
 /**
  * Headers that let a fetch through Vercel's Deployment Protection, which guards preview deployments:
@@ -118,6 +119,8 @@ function overWhite(pixels: Uint8Array): Buffer {
 export interface Page {
     /** Whether it moves, so that each frame differs from the last. */
     readonly animated: boolean;
+    /** Whether it's still arriving over the modem, each frame a step further. */
+    readonly loading: boolean;
     /** Its next frame, a step after the last, as RGBA over white: the same each time for a still page. */
     next(): Promise<Buffer>;
     /** Frees what draws it. */
@@ -131,68 +134,135 @@ const MEASURE_MARKER = "og-particles-area-measure-marker";
  * The page at `path` of the site at `origin`, laid out in a viewport `scale` times smaller than
  * `size` and drawn at `scale` times, as a screen of that pixel density shows it, as `size`'s RGBA,
  * a step of `stepMs` a frame. Where it has a particle background (PARTICLES_ATTRIBUTE), tsParticles
- * draws it (particles.ts), a frame a step, and the page is drawn around each.
+ * draws it (particles.ts), a frame a step. With `overModem`, a page that loads over the modem
+ * (MODEM_ROOT_ATTRIBUTE in markers.ts) arrives that way from its first frame (modemPage.ts).
  */
-export async function loadPage(origin: string, path: string, size: { width: number; height: number }, scale: number, stepMs: number): Promise<Page> {
+export async function loadPage(
+    origin: string,
+    path: string,
+    size: { width: number; height: number },
+    scale: number,
+    stepMs: number,
+    { overModem = false }: { overModem?: boolean } = {},
+): Promise<Page> {
     const pageUrl = new URL(path, origin);
-    const document = parseDocument(await (await fetchOk(pageUrl.href)).text(), { lowerCaseAttributeNames: false });
+    const { window } = new JSDOM(await (await fetchOk(pageUrl.href)).text(), { url: pageUrl.href });
+    // A DOM Document: @types/jsdom's window gives it as any.
+    const document: Document = window.document;
+    const closers = [() => window.close()];
+    const close = () => closers.forEach((closer) => closer());
+    try {
+        // Its load over the modem counts the page as the site serves it, before it's changed here.
+        const modemPlan = overModem ? planModemLoad(document) : undefined;
 
-    const stylesheets = DomUtils.findAll((element) => element.name === "link" && element.attribs.rel === "stylesheet", document.children);
-    const css = await Promise.all(
-        stylesheets.map(async (link) => {
-            const url = new URL(link.attribs.href, pageUrl);
-            return patchCss(await (await fetchOk(url.href)).text(), url);
-        }),
-    );
+        const css = await Promise.all(
+            Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(async (link) => {
+                const url = new URL(link.getAttribute("href") ?? "", pageUrl);
+                return patchCss(await (await fetchOk(url.href)).text(), url);
+            }),
+        );
+        for (const element of document.querySelectorAll([...OMITTED, `[${OMIT_ATTRIBUTE}]`].join(", "))) element.remove();
+        for (const image of document.querySelectorAll("img")) {
+            const src = image.getAttribute("src");
+            if (src) image.setAttribute("src", new URL(src, pageUrl).href);
+            // src alone: Takumi doesn't choose from a srcset.
+            image.removeAttribute("srcset");
+            image.removeAttribute("sizes");
+        }
+        const root = document.documentElement;
 
-    const omitted = DomUtils.findAll((element: Element) => OMITTED.has(element.name) || OMIT_ATTRIBUTE in element.attribs, document.children);
-    for (const element of omitted) DomUtils.removeElement(element);
-    for (const image of DomUtils.findAll((element) => element.name === "img", document.children)) {
-        if (image.attribs.src) image.attribs.src = new URL(image.attribs.src, pageUrl).href;
-        // src alone: Takumi doesn't choose from a srcset.
-        delete image.attribs.srcset;
-        delete image.attribs.sizes;
+        // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
+        const fetching = { fetch: fetchOk, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
+        const draw = async (sources: { src: string; data: Uint8Array }[], extraCss: string) =>
+            overWhite(
+                await render(root.outerHTML, {
+                    ...size,
+                    devicePixelRatio: scale,
+                    css: extraCss ? [...css, extraCss] : css,
+                    format: "raw",
+                    images: { ...fetching, sources },
+                }),
+            );
+
+        const modem = modemPlan ? await startModemLoad(modemPlan, (extraCss) => draw([], extraCss)) : undefined;
+        const particles = await particleArea(document, root, size, scale, stepMs, css, fetching);
+        if (particles) closers.push(particles.close);
+        if (!modem && !particles) {
+            const still = await draw([], "");
+            return { animated: false, loading: false, next: async () => still, close };
+        }
+
+        let started = false;
+        /** The page once it's still: in, with nothing moving. */
+        let still: Buffer | undefined;
+        return {
+            animated: particles !== undefined,
+            get loading() {
+                return modem?.loading ?? false;
+            },
+            next: async () => {
+                if (still) return still;
+                // The load starts with the first frame, which shows it before anything has arrived.
+                modem?.step(started ? stepMs : 0);
+                started = true;
+                const frame = await draw(particles ? [particles.next()] : [], modem?.css ?? "");
+                if (!particles && !modem?.loading) still = frame;
+                return frame;
+            },
+            close,
+        };
+    } catch (error) {
+        close();
+        throw error;
     }
-    const root = DomUtils.findOne((element) => element.name === "html", document.children);
-    if (!root) throw new Error(`${pageUrl.href} has no <html> to draw`);
+}
 
-    // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
-    const fetching = { fetch: fetchOk, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
-    const draw = async (sources: { src: string; data: Uint8Array }[] = []) =>
-        overWhite(await render(DomUtils.getOuterHTML(root), { ...size, devicePixelRatio: scale, css, format: "raw", images: { ...fetching, sources } }));
-
-    const area = DomUtils.findOne((element) => PARTICLES_ATTRIBUTE in element.attribs, document.children);
-    if (!area) {
-        const still = await draw();
-        return { animated: false, next: async () => still, close: () => {} };
-    }
+/**
+ * Where `document`'s particle background draws (PARTICLES_ATTRIBUTE), filled with an image whose
+ * each next source is tsParticles' next frame, or undefined for a page without one.
+ */
+async function particleArea(
+    document: Document,
+    root: Element,
+    size: { width: number; height: number },
+    scale: number,
+    stepMs: number,
+    css: string[],
+    fetching: { fetch: typeof fetchOk; allowUrl: (url: string) => boolean },
+): Promise<{ next(): { src: string; data: Uint8Array }; close(): void } | undefined> {
+    const area = document.querySelector(`[${PARTICLES_ATTRIBUTE}]`);
+    if (!area) return undefined;
 
     // The particle area's CSS size, which only layout knows: Takumi measures the page with a block
     // filling the area, as the frames' image will, holding a marker text that finds its node. The
     // text sits in a block of its own, not loose in the area, which has a ::before, so Takumi would
     // wrap loose text in an anonymous line box of its own.
-    const marker = parseDocument(`<div style="display:block;width:100%;height:100%">${MEASURE_MARKER}</div>`).children[0];
-    DomUtils.appendChild(area, marker);
+    const marker = document.createElement("div");
+    marker.setAttribute("style", "display:block;width:100%;height:100%");
+    marker.textContent = MEASURE_MARKER;
+    area.append(marker);
     const viewport = { width: size.width / scale, height: size.height / scale };
-    const measured = await measure(DomUtils.getOuterHTML(root), { ...viewport, css, images: fetching });
-    DomUtils.removeElement(marker);
+    const measured = await measure(root.outerHTML, { ...viewport, css, images: fetching });
+    marker.remove();
     const find = (node: MeasuredNode): MeasuredNode | undefined =>
         node.runs.some((run) => run.text.includes(MEASURE_MARKER)) ? node : node.children.map(find).find(Boolean);
     const box = find(measured);
-    if (!box) throw new Error(`Takumi's measurement of ${pageUrl.href} has no particle area`);
+    if (!box) throw new Error(`Takumi's measurement of ${document.URL} has no particle area`);
 
     // The area shows each frame as the canvas does, filling it.
-    const particles = await particleFrames({ width: box.width, height: box.height }, scale, stepMs);
-    const image = parseDocument(`<img alt="" style="display:block;width:100%;height:100%">`).children[0] as Element;
-    DomUtils.appendChild(area, image);
+    const frames = await particleFrames({ width: box.width, height: box.height }, scale, stepMs);
+    const image = document.createElement("img");
+    image.setAttribute("alt", "");
+    image.setAttribute("style", "display:block;width:100%;height:100%");
+    area.append(image);
     let step = 0;
     return {
-        animated: true,
-        next: async () => {
+        next: () => {
             // A URL of its own a frame, so Takumi never reuses the last frame's image.
-            image.attribs.src = new URL(`/__og-particles/${step++}.png`, pageUrl).href;
-            return draw([{ src: image.attribs.src, data: particles.next() }]);
+            const src = new URL(`/__og-particles/${step++}.png`, document.URL).href;
+            image.setAttribute("src", src);
+            return { src, data: frames.next() };
         },
-        close: () => particles.close(),
+        close: () => frames.close(),
     };
 }

@@ -10,6 +10,11 @@ import { loadPage, type Page } from "./pageImage";
 // real page, as the site serves it (pageImage.ts), laid out in a viewport PAGE_SCALE times smaller
 // than the card and drawn at PAGE_SCALE times, as a screen of that pixel density shows it.
 //
+// A play-side counterpart arrives over the modem, as the site loads a play-side page the visitor
+// navigates to (modemPage.ts): blank as it starts to fade in, its nodes coming in through the fade
+// and the hold, which waits for it to be in. The page the card starts on never does, since the
+// card starts and ends on it whole.
+//
 // It's drawn when it's first asked for, from the deployment answering, since the pages it shows
 // only exist once that deployment is serving them, and Vercel's CDN keeps it for the rest of the
 // deployment (cardResponse).
@@ -39,8 +44,8 @@ const TILE_ORIGIN = { x: (OG_SIZE.width - TILE_PIXELS) / 2, y: (OG_SIZE.height -
  */
 const TICK_MS = 50;
 /**
- * How long the card holds on each page: as one frame for a still page, and a frame a tick for a
- * moving one, such as / with its particles.
+ * How long the card holds on each page, once it's in: as one frame for a still page, and a frame a
+ * tick for a moving one, such as / with its particles.
  */
 const HOLD_MS = 2000;
 /** Ticks each fade takes, between a page and the portal. */
@@ -109,7 +114,10 @@ export function cardResponse(card: Buffer): Response {
  * a looping GIF, both pages drawn as the site at `origin` serves them.
  */
 export async function portalCard(origin: string, from: string, to: string): Promise<Buffer> {
-    const [start, end] = await Promise.all([from, to].map((path) => loadPage(origin, path, OG_SIZE, PAGE_SCALE, TICK_MS)));
+    const [start, end] = await Promise.all([
+        loadPage(origin, from, OG_SIZE, PAGE_SCALE, TICK_MS),
+        loadPage(origin, to, OG_SIZE, PAGE_SCALE, TICK_MS, { overModem: true }),
+    ]);
     try {
         const paintPortal = portalPainter();
         // Each frame is drawn into this one buffer, and the writer keeps a compressed copy (gif.ts).
@@ -124,8 +132,9 @@ export async function portalCard(origin: string, from: string, to: string): Prom
             mix(frame, page, amount);
             await gif.add(frame, TICK_MS);
         };
-        /** `page` alone for HOLD_MS. */
+        /** `page` alone until it's in, a frame a tick, then for HOLD_MS. */
         const hold = async (page: Page) => {
+            while (page.loading) await gif.add(await page.next(), TICK_MS);
             if (!page.animated) return gif.add(await page.next(), HOLD_MS);
             for (let step = 0; step < HOLD_MS / TICK_MS; step++) await gif.add(await page.next(), TICK_MS);
         };

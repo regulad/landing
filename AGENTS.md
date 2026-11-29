@@ -74,13 +74,14 @@ from `master`. [README.md](README.md) covers running it.
 
 ## The play side's 56k loads
 
-- Navigating between the play side's pages loads like a page over a 56k modem did (`src/components/ui/modemLoad/`,
-  whose header comment gives the details). `ModemLoad` renders `#bodySurrogate`; when its path changes, the new page is
-  blanked in a layout effect, before it's painted, and its nodes appear in document order as their bytes arrive at
-  `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`): an element once its start tag has, text
-  once all of it has. The head counts from the link's click, so the time the navigation really takes is spent within it,
-  rather than added: it's a minimum. Once the next node is below the viewport, the rest snaps in; a resize, or a scroll
-  the visitor makes, ends it at once.
+- Navigating between the play side's pages loads like a page over a 56k modem did (`src/components/ui/modemLoad/`:
+  `modemLine.ts` models the load, and its header comment gives the details; `modemLoad.tsx` shows it in the browser).
+  The OpenGraph cards drive the same `ModemLine` (`src/lib/og/modemPage.ts`). `ModemLoad` renders `#bodySurrogate`;
+  when its path changes, the new page is blanked in a layout effect, before it's painted, and its nodes appear in
+  document order as their bytes arrive at `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`):
+  an element once its start tag has, text once all of it has. The head counts from the link's click, so the time the
+  navigation really takes is spent within it, rather than added: it's a minimum. Once the next node is below the
+  viewport, the rest snaps in; a resize, or a scroll the visitor makes, ends it at once.
 - Images download as Netscape's did, each from the moment its tag arrives, sharing the line evenly with the HTML and with
   each other, so text slows while they come in. There's no connection limit, though Netscape's was 4. Whatever its real
   format, an image's bytes are a baseline JPEG's of its size (`jpegBytes`, whose constants say what they were measured
@@ -202,12 +203,21 @@ the pages, and the clapboard hides on any page without a counterpart.
   only a GIF's first frame. `/_github` serves `/`'s card at a fixed address for the README; its folder is `%5Fgithub`,
   since a folder starting with `_` is private to the App Router.
 - The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
-  page's HTML and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them, with their fonts.
+  page's HTML, which jsdom parses, and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them,
+  with their fonts. jsdom replaced htmlparser2 once the modem load needed a standard DOM to count bytes on.
   It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
   `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; and `text-decoration`
   and `border` with `!important` are split into their longhands, since Takumi 2.22.1 drops shorthands that mix value
   types when they're `!important` (kane50613/takumi#2797). What only a script draws isn't in the card, but for the
-  particle background.
+  particle background and the modem load.
+- A play-side counterpart arrives over the modem, as the site loads a page the visitor navigates to: `modemPage.ts`
+  steps the same `ModemLine` a frame a tick from the counterpart's first fade-in frame, so it's blank as it fades in,
+  and the hold waits until it's in. The page a card starts and ends on never loads this way, so frame 0 stays whole.
+  `ModemLoad`'s root carries `MODEM_ROOT_ATTRIBUTE` (`markers.ts`). What the browser hides its own way is hidden in
+  the markup: a pending element carries the page's own `data-modem-pending`, but inside an `<svg>`, which Takumi draws
+  as an image no stylesheet reaches, SVG's `visibility="hidden"`; pending text sits in an `<og-modem-text>`, not a
+  `<span>`, which classic.css sets in Tinos. Takumi doesn't say where a node lies, so where the load snaps in is found
+  from renders.
 - The particle background moves in the card, drawn by tsParticles itself (`src/lib/og/particles.ts`): its browser
   bundle runs in a jsdom window with the page's own options (`particleOptions.ts`), drawing into an `@napi-rs/canvas`,
   on a clock the card advances a tick a frame, and with a seeded `Math.random`, so every deployment draws the same

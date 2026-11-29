@@ -9,3 +9,9 @@ export const OMIT_ATTRIBUTE = "data-og-omit";
  * (particles.ts), since only a script draws them.
  */
 export const PARTICLES_ATTRIBUTE = "data-og-particles";
+
+/**
+ * Marks the part of a page that loads over the modem (ModemLoad), which a card shows loading where
+ * the page is the counterpart it arrives at (modemPage.ts).
+ */
+export const MODEM_ROOT_ATTRIBUTE = "data-og-modem";
