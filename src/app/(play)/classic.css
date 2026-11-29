@@ -12,16 +12,49 @@
    served by the site, so these pages don't depend on the device having either font (AGENTS.md,
    "Goals"). */
 
-/* Sunken and raised borders, inset and outset of #eeeeee, written as their colours: CSS leaves
-   those styles' shades to each browser, "slightly lighter and darker" (CSS Backgrounds 3, 3.2), so
-   they're spelled out for every browser, and the OpenGraph cards' renderer, to draw alike. Inset
-   darkens the top and left; outset, the bottom and right. --classic-border-dark is Chrome's darker
-   shade of #eeeeee, sampled from its rendering of inset (2026-11-29). */
-#htmlSurrogate {
+/* Colours: IE9's defaults, and in dark mode a browser's defaults for a page in its dark color-scheme, Chrome's,
+   which follows prefers-color-scheme alone (AGENTS.md, "Dark mode"). Chrome's dark ones are Blink's
+   LayoutTheme::DefaultSystemColor (third_party/blink/renderer/core/layout/layout_theme.cc,
+   chromium/chromium@77bba5f35689ac5a48da0955c631a9756a10c792): Canvas, CanvasText, LinkText, VisitedText, Field
+   and ButtonFace; the active link's is what Chrome 158 draws for one. They're on :root, so the page's background
+   around the body takes them too (classicAddendum.css); this stylesheet loads only with the play side's pages.
+
+   Sunken and raised borders, inset and outset of the button face, written as their colours: CSS leaves those
+   styles' shades to each browser, "slightly lighter and darker" (CSS Backgrounds 3, 3.2), so they're spelled out
+   for every browser, and the OpenGraph cards' renderer, to draw alike. Inset darkens the top and left; outset,
+   the bottom and right. Each pair is Chrome 158's shades of its button face, sampled from its rendering of inset
+   (2026-11-29): of #eeeeee, #9a9a9a and #eeeeee itself; of dark mode's #6b6b6b, #161616 and #bfbfbf. */
+:root {
+    --classic-canvas: white;
+    --classic-canvas-text: black;
+    --classic-link: #0000EE;
+    --classic-visited: #551A8B;
+    --classic-active: #EE0000;
+    --classic-field: white;
+    --classic-button-face: #eeeeee;
     --classic-border-light: #eeeeee;
     --classic-border-dark: #9a9a9a;
     --classic-border-inset: var(--classic-border-dark) var(--classic-border-light) var(--classic-border-light) var(--classic-border-dark);
     --classic-border-outset: var(--classic-border-light) var(--classic-border-dark) var(--classic-border-dark) var(--classic-border-light);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --classic-canvas: #121212;
+        --classic-canvas-text: white;
+        --classic-link: #9E9EFF;
+        --classic-visited: #D0ADF0;
+        --classic-active: #FF9E9E;
+        --classic-field: #3B3B3B;
+        --classic-button-face: #6B6B6B;
+        --classic-border-light: #bfbfbf;
+        --classic-border-dark: #161616;
+    }
+
+    /* So scrollbars and the form controls' own parts are drawn dark too. */
+    :root:has(#htmlSurrogate) {
+        color-scheme: dark;
+    }
 }
 
 /* Basic document styling - only when html has "classic" class */
@@ -35,8 +68,8 @@
     font-family: var(--font-tinos) !important;
     font-size: 16px !important;
     line-height: 1.2 !important;
-    color: black !important;
-    background-color: white !important;
+    color: var(--classic-canvas-text) !important;
+    background-color: var(--classic-canvas) !important;
     margin: 8px !important;
 }
 
@@ -100,12 +133,12 @@
 
 /* Classic web links - only when html has "classic" class */
 #htmlSurrogate a:link {
-    color: #0000EE !important;
+    color: var(--classic-link) !important;
     text-decoration: underline !important;
 }
 
 #htmlSurrogate a:visited {
-    color: #551A8B !important;
+    color: var(--classic-visited) !important;
     text-decoration: underline !important;
 }
 
@@ -113,17 +146,17 @@
    (src/lib/visitedLinks.ts). The browser hides :visited from scripts, so the tile transition's
    capture draws a visited link only when it carries this too. */
 #htmlSurrogate a[data-visited] {
-    color: #551A8B !important;
+    color: var(--classic-visited) !important;
     text-decoration: underline !important;
 }
 
 #htmlSurrogate a:hover {
-    color: #0000EE !important;
+    color: var(--classic-link) !important;
     text-decoration: underline !important;
 }
 
 #htmlSurrogate a:active {
-    color: #EE0000 !important;
+    color: var(--classic-active) !important;
     text-decoration: underline !important;
 }
 
@@ -191,7 +224,7 @@
     border-style: solid !important;
     border-color: var(--classic-border-inset) !important;
     padding: 1px !important;
-    background-color: white !important;
+    background-color: var(--classic-field) !important;
     border-radius: 0 !important;
 }
 
@@ -202,7 +235,7 @@
     border-style: solid !important;
     border-color: var(--classic-border-outset) !important;
     padding: 2px 6px !important;
-    background-color: #eeeeee !important;
+    background-color: var(--classic-button-face) !important;
     cursor: var(--xp-cursor-pointer) !important;
     border-radius: 0 !important;
 }
@@ -217,7 +250,7 @@
     border-width: 2px !important;
     border-style: solid !important;
     border-color: var(--classic-border-inset) !important;
-    background-color: white !important;
+    background-color: var(--classic-field) !important;
     border-radius: 0 !important;
 }
 

@@ -15,9 +15,22 @@
     cursor: var(--xp-cursor-text);
 }
 
+/* Around the body (#bodySurrogate), the root layout's <body> shows: in the body's own colour, light or dark
+   (classic.css). */
+body:has(#htmlSurrogate) {
+    background-color: var(--classic-canvas);
+}
+
 .tooltip-span {
     border-bottom: 1px dotted #333;
     cursor: var(--xp-cursor-help);
+}
+
+/* #333 is the text's black mixed 80% into the white; dark mode mixes its own the same way. */
+@media (prefers-color-scheme: dark) {
+    .tooltip-span {
+        border-bottom-color: color-mix(in srgb, var(--classic-canvas-text) 80%, var(--classic-canvas));
+    }
 }
 
 /* The play layout's text, everything in its body but the rules: a column no wider than Tailwind's

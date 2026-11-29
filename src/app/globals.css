@@ -107,7 +107,7 @@
 /*
   shadcn/ui's colours: light on :root, dark when the browser prefers it, by prefers-color-scheme and nothing else
   (AGENTS.md, "Dark mode"). color-scheme follows, so scrollbars and form controls do too. The dark ones skip a
-  document with a play page in it (#htmlSurrogate), which keeps IE9's light look.
+  document with a play page in it (#htmlSurrogate), which has a dark palette of its own (classic.css).
 */
 @layer base {
   :root {

@@ -50,8 +50,14 @@ from `master`. [README.md](README.md) covers running it.
 - The work side's colours are shadcn/ui's tokens in `globals.css`: light on `:root`, dark under the media query, which
   sets `color-scheme` too, so scrollbars and form controls follow. A colour that should change with the mode comes
   from a token, as the particle background's fade does, rather than being written out.
-- The play side keeps IE9's light look: the dark tokens skip a document with a play page in it
-  (`:root:not(:has(#htmlSurrogate))`).
+- The play side's dark mode is what a browser draws for an unstyled page in its dark `color-scheme`, as its light
+  mode is IE9's defaults. `classic.css` takes its colours from `--classic-*` variables: IE9's, and in dark mode
+  Chrome's, from Blink's `LayoutTheme::DefaultSystemColor` and Chrome 158's rendering (its header gives the details).
+  The work side's dark tokens skip a document with a play page in it (`:root:not(:has(#htmlSurrogate))`), and the
+  root `<body>` around a play page takes the play page's background (`classicAddendum.css`). XP's I-beam and
+  crosshair turn white in dark mode (`xpCursors.css`), over the dark page.
+- An inversion (`filter: invert(1)`, with media inverted back) was tried first and dropped: it turned links yellow
+  and green, and inverted text selection too.
 - The OpenGraph cards draw the light pages: Takumi matches `prefers-color-scheme: light` unless asked for dark.
 
 ## Licences
