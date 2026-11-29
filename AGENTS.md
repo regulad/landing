@@ -71,7 +71,9 @@ from `master`. [README.md](README.md) covers running it.
 - Navigating between the play side's pages loads like a page over a 56k modem did (`src/components/ui/modemLoad/`,
   whose header comment gives the details). `ModemLoad` renders `#bodySurrogate`; when its path changes, the new page is
   blanked in a layout effect, before it's painted, and its nodes appear in document order as their bytes arrive at
-  `MODEM_BITS_PER_SECOND`: an element once its start tag has, text once all of it has. Once the next node is below the
+  `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`): an element once its start tag has, text
+  once all of it has. The head counts from the link's click, so the time the navigation really takes is spent within it,
+  rather than added: it's a minimum. Once the next node is below the
   viewport, the rest snaps in; a resize, or a scroll the visitor makes, ends it at once.
 - Nothing React renders is changed to hide it. Pending elements carry `data-modem-pending`, which React doesn't manage,
   and pending text is a CSS Custom Highlight with transparent text, since a text node can't carry an attribute.

@@ -1,7 +1,9 @@
 "use client";
 
 // Navigating between the play side's pages loads like a page over a 56k modem did. The new page
-// starts blank, and its nodes appear in document order, each once its bytes would have arrived at
+// starts blank until its head has arrived (HEAD_BYTES), counting from the click, so the time the
+// navigation really takes is spent within the head rather than added to it: the head is a minimum.
+// The page's nodes then appear in document order, each once its bytes would have arrived at
 // MODEM_BITS_PER_SECOND: an element once its start tag has, its text once all of the text has, as
 // a browser of the time drew a page while its HTML streamed in. End tags take their bytes too, and
 // show nothing. A node's bytes are the HTML it serializes to, in UTF-8. Once the next node to
@@ -18,7 +20,7 @@
 // not at all for a visitor who prefers reduced motion.
 
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import React, { useLayoutEffect, useRef, type ReactNode } from "react";
 import "./modemLoad.css";
 
 /**
@@ -26,6 +28,13 @@ import "./modemLoad.css";
  * 53.3 kbit/s under the FCC's power limits, and real connections often less.
  */
 const MODEM_BITS_PER_SECOND = 46_000;
+
+/**
+ * The bytes before the body: a page's <head>, which arrives before anything in the body can show.
+ * An estimate for a page of about 2000, not a measurement: a doctype and a title, meta tags for the
+ * charset, keywords and description, a stylesheet, and a short script for image rollovers.
+ */
+const HEAD_BYTES = 2_000;
 
 /** Set on <html> while a page loads this way, which gives the site the busy cursor (BUSY_CURSOR in tileTransition.tsx). */
 export const MODEM_ATTRIBUTE = "data-modem";
@@ -49,10 +58,11 @@ function escapeHtml(text: string, inAttribute: boolean): string {
     return inAttribute ? html.replaceAll('"', "&quot;") : html.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-/** The nodes under `root` in the order they arrive, and the byte each has arrived by. */
+/** The nodes under `root` in the order they arrive, and the byte each has arrived by, after the head. */
 function arrivals(root: Element, encoder: TextEncoder): Arrival[] {
     const bytes = (html: string) => encoder.encode(html).length;
-    const out: Arrival[] = [];    let byte = 0;
+    const out: Arrival[] = [];
+    let byte = HEAD_BYTES;
     const visit = (node: Node) => {
         if (node.nodeType === node.TEXT_NODE) {
             const text = node as Text;
@@ -76,8 +86,13 @@ function arrivals(root: Element, encoder: TextEncoder): Arrival[] {
     return out;
 }
 
-/** Loads the page in `root` over the modem, returning a function that ends the load at once. */
-function load(root: HTMLElement): () => void {
+/**
+ * Loads the page in `root` over the modem, returning a function that ends the load at once. The
+ * stream starts at `since`, the click that began the navigation, on the same clock as animation
+ * frames, so the time the navigation really took counts toward the head; without one, at the
+ * first frame.
+ */
+function load(root: HTMLElement, since?: number): () => void {
     const document = root.ownerDocument;
     const view = document.defaultView!;
     // TextEncoder, Highlight and CSS.highlights have no other way in.
@@ -104,7 +119,7 @@ function load(root: HTMLElement): () => void {
 
     let next = 0;
     let frame = 0;
-    let start: number | null = null;
+    let start: number | null = since ?? null;
     // A scroll the visitor makes, not the one the router makes to the new page's top before this starts.
     const startScroll = view.scrollY;
     const onScroll = () => {
@@ -142,19 +157,34 @@ export function ModemLoad({ id, children }: Readonly<{ id?: string; children: Re
     const root = useRef<HTMLDivElement>(null);
     const pathname = usePathname();
     const shown = useRef<string | null>(null);
+    /** The last plain click on one of this site's links in the page: where to, and when. */
+    const clicked = useRef<{ path: string; at: number } | null>(null);
 
     // A layout effect, so the new page is blanked before it's painted.
     useLayoutEffect(() => {
         const previous = shown.current;
         shown.current = pathname;
+        // The click counts only for the navigation it began, once.
+        const click = clicked.current?.path === pathname ? clicked.current : null;
+        clicked.current = null;
         const element = root.current;
         if (previous === null || previous === pathname || !element) return;
         if (element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        return load(element);
+        return load(element, click?.at);
     }, [pathname]);
 
+    // The head counts from the click, so it's a minimum: the time the router takes to bring the new
+    // page in is spent within it, and a navigation that takes longer starts on the body at once.
+    // Capturing, so it's seen before <Link>'s own handler starts the navigation.
+    const onClickCapture = (event: React.MouseEvent) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = (event.target as Element).closest("a[href]") as HTMLAnchorElement | null;
+        if (!link || link.origin !== link.ownerDocument.location.origin) return;
+        clicked.current = { path: link.pathname, at: event.timeStamp };
+    };
+
     return (
-        <div id={id} ref={root}>
+        <div id={id} ref={root} onClickCapture={onClickCapture}>
             {children}
         </div>
     );
