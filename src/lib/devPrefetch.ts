@@ -7,23 +7,60 @@
 // development a navigation waits on that compile, which a production build never does, and the tile
 // transition holds its capture over the page meanwhile. In development only, this requests the
 // pages production would prefetch, so that the dev server compiles and renders them ahead: the
-// clapboard's destination, and this site's pages that links in view point to. Every export is a
-// no-op unless process.env.NODE_ENV is "development", and a production build drops the rest.
+// clapboard's destination, and this site's pages that links in view point to. It then requests
+// the scripts and stylesheets each page's HTML loads, which Turbopack builds on their first
+// request, and which a navigation waits on too: React holds its commit until the new route's
+// stylesheets have loaded. It can't fill the router's cache as a real prefetch does, so a click
+// still makes its request, to a server that's ready for it. Every export is a no-op unless
+// process.env.NODE_ENV is "development", and a production build drops the rest.
 
 import { useEffect, type RefObject } from "react";
 
-/** Paths already requested, each once per page load. */
+/** Pages and files already requested, each once per page load. */
 const requested = new Set<string>();
 
-/** In development, has the dev server compile and render `path`, as production would prefetch it. */
-export function devPrefetch(path: string): void {
+/** The files a page's HTML loads: its scripts and stylesheets, and the scripts it preloads. */
+const PAGE_FILES = "script[src], link[rel=stylesheet][href], link[rel=preload][as=script][href], link[rel=modulepreload][href]";
+
+/** The URL of a <script> or <link> that `PAGE_FILES` selects, resolved against `base`. */
+function fileUrl(element: Element, base: string): URL {
+    return new URL(element.getAttribute(element.localName === "script" ? "src" : "href")!, base);
+}
+
+/** Requests `url`, once and at low priority; a request that fails may be made again. */
+function request(url: string): Promise<Response> {
+    requested.add(url);
+    const response = fetch(url, { priority: "low" });
+    response.catch(() => requested.delete(url));
+    return response;
+}
+
+/**
+ * In development, has the dev server compile and render `path`, and build the files its page
+ * loads, as production would prefetch it. `document` is the page in view, whose own files are
+ * built already.
+ */
+export function devPrefetch(path: string, document: Document): void {
+    if (process.env.NODE_ENV !== "development") return;
     // The page in view, the dev server compiled to serve it.
-    if (process.env.NODE_ENV !== "development" || requested.has(path) || path === location.pathname) return;
-    requested.add(path);
-    // The whole response, so the page is rendered through, not only compiled; it's discarded.
-    void fetch(path, { priority: "low" })
-        .then((response) => response.arrayBuffer())
-        .catch(() => requested.delete(path));
+    if (requested.has(path) || path === document.location.pathname) return;
+
+    // The whole page, so it's rendered through, not only compiled.
+    void request(path)
+        .then((response) => response.text())
+        .then((html) => {
+            // Parsing runs none of the page's scripts.
+            const page = new DOMParser().parseFromString(html, "text/html");
+            const loaded = new Set([...document.querySelectorAll(PAGE_FILES)].map((e) => fileUrl(e, document.baseURI).href));
+            for (const element of page.querySelectorAll(PAGE_FILES)) {
+                const url = fileUrl(element, document.baseURI);
+                if (url.origin !== document.location.origin || !url.pathname.startsWith("/_next/")) continue;
+                if (loaded.has(url.href) || requested.has(url.href)) continue;
+                // Read through, so it's built whole; then discarded.
+                void request(url.href).then((response) => response.arrayBuffer()).catch(() => {});
+            }
+        })
+        .catch(() => {});
 }
 
 /**
@@ -35,13 +72,14 @@ export function useDevPrefetchLinksInView(root: RefObject<HTMLElement | null>): 
         if (process.env.NODE_ENV !== "development") return;
         const element = root.current;
         if (!element) return;
+        const { ownerDocument } = element;
 
         const visibility = new IntersectionObserver((entries) => {
             for (const { isIntersecting, target } of entries) {
                 if (!isIntersecting) continue;
                 visibility.unobserve(target);
                 const link = target as HTMLAnchorElement;
-                if (link.origin === location.origin) devPrefetch(link.pathname);
+                if (link.origin === ownerDocument.location.origin) devPrefetch(link.pathname, ownerDocument);
             }
         });
         const observeLinks = () => {

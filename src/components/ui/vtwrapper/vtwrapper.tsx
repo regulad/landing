@@ -32,7 +32,7 @@ export function VTClapboardWrapper({ children, classic = false }: Readonly<{ chi
     useEffect(() => {
         if (!destination) return;
         router.prefetch(destination);
-        devPrefetch(destination);
+        if (page.current) devPrefetch(destination, page.current.ownerDocument);
     }, [router, destination]);
     useDevPrefetchLinksInView(page);
 

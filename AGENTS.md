@@ -21,7 +21,9 @@ from `master`. [README.md](README.md) covers running it.
     prefetches its destination.
   - Next.js prefetches nothing under `next dev`, so a navigation there waits on the dev server compiling the page. In
     development only, `src/lib/devPrefetch.ts` requests the pages production would prefetch (the clapboard's
-    destination, and pages that links in view point to), so the dev server compiles and renders them ahead.
+    destination, and pages that links in view point to), and the scripts and stylesheets their HTML loads, so the dev
+    server compiles, renders and builds them ahead. It can't fill the router's cache, so a click still makes its
+    request, to a server that's ready for it.
   - Noto Sans JP, which draws the U+FF20 that `BogusEmail` puts in place of an address's `@`, is the one face that isn't
     preloaded. Google Fonts serves that glyph in a slice with no subset name, and next/font preloads only named subsets
     (`layout.tsx`). The build hosts every slice; the browser fetches only that one, when a page draws it.
