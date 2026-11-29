@@ -155,31 +155,23 @@ const FETCH_TIME_LIMITS_MS = {
  */
 export const FETCH_TIME_LIMIT_MS = Math.min(...Object.values(FETCH_TIME_LIMITS_MS));
 
-/**
- * A round trip between a scraper and Vercel, assumed rather than measured: Discord doesn't say where
- * its fetches come from (its docs, "Link previews"), and GitHub publishes nothing on camo, the proxy
- * its READMEs' images come through. Parker tunes it.
- */
+// The network between a scraper and Vercel, assumed rather than measured: Discord doesn't say where
+// its fetches come from (its docs, "Link previews"), and GitHub publishes nothing on camo, the proxy
+// its READMEs' images come through. Parker set both figures (2026-11-29).
+/** A round trip between a scraper and Vercel. */
 const ROUND_TRIP_MS = 100;
-/**
- * Round trips before a request can go out on a new connection: a DNS lookup, TCP's handshake, and
- * TLS 1.3's, which takes one (RFC 8446, section 2).
- */
-const SETUP_ROUND_TRIPS = 3;
-/**
- * The bytes TCP sends in a connection's first round trip: its initial window of 10 segments
- * (RFC 6928), each 1440 bytes, an Ethernet frame's 1500 less IPv6's 40-byte header and TCP's 20.
- */
-const INITIAL_WINDOW_BYTES = 10 * 1440;
+/** The speed of the link between a scraper and Vercel: 100 Mbit/s. */
+const LINK_BITS_PER_SECOND = 100_000_000;
 
 /**
- * The time the network adds to a fetch of a response of `bytes`, by ROUND_TRIP_MS: the round trips
- * to set up a connection, one for the request and the response's first window, and one more each
- * time slow start doubles the window (RFC 5681, section 3.1) until the whole response has been
- * sent. It takes the line to be fast enough never to hold the response back.
+ * The network's share of a fetch of a response of `bytes`: a round trip, and the response's
+ * transfer over the link. It makes Parker's budget for drawing a card (2026-11-29): the limit on a
+ * fetch, less a round trip, less the card's size at the link's speed, FETCH_TIME_LIMIT_MS −
+ * ROUND_TRIP_MS − size ÷ LINK_BITS_PER_SECOND, which is 4 s − 100 ms − size ÷ 100 Mbit/s. A
+ * 2.93 MB card has 4 s − 0.1 s − 0.23 s = 3.67 s.
  */
 export function networkMs(bytes: number): number {
-    return ROUND_TRIP_MS * (SETUP_ROUND_TRIPS + Math.ceil(Math.log2(bytes / INITIAL_WINDOW_BYTES + 1)));
+    return ROUND_TRIP_MS + (bytes * 8 * 1000) / LINK_BITS_PER_SECOND;
 }
 
 /** `ms` in seconds, to two places, for a warning. */

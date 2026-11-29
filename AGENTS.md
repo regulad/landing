@@ -356,11 +356,10 @@ the pages, and the clapboard hides on any page without a counterpart.
        (thetahealth/mirobody#117).
      - A new place a card is shown adds its limit there.
   2. The lowest of them wins, so a card is shown in every place: camo's 4 s.
-  3. The network takes its share of that, so the target for drawing a card is lower, and lower the bigger the card.
-     `networkMs` estimates the share from the card's size: the round trips for DNS, TCP's handshake and TLS 1.3's,
-     one for the request and TCP's first window, and one more each time slow start doubles the window until the card
-     is sent, each `ROUND_TRIP_MS`, an assumed round trip between a scraper and Vercel, which Parker tunes. At 100 ms,
-     a 2.93 MB card spends 1.1 s on the network, so it has to be drawn in under 2.9 s.
+  3. The network takes its share of that, so the budget for drawing a card is lower, and lower the bigger the card.
+     Parker's budget (2026-11-29) is the limit, less a round trip between a scraper and Vercel, less the card's
+     transfer over the link between them, with both assumed (`networkMs`): 4 s − 100 ms − the card's size at
+     100 Mbit/s. A 2.93 MB card has 3.67 s to be drawn in.
   4. `cardResponse` warns when the time from the handler's start until the card is encoded, plus that estimate,
      reaches the limit. A cold start, before the handler runs, isn't counted.
 - **How a card gets under its size, by Parker's decision:** the canvas stays 1200 × 630, which every scalar here is
