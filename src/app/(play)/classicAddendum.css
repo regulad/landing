@@ -2,3 +2,12 @@
     border-bottom: 1px dotted #333;
     cursor: help;
 }
+
+/* The play layout's text, everything in its body but the rules: a column no wider than Tailwind's
+   lg breakpoint, centred, while the rules span the page. Two IDs, to outrank classic.css's
+   !important margins on p, h1, ul and the rest, whose left and right this replaces. */
+#htmlSurrogate #bodySurrogate > :not(hr) {
+    max-width: var(--breakpoint-lg);
+    margin-left: auto !important;
+    margin-right: auto !important;
+}

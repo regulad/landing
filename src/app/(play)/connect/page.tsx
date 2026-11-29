@@ -19,7 +19,8 @@ export default function Contact() {
       <p>
         {connectText.socials}
       </p>
-      <ul className="columns-md">
+      {/* Three columns from lg, where the play layout's text stops widening; md-wide columns below. */}
+      <ul className="columns-md lg:columns-3">
         {[...socials].map((social) => (
           <li key={social.name}>
             <a href={social.url} key={social.name} title={social.name}>
