@@ -74,8 +74,9 @@ there's nothing for a version to name.
 
 ## The tile transition
 
-The clapboard's transition between `/` and `/play` lives in `src/components/ui/tileTransition/`, and each file's header
-comment says how its part works; `tileTransition.tsx`'s gives the sequence.
+The clapboard's transition from a page to its counterpart on the other side lives in `src/components/ui/tileTransition/`,
+and each file's header comment says how its part works; `tileTransition.tsx`'s gives the sequence. `vtwrapper.tsx` pairs
+the pages, and the clapboard hides on any page without a counterpart.
 
 - It's a capture held over the page, not a view transition. On the click, the sleight overlay (`sleightOverlay.ts`)
   fades the tile grid's borders in over the live page, as plain DOM, while snapdom captures the page beneath it. The

@@ -9,7 +9,7 @@ import { footerLines } from "@/constants";
 export default function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
   return (
     <>
-      <VTClapboardWrapper destination="/play">
+      <VTClapboardWrapper>
         <main lang="en" className="mb-32">
           <header className="flex items-center justify-between h-16 px-4 md:px-6 border-b">
             <nav className="flex items-center space-x-6">

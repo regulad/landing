@@ -9,7 +9,7 @@ export default function Layout({children}: Readonly<{ children: React.ReactNode;
     // we treat htmlSurrogate the same as an html for the purpose of applying the IE9 style after the style reset
     return (
         <>
-            <VTClapboardWrapper destination="/" classic>
+            <VTClapboardWrapper classic>
                 <main lang="en" className="mb-32">
                     <div id="htmlSurrogate">
                         <div id="bodySurrogate">

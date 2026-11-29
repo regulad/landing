@@ -1,6 +1,7 @@
 "use client";
 
-// The tile transition between the site's two halves, "/" and "/play". On the clapboard's click:
+// The tile transition between the site's two halves, from a page to its counterpart on the other
+// side (the pairs are in vtwrapper.tsx). On the clapboard's click:
 //
 // 1. The layers beneath the page that animate (useTileBackdrop) freeze, and so does scrolling.
 // 2. The sleight overlay (sleightOverlay.ts) covers the page at once and fades the tile grid's
