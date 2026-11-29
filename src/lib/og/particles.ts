@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Canvas } from "canvas";
+import { Canvas, PngFilter } from "@napi-rs/canvas";
 import { JSDOM } from "jsdom";
 import type { Container, Engine, ISourceOptions } from "@tsparticles/engine";
 import { particleOptions } from "@/components/ui/particleBackground/particleOptions";
@@ -10,8 +10,9 @@ import { javaRandomFloats } from "@/lib/minecraftPortal";
 // the page's own options (particleOptions.ts), since only a script draws it in the page.
 // tsParticles draws only in a browser, and a headless browser was ruled out for its memory, so its
 // browser bundle runs inside a jsdom window instead: its window and document are that window's, not
-// the server's, and it draws through node-canvas, which stands in for the OffscreenCanvas
-// tsParticles 4 draws into. What jsdom lacks is stood in for:
+// the server's, and it draws through @napi-rs/canvas, with Skia, as Chrome does. That stands in for
+// the OffscreenCanvas tsParticles 4 draws into: jsdom 31 backs its own <canvas> with @napi-rs/canvas,
+// but has no OffscreenCanvas. What jsdom lacks is stood in for:
 // - layout: the <canvas> reports the particle area's size, which the card measures, as a laid-out
 //   page's would;
 // - the display: the pixel ratio is the card's PAGE_SCALE, and no media query matches, so colours
@@ -64,8 +65,8 @@ export async function particleFrames(size: { width: number; height: number }, sc
     Object.defineProperty(window, "devicePixelRatio", { value: scale, configurable: true });
     window.Math.random = random;
 
-    // The page's <canvas>, of the particle area's size, handing tsParticles a node-canvas canvas
-    // to draw into, which it sizes by the pixel ratio.
+    // The page's <canvas>, of the particle area's size, handing tsParticles an @napi-rs/canvas
+    // canvas to draw into, which it sizes by the pixel ratio.
     const drawn = new Canvas(1, 1);
     const element = window.document.createElement("canvas");
     window.document.body.append(element);
@@ -88,7 +89,7 @@ export async function particleFrames(size: { width: number; height: number }, sc
             time += stepMs;
             for (const frame of frames.splice(0)) frame(time);
             // Uncompressed: it's only handed to Takumi, and compressing took most of a frame's time.
-            return drawn.toBuffer("image/png", { compressionLevel: 0, filters: Canvas.PNG_FILTER_NONE });
+            return drawn.toBuffer("image/png", { compressionLevel: 0, filters: PngFilter.None });
         },
         close() {
             container.destroy();

@@ -14,6 +14,7 @@
   "dependencies": {
     "@mdx-js/loader": "~3.1.1",
     "@mdx-js/react": "~3.1.1",
+    "@napi-rs/canvas": "1.2.1",
     "@next/mdx": "16.4.6",
     "@next/third-parties": "^16.4.6",
     "@radix-ui/react-slot": "^1.5.0",
@@ -22,7 +23,6 @@
     "@tsparticles/react": "4.6.0",
     "@tsparticles/slim": "4.6.0",
     "@zumer/snapdom": "3.8.3",
-    "canvas": "^3.2.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^14.14.0",

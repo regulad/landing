@@ -13,10 +13,11 @@ const nextConfig: NextConfig = {
   // machine's name is written here.
   allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS?.split(","),
 
-  // Loaded by Node.js, not bundled: takumi-js, which loads a native addon, @takumi-rs/core, that neither bundler can put
-  // in a chunk. The OpenGraph cards' (src/lib/og/) jsdom and canvas are on Next.js's own list of such packages
-  // (next/dist/lib/server-external-packages.jsonc), which this adds to.
-  serverExternalPackages: ["takumi-js"],
+  // Loaded by Node.js, not bundled: the OpenGraph cards' (src/lib/og/) takumi-js and @napi-rs/canvas, which load native
+  // addons (@takumi-rs/core, and @napi-rs/canvas's package for the platform) that neither bundler can put in a chunk.
+  // The cards' jsdom is on Next.js's own list of such packages (next/dist/lib/server-external-packages.jsonc), which
+  // this adds to.
+  serverExternalPackages: ["takumi-js", "@napi-rs/canvas"],
 
   // A file the cards read at run time rather than import, which tracing doesn't find by itself:
   // tsParticles' browser bundle, which src/lib/og/particles.ts runs in jsdom. For every route ("/*",

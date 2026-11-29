@@ -2,9 +2,6 @@
 # never needs to run.
 allowBuilds:
   '@tsparticles/engine': false
-  # canvas (node-canvas), which the OpenGraph cards' particles draw into (src/lib/og/particles.ts), fetches its
-  # prebuilt native binary in its install script.
-  canvas: true
 
 # postcss 8.5.34 is Dependabot's security update (#18), published 2026-11-27T09:25Z, which pnpm's one-day
 # minimumReleaseAge would hold until 2026-11-28T09:25Z. Only that version is exempt, and the entry has no effect after

@@ -207,7 +207,7 @@ the pages, and the clapboard hides on any page without a counterpart.
   types when they're `!important` (kane50613/takumi#2797). What only a script draws isn't in the card, but for the
   particle background.
 - The particle background moves in the card, drawn by tsParticles itself (`src/lib/og/particles.ts`): its browser
-  bundle runs in a jsdom window with the page's own options (`particleOptions.ts`), drawing into a node-canvas canvas,
+  bundle runs in a jsdom window with the page's own options (`particleOptions.ts`), drawing into an `@napi-rs/canvas`,
   on a clock the card advances a tick a frame, and with a seeded `Math.random`, so every deployment draws the same
   particles. `ParticleBackground` server-renders the area the canvas mounts in, marked with `PARTICLES_ATTRIBUTE`, and
   that area carries the size, opacity and gradient, so Takumi measures it and draws each frame in it as an image, placed
@@ -226,12 +226,13 @@ the pages, and the clapboard hides on any page without a counterpart.
   `Vercel-CDN-Cache-Control` keeps each on Vercel's CDN for the rest of the deployment. Preview deployments behind
   Vercel Authentication need the project's Protection Bypass for Automation, whose secret Vercel provides as
   `VERCEL_AUTOMATION_BYPASS_SECRET`, which the fetches send.
-- `takumi-js` loads a native addon, so `next.config.ts` keeps it out of the bundle (`serverExternalPackages`); jsdom and
-  `canvas` are on Next.js's own list of such packages. `particles.ts` reads tsParticles' bundle from disk rather than
-  importing it, so `outputFileTracingIncludes` puts it in the deployment. `canvas`'s install script fetches its
-  prebuilt binary, which `allowBuilds` in `pnpm-workspace.yaml` lets run.
-- jsdom 31 draws its own `<canvas>` with `@napi-rs/canvas`, not `canvas`, but `particles.ts` doesn't use jsdom's
-  canvas: the element only reports the area's size, and hands tsParticles a node-canvas canvas to draw into.
+- `takumi-js` and `@napi-rs/canvas` load native addons, so `next.config.ts` keeps them out of the bundle
+  (`serverExternalPackages`); jsdom is on Next.js's own list of such packages. `particles.ts` reads tsParticles' bundle
+  from disk rather than importing it, so `outputFileTracingIncludes` puts it in the deployment.
+- `@napi-rs/canvas` replaced node-canvas (`canvas`). It ships a prebuilt package for each platform and has no install
+  script, where node-canvas's fetched its binary or compiled it against cairo; it draws with Skia, as Chrome does; and
+  jsdom 31 backs its own `<canvas>` with it. jsdom has no `OffscreenCanvas`, which tsParticles 4 draws into, so
+  `particles.ts` still hands it one.
 - Satori was tried first, through `next/og` and on its own. `next/og`'s Satori 0.29 lays out only flex boxes and takes
   no stylesheets, so it needed hand-made copies of the pages. Satori 0.63 renders the real pages, but only at a variable
   font's default instance, which lost Libre Franklin's weights. Takumi applies `font-weight` to a variable font's axis.
