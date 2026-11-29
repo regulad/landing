@@ -52,6 +52,12 @@ version, so the three move together.
 `@zumer/snapdom` is pinned exactly: its versions look like SemVer, but it doesn't say it follows SemVer, and its
 releases remove public options within a major, as 3.3.6 dropped `layoutZoom` (its CHANGELOG, checked 2026-11-27).
 
+`@next/mdx` is pinned exactly, at `next`'s version, which it's released with.
+
+`@mdx-js/loader` and `@mdx-js/react` follow patch releases only (`~`): MDX doesn't say it follows SemVer (its
+contribute guide only says releases bump a "patch, minor, or major", checked 2026-11-28), so a minor release could
+break, but a patch is taken as safe.
+
 ## Licence
 
 Free software, under the GNU Affero General Public License, version 3 or (at your option) any later version

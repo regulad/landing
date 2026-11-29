@@ -40,8 +40,8 @@ from `master`. [README.md](README.md) covers running it.
 - The code is AGPL-3.0-or-later ([LICENSE.md](LICENSE.md)). What the site shows has its own licences, which the footer
   on both sides states, from `footerLines` in `src/constants.ts`: CC BY-NC-SA 4.0 for its content, and Apache-2.0 for
   code blocks on its pages.
-- They mix within files, by choice: a page's prose is CC BY-NC-SA 4.0 though the `.tsx` file it sits in is AGPL. There's
-  no content directory or per-file licence marking.
+- They mix within files, by choice: a page's prose is CC BY-NC-SA 4.0 though the `.tsx` file it sits in is AGPL, and
+  there's no per-file licence marking. `content/` holds the play side's pages, but it isn't a licence boundary either.
 - regulad/brand's assets, the logo among them, are under neither: its README reserves all rights to them.
 
 ## regulad/brand
@@ -57,6 +57,26 @@ from `master`. [README.md](README.md) covers running it.
   the viewBox for the heavier one, and the logo's box bounds the whole stroke. It's an atomic inline, so a link doesn't underline it.
   Neither Next.js bundler imports an SVG's text without a loader rule, and webpack's would collide with Next.js's own
   SVG image rule.
+
+## Content
+
+The play side is written in MDX, in `content/` at the repository's root, beside `src/` rather than in it, since it's
+prose and not code. `src/lib/content.ts` finds and loads it, and its header comment gives the details.
+
+- `content/index.mdx` is `/play`. Every other file is a page at `/c/` and its path under `content/`:
+  `content/nav/gallery.mdx` is `/c/nav/gallery`. A new file anywhere in `content/` is a new page with no new route, from
+  the one catch-all, `src/app/(play)/c/[...path]/page.tsx`, which prerenders them all and 404s anything else.
+- The files directly in `content/nav/` are the play side's navigation too, after the title and Connect (`/connect` stays
+  a page of its own, paired with `/contact` for the clapboard). Each exports
+  `export const metadata = { title: "…", order: 1 }`: the title for the tab and the link, the order for the
+  navigation, lowest first, then by title.
+- `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws links to the site's
+  own pages as `<Link>`s, so they navigate client-side, prefetched and through the sides' view transitions.
+- `src/lib/content.ts` imports content by relative path: webpack resolves a template literal's import from the folder
+  its static part names, which a tsconfig `paths` alias doesn't match. It also references `@types/mdx` itself, since
+  TypeScript 6 brings in no `@types` package that nothing names.
+- `/gallery` and `/blog`, the pages before `content/`, redirect to `/c/nav/gallery` and `/c/nav/blog`
+  (`next.config.ts`).
 
 ## Domains
 

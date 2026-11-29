@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Fragment } from "react";
+import { navLinks } from "@/lib/content";
 import "./classic.css";
 import "./classicAddendum.css"
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
@@ -6,7 +8,8 @@ import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
 import { footerLines } from "@/constants";
 
-export default function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
+export default async function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
+    const navigation = await navLinks();
     // we treat htmlSurrogate the same as an html for the purpose of applying the IE9 style after the style reset
     return (
         <>
@@ -32,17 +35,17 @@ export default function Layout({children}: Readonly<{ children: React.ReactNode;
                                         Connect
                                     </Link>
                                 </span>
-                                <span className="ml-2">
-                                    <Link href="/gallery">
-                                        Gallery
-                                    </Link>
-                                </span>
-                                &#8203;
-                                <span className="ml-2">
-                                    <Link href="/blog">
-                                        Blog
-                                    </Link>
-                                </span>
+                                {/* The pages in content/nav/, found at build (src/lib/content.ts) */}
+                                {navigation.map(({ href, title }) => (
+                                    <Fragment key={href}>
+                                        &#8203;
+                                        <span className="ml-2">
+                                            <Link href={href}>
+                                                {title}
+                                            </Link>
+                                        </span>
+                                    </Fragment>
+                                ))}
                             </nav>
                             <hr />
                             {children}

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createMDX from "@next/mdx";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
@@ -11,9 +12,18 @@ const nextConfig: NextConfig = {
   // name `tailscale serve` puts in front of the dev server. Read from the environment so that no
   // machine's name is written here.
   allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS?.split(","),
+
+  // The play side's pages moved into content/nav/ (src/lib/content.ts), served under /c/nav/.
+  redirects: async () => [
+    { source: "/gallery", destination: "/c/nav/gallery", permanent: true },
+    { source: "/blog", destination: "/c/nav/blog", permanent: true },
+  ],
 };
 
-export default withSentryConfig(nextConfig, {
+// Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike.
+const withMDX = createMDX();
+
+export default withSentryConfig(withMDX(nextConfig), {
   // For all available options, see:
   // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/build/
 
