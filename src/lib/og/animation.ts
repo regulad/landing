@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import type { CardFormat, StillFormat } from "./formats";
 
 // A card's animation, built a frame at a time (portalCard.ts), and encoded in the format a request
 // takes (CardFormat). Each frame is kept as a PNG as it comes, since a card's frames raw would be
@@ -14,14 +15,6 @@ import sharp from "sharp";
 //   any smoothing adds colours that GIF's LZW compresses badly.
 // - png, or jpeg: the first frame, still, for a request that takes neither animation, as PNG, or
 //   as JPEG for one that takes no PNG either (encodeStill).
-
-/** A still format: PNG, lossless, or JPEG, for a request that takes no PNG. */
-export type StillFormat = "png" | "jpeg";
-/** A format a card comes in. */
-export type CardFormat = "webp" | "gif" | StillFormat;
-
-/** Each CardFormat's MIME type. */
-export const CARD_TYPES: Record<CardFormat, string> = { webp: "image/webp", gif: "image/gif", png: "image/png", jpeg: "image/jpeg" };
 
 /**
  * A still JPEG's quality: high, since it's a page of text and a photograph drawn small, and only the

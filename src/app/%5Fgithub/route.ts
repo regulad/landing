@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
+import { COLOR_SCHEMES, type ColorScheme } from "@/lib/og/colorScheme";
 import { obsidianBorder } from "@/lib/og/obsidianBorder";
-import type { ColorScheme } from "@/lib/og/pageImage";
 import { CARD_COLOR_SCHEME, portalCardResponse } from "@/lib/og/portalCard";
 
 // /_github: /'s card (src/lib/og/portalCard.ts) at a fixed address, for regulad/regulad's
@@ -14,13 +14,11 @@ import { CARD_COLOR_SCHEME, portalCardResponse } from "@/lib/og/portalCard";
 // (CARD_COLOR_SCHEME), so a README can offer each through <picture>'s prefers-color-scheme sources.
 // Vercel's CDN keeps each URL, query and all, on its own.
 
-/** The schemes `mode` takes. */
-const MODES: readonly ColorScheme[] = ["light", "dark"];
-
 export async function GET(request: NextRequest) {
+    // Every scheme (COLOR_SCHEMES), which scripts/ogTimes.ts measures it in.
     const mode = request.nextUrl.searchParams.get("mode") ?? CARD_COLOR_SCHEME;
-    if (!MODES.includes(mode as ColorScheme)) {
-        return new Response(`mode must be ${MODES.join(" or ")}`, { status: 400 });
+    if (!COLOR_SCHEMES.includes(mode as ColorScheme)) {
+        return new Response(`mode must be ${COLOR_SCHEMES.join(" or ")}`, { status: 400 });
     }
     return portalCardResponse("/", "/play", `/_github's ${mode} card`, { colorScheme: mode as ColorScheme, border: obsidianBorder });
 }

@@ -184,9 +184,14 @@ there's nothing for a version to name.
 
 ## Scripts
 
-- `scripts/` holds generators that are run by hand, once, with no package script. `xpCursors.ts` wrote
-  `src/app/(play)/xpCursors.css`, which `.gitattributes` marks `linguist-generated`. Its header says how to run it
-  again.
+- `scripts/` holds scripts that are run by hand, with no package script, and that neither the build nor CI runs. Each
+  one's header says how to run it.
+  - `xpCursors.ts` is a generator, run once: it wrote `src/app/(play)/xpCursors.css`, which `.gitattributes` marks
+    `linguist-generated`.
+  - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).
+  - Node.js runs them as TypeScript as they are, so their imports of `src/` end in `.ts`, which tsconfig.json allows
+    (`allowImportingTsExtensions`), and reach only modules that import nothing Node.js can't load by itself, such as
+    `src/lib/og/limits.ts`.
 
 ## The tile transition
 
@@ -330,7 +335,7 @@ the pages, and the clapboard hides on any page without a counterpart.
   1200 × 630 card, as a screen of that pixel density shows it. `TEXEL_PIXELS` sets the portal's size. Parker tunes both
   by eye.
 - **A card has two limits, and has to meet both** (Parker, 2026-11-29): on its size, and on the time a fetch of it
-  takes. They pull against each other: what makes a card smaller can make it slower to draw, as libwebp's effort 6
+  takes (`src/lib/og/limits.ts`). They pull against each other: what makes a card smaller can make it slower to draw, as libwebp's effort 6
   does. `cardResponse` warns in the server's console when a card it returns breaks either.
 - **A card may weigh at most 4.4 MB** (`CARD_BYTE_LIMIT`, 4,400,000 bytes): under Vercel's limit on a function's
   response body that isn't streamed, 4.5 MB, which covers the whole body, so 100,000 bytes are left for the rest of
@@ -367,10 +372,15 @@ the pages, and the clapboard hides on any page without a counterpart.
   4. `cardResponse` warns when the time from the handler's start until the card is encoded, plus that estimate,
      reaches the limit. A cold start, before the handler runs, isn't counted.
 - **Production draws a card about 4 times as slowly as Parker's development machine** (Parker, 2026-11-29), so a time
-  measured locally is multiplied by 4 before it's held against the budget; the network's share isn't. Measured
-  2026-11-29 on `/`'s card as WebP: 36.6–37.2 s on production (`iad1`, each drawn for a query string its CDN hadn't
-  seen, less the 0.15 s a cached copy took) against 10.3–10.4 s on `next dev` locally, about 3.6 times, which Parker
-  rounded to 4.
+  measured locally is multiplied by 4 (`PRODUCTION_SCALAR` in `scripts/ogTimes.ts`) before it's held against the
+  budget; the network's share isn't. Measured 2026-11-29 on `/`'s card as WebP: 36.6–37.2 s on production (`iad1`, each
+  drawn for a query string its CDN hadn't seen, less the 0.15 s a cached copy took) against 10.3–10.4 s on `next dev`
+  locally, about 3.6 times, which Parker rounded to 4.
+- **A change to the images is measured with `scripts/ogTimes.ts`**, before it and after, against Parker's `next dev`:
+  `node scripts/ogTimes.ts`. It times every OpenGraph image in every format it comes in, scales the times to
+  production's, and prints a table of each one's size and estimated fetch against the limits (its header gives the
+  details). It means something only on Parker's machine, which the scalar was measured on, so it's never made a CI
+  task.
 - **How a card gets under its size, by Parker's decision:** the canvas stays 1200 × 630, which every scalar here is
   tuned for (`PAGE_SCALE`, `TEXEL_PIXELS`, the fades' and holds' timing), so the pages and the portal are always drawn
   at that size, and whatever makes a card smaller happens after they're drawn, on the frames or in encoding them. What

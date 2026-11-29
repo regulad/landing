@@ -1,4 +1,4 @@
-import { CARD_TYPES } from "@/lib/og/animation";
+import { CARD_TYPES } from "@/lib/og/formats";
 import { OG_SIZE, portalCardResponse } from "@/lib/og/portalCard";
 
 // /contact's card: the page, through the portal to /connect (src/lib/og/portalCard.ts). It comes in the

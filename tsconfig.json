@@ -13,6 +13,9 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
+    // For scripts/, which Node.js runs as TypeScript as they are: its imports of src/ end in .ts, as
+    // Node.js needs them to. TypeScript allows it with noEmit.
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,

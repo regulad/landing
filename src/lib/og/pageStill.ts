@@ -1,7 +1,9 @@
 import { performance } from "node:perf_hooks";
 import sharp from "sharp";
-import { CARD_TYPES, encodeStill, type StillFormat } from "./animation";
-import { loadPage, requestOrigin, type ColorScheme } from "./pageImage";
+import { encodeStill } from "./animation";
+import { CARD_TYPES, type StillFormat } from "./formats";
+import type { ColorScheme } from "./colorScheme";
+import { loadPage, requestOrigin } from "./pageImage";
 import { acceptedFormat, CARD_COLOR_SCHEME, cardResponse, notAcceptable, OG_SIZE, PAGE_SCALE } from "./portalCard";
 
 // The OpenGraph image of a page with no counterpart on the other side, so no portal card

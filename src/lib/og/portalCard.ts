@@ -2,9 +2,12 @@ import { performance } from "node:perf_hooks";
 import { headers } from "next/headers";
 import Negotiator from "negotiator";
 import { minecraftPortal, PORTAL_FRAME_SIZE, PORTAL_FRAMES } from "@/lib/minecraftPortal";
-import { AnimationWriter, CARD_TYPES, type CardFormat } from "./animation";
+import { AnimationWriter } from "./animation";
+import type { ColorScheme } from "./colorScheme";
+import { CARD_TYPES, type CardFormat } from "./formats";
+import { CARD_BYTE_LIMIT, FETCH_TIME_LIMIT_MS, networkMs } from "./limits";
 import type { Bordering } from "./obsidianBorder";
-import { loadPage, requestOrigin, type ColorScheme, type Page } from "./pageImage";
+import { loadPage, requestOrigin, type Page } from "./pageImage";
 
 // The OpenGraph card of a page paired with one on the other side (the clapboard's pairs,
 // vtwrapper.tsx): an animation that holds on the page, fades into Minecraft's nether portal
@@ -120,60 +123,6 @@ function mix(out: Buffer, page: Buffer, amount: number) {
     for (let i = 0; i < FRAME_BYTES; i++) out[i] = Math.round(page[i] + (out[i] - page[i]) * amount);
 }
 
-/**
- * The most a card may weigh, in bytes: under Vercel's limit on a function's response body that
- * isn't streamed, "4.5 MB" (its docs, "Vercel Functions Limits", "Request body size"), which covers
- * the whole body. Read as 4,500,000 bytes, the smaller of what MB can mean, it leaves 100,000 for
- * whatever else the response carries. AGENTS.md ("The OpenGraph cards") gives what the scrapers
- * take.
- */
-export const CARD_BYTE_LIMIT = 4_400_000;
-
-/**
- * How long each place a card is shown waits for a fetch of it, from the request to the response's
- * last byte (AGENTS.md, "The OpenGraph cards"). A new place adds its own.
- */
-const FETCH_TIME_LIMITS_MS = {
-    /**
-     * Discord: "The whole fetch, including measuring your images and video, must finish within 10
-     * seconds" (its docs, "Link previews").
-     */
-    discord: 10_000,
-    /**
-     * GitHub's camo, the proxy its READMEs' images come through, which /_github's card is shown by.
-     * GitHub publishes no limit. Measured 2026-11-29 through camo URLs that GitHub's Markdown API
-     * gave links to a test server: one that waited 3.7 s to answer was served, and one that waited
-     * 3.8 s or more got camo's 504 about 4 s after camo was asked, as did one that sent its headers
-     * at once and the rest late, so it's on the whole response.
-     */
-    camo: 4_000,
-} as const;
-
-/**
- * The longest a fetch of a card may take: the lowest of FETCH_TIME_LIMITS_MS, by Parker's decision,
- * so that it's shown in every place (AGENTS.md, "The OpenGraph cards").
- */
-export const FETCH_TIME_LIMIT_MS = Math.min(...Object.values(FETCH_TIME_LIMITS_MS));
-
-// The network between a scraper and Vercel, assumed rather than measured: Discord doesn't say where
-// its fetches come from (its docs, "Link previews"), and GitHub publishes nothing on camo, the proxy
-// its READMEs' images come through. Parker set both figures (2026-11-29).
-/** A round trip between a scraper and Vercel. */
-const ROUND_TRIP_MS = 100;
-/** The speed of the link between a scraper and Vercel: 100 Mbit/s. */
-const LINK_BITS_PER_SECOND = 100_000_000;
-
-/**
- * The network's share of a fetch of a response of `bytes`: a round trip, and the response's
- * transfer over the link. It makes Parker's budget for drawing a card (2026-11-29): the limit on a
- * fetch, less a round trip, less the card's size at the link's speed, FETCH_TIME_LIMIT_MS −
- * ROUND_TRIP_MS − size ÷ LINK_BITS_PER_SECOND, which is 4 s − 100 ms − size ÷ 100 Mbit/s. A
- * 2.93 MB card has 4 s − 0.1 s − 0.23 s = 3.67 s.
- */
-export function networkMs(bytes: number): number {
-    return ROUND_TRIP_MS + (bytes * 8 * 1000) / LINK_BITS_PER_SECOND;
-}
-
 /** `ms` in seconds, to two places, for a warning. */
 const seconds = (ms: number) => (ms / 1000).toFixed(2);
 
@@ -191,13 +140,13 @@ const seconds = (ms: number) => (ms / 1000).toFixed(2);
  */
 export function cardResponse(card: Buffer, what: string, format: CardFormat, startedMs: number): Response {
     if (card.length > CARD_BYTE_LIMIT) {
-        console.warn(`${what} is ${(card.length / 1e6).toFixed(2)} MB, over the ${CARD_BYTE_LIMIT / 1e6} MB a card may weigh (CARD_BYTE_LIMIT in portalCard.ts)`);
+        console.warn(`${what} is ${(card.length / 1e6).toFixed(2)} MB, over the ${CARD_BYTE_LIMIT / 1e6} MB a card may weigh (CARD_BYTE_LIMIT in limits.ts)`);
     }
     const drawnMs = performance.now() - startedMs;
     const network = networkMs(card.length);
     if (drawnMs + network >= FETCH_TIME_LIMIT_MS) {
         console.warn(
-            `${what} would take an estimated ${seconds(drawnMs + network)} s to fetch, at or over the ${seconds(FETCH_TIME_LIMIT_MS)} s a fetch may take (FETCH_TIME_LIMIT_MS in portalCard.ts): ` +
+            `${what} would take an estimated ${seconds(drawnMs + network)} s to fetch, at or over the ${seconds(FETCH_TIME_LIMIT_MS)} s a fetch may take (FETCH_TIME_LIMIT_MS in limits.ts): ` +
                 `${seconds(drawnMs)} s to draw and ${seconds(network)} s on the network (networkMs), so it has to be drawn in under ${seconds(FETCH_TIME_LIMIT_MS - network)} s`,
         );
     }

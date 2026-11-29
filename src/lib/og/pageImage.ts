@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { JSDOM } from "jsdom";
 import { measure, render } from "takumi-js";
 import { fetchOk } from "./cachingFetch";
+import type { ColorScheme } from "./colorScheme";
 import { OMIT_ATTRIBUTE, PARTICLES_ATTRIBUTE } from "./markers";
 import { planModemLoad, startModemLoad } from "./modemPage";
 import { particleFrames } from "./particles";
@@ -97,9 +98,6 @@ function splitBorder(property: string, value: string): string {
         `${property}-color: ${color || "currentColor"} !important`,
     ].join("; ");
 }
-
-/** A colour scheme a page is drawn in, as `prefers-color-scheme` names it. */
-export type ColorScheme = "light" | "dark";
 
 /**
  * A browser's canvas in each scheme, where nothing on the page has a background, as RGB: white, and
