@@ -15,6 +15,13 @@
 //
 // Resizing the window at any point aborts the transition, leaving whichever page is beneath.
 //
+// A click on the clapboard during a transition queues one more, and only one, however many come.
+// It's accepted MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS (tileGrid.ts) into the reveal
+// (step 4's tiles turning away), or at the reveal's end if that's sooner, or at once if it comes
+// later: the queued transition's sleight overlay then starts fading in beneath the tiles still
+// turning, and the rest of it starts from the new page as soon as the tiles are gone. A transition
+// that aborts or fails drops what was queued.
+//
 // The provider sits in the root layout, which stays mounted when the route group changes, so the
 // overlays outlive the layout that started the transition.
 
@@ -32,7 +39,7 @@ import {
 } from "react";
 import { FinalOverlay } from "./finalOverlay";
 import { drawSleight, fadeIn } from "./sleightOverlay";
-import type { Viewport } from "./tileGrid";
+import { MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS, gridFor, revealDuration, type Viewport } from "./tileGrid";
 
 /** The type the tile navigation's transition carries, so that <ViewTransition>s can sit it out. */
 export const TILE_TRANSITION_TYPE = "tiles";
@@ -81,13 +88,26 @@ interface TileTransition {
   /** Loads what a transition needs, on a sign that one is about to start. */
   prepare(): void;
   /**
+   * The clapboard's click. With no transition under way, it starts the mounted clapboard's at once;
+   * during one, it queues the next, unless one is queued already.
+   */
+  click(): void;
+  /**
+   * Hands the transition the mounted clapboard's way of starting its transition, which click() and
+   * a queued transition call, until the function it returns is called.
+   */
+  registerClapboard(start: () => void): () => void;
+  /**
    * Navigates to `destination`, turning away a capture of the part of `page` in view. Settles, and
    * never rejects, once the transition is over, whether it navigated or was aborted.
    */
   navigate(destination: string, page: HTMLElement): Promise<void>;
-  /** Whether a transition is under way: from the click until its tiles are gone. */
-  isRunning(): boolean;
-  /** Calls `onChange` whenever isRunning() changes, until the function it returns is called. */
+  /**
+   * Whether the clapboard rests rather than lifting under the pointer: from the start of a
+   * transition until it accepts a click, and while a transition is queued.
+   */
+  isBusy(): boolean;
+  /** Calls `onChange` whenever isBusy() changes, until the function it returns is called. */
   subscribe(onChange: () => void): () => void;
   /** Adds a layer beneath the page, until the function it returns is called. */
   register(backdrop: RefObject<TileBackdrop | null>): () => void;
@@ -101,10 +121,10 @@ export function useTileTransition(): TileTransition {
   return transition;
 }
 
-/** Whether a transition is under way, re-rendering the caller when that changes. */
-export function useTileTransitionRunning(): boolean {
+/** Whether a click on the clapboard would do nothing now, re-rendering the caller when that changes. */
+export function useTileTransitionBusy(): boolean {
   const transition = useTileTransition();
-  return useSyncExternalStore(transition.subscribe, transition.isRunning, () => false);
+  return useSyncExternalStore(transition.subscribe, transition.isBusy, () => false);
 }
 
 /** Registers a layer beneath the page with the transition for as long as the caller is mounted. */
@@ -285,8 +305,21 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
   const sleightOverlay = useRef<HTMLCanvasElement>(null);
   const finalOverlay = useRef<FinalOverlay | null>(null);
   const backdrops = useRef(new Set<RefObject<TileBackdrop | null>>());
+  /** Whether a transition is under way: from the click until its tiles are gone. */
   const running = useRef(false);
-  const runningListeners = useRef(new Set<() => void>());
+  /**
+   * Whether the transition under way accepts a click at once, being far enough into its reveal
+   * (MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS); a click before then waits until it is.
+   */
+  const queueable = useRef(false);
+  /** Whether a transition is queued, at most one. */
+  const queued = useRef(false);
+  /** The fade a queued click started, for the transition it queued to take over. */
+  const queuedFade = useRef<Animation | null>(null);
+  /** The fade of the sleight overlay on screen, null while it's hidden. */
+  const sleightShowing = useRef<Animation | null>(null);
+  const busyListeners = useRef(new Set<() => void>());
+  const clapboards = useRef(new Set<() => void>());
   /** Told each committed pathname while a transition waits for its navigation. */
   const onCommit = useRef<((pathname: string) => void) | null>(null);
 
@@ -321,15 +354,58 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
       return finalOverlay.current;
     };
 
-    const setRunning = (value: boolean) => {
-      running.current = value;
-      for (const onChange of runningListeners.current) onChange();
+    const notifyBusy = () => {
+      for (const onChange of busyListeners.current) onChange();
+    };
+
+    /** Starts the mounted clapboard's transition, the one registered last. */
+    const startClapboard = () => [...clapboards.current].at(-1)?.();
+
+    /** Puts the sleight overlay over the page, DOM work only so it's on screen at once, and fades it in. */
+    const showSleight = (canvas: HTMLCanvasElement, viewport: Viewport): Animation => {
+      drawSleight(canvas, viewport);
+      canvas.style.pointerEvents = "auto";
+      canvas.hidden = false;
+      return (sleightShowing.current = fadeIn(canvas));
+    };
+
+    /** Starts the queued transition's sleight overlay fading in, beneath the tiles still turning. */
+    const fadeInQueued = () => {
+      if (sleightOverlay.current) queuedFade.current = showSleight(sleightOverlay.current, currentViewport());
+    };
+
+    /** Stops `fade`, and hides the sleight overlay unless another fade has taken it over since. */
+    const hideSleight = (canvas: HTMLCanvasElement, fade: Animation) => {
+      fade.cancel();
+      if (sleightShowing.current !== fade) return;
+      sleightShowing.current = null;
+      canvas.hidden = true;
+      canvas.style.pointerEvents = "none";
     };
 
     return {
       prepare() {
         void loadSnapdom();
         getFinalOverlay();
+      },
+
+      click() {
+        if (!running.current) {
+          startClapboard();
+        } else if (!queued.current) {
+          // A flag, not a count, so a burst of clicks queues one transition, not a trip per click.
+          queued.current = true;
+          // Before the transition accepts clicks, its timer starts the fade when it does.
+          if (queueable.current) fadeInQueued();
+          notifyBusy();
+        }
+      },
+
+      registerClapboard(start) {
+        clapboards.current.add(start);
+        return () => {
+          clapboards.current.delete(start);
+        };
       },
 
       register(backdrop) {
@@ -339,14 +415,14 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
         };
       },
 
-      isRunning() {
-        return running.current;
+      isBusy() {
+        return running.current && (!queueable.current || queued.current);
       },
 
       subscribe(onChange) {
-        runningListeners.current.add(onChange);
+        busyListeners.current.add(onChange);
         return () => {
-          runningListeners.current.delete(onChange);
+          busyListeners.current.delete(onChange);
         };
       },
 
@@ -359,10 +435,13 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
           return Promise.resolve();
         }
 
-        setRunning(true);
+        running.current = true;
+        notifyBusy();
         const origin = location.pathname;
         const viewport = currentViewport();
         let pushed = false;
+        /** Whether the tiles turned all the way onto the new page, after which a queued transition may start. */
+        let finished = false;
 
         const abort = new AbortController();
         const onResize = () => abort.abort(new TransitionAborted("the window was resized"));
@@ -372,16 +451,11 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
         for (const backdrop of frozen) backdrop.freeze();
         const scroll = freezeScroll();
 
-        // DOM work only, so it's on screen at once; the capture happens beneath it.
-        drawSleight(sleight, viewport);
-        sleight.style.pointerEvents = "auto";
-        sleight.hidden = false;
-        const sleightFade = fadeIn(sleight);
-        const hideSleight = () => {
-          sleightFade.cancel();
-          sleight.hidden = true;
-          sleight.style.pointerEvents = "none";
-        };
+        // The capture happens beneath the sleight overlay. A queued transition's started fading in at
+        // its click, and the resize that would have made it the wrong size aborted the transition before.
+        const sleightFade = queuedFade.current ?? showSleight(sleight, viewport);
+        queuedFade.current = null;
+        let queueAfter: ReturnType<typeof setTimeout> | undefined;
 
         return (async () => {
           try {
@@ -414,8 +488,19 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
             );
             // The final overlay covers the new page until its tiles start turning, so the sleight
             // overlay beneath it goes now, and the tiles turn straight onto the new page.
-            hideSleight();
+            hideSleight(sleight, sleightFade);
+            // The worker starts the reveal's clock on its next frame, within a frame of this. On a
+            // grid whose reveal is over sooner, a click is accepted at its end.
+            queueAfter = setTimeout(
+              () => {
+                queueable.current = true;
+                if (queued.current) fadeInQueued();
+                notifyBusy();
+              },
+              Math.min(MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS, revealDuration(gridFor(viewport))),
+            );
             await unlessAborted(tiles.play(), abort.signal);
+            finished = true;
           } catch (error) {
             if (error instanceof TransitionAborted) {
               tiles.hide();
@@ -433,11 +518,24 @@ export function TileTransitionProvider({ children }: Readonly<{ children: ReactN
             }
             if (!pushed) for (const backdrop of frozen) backdrop.thaw();
           } finally {
+            clearTimeout(queueAfter);
             removeEventListener("resize", onResize);
             scroll.release();
-            hideSleight();
+            hideSleight(sleight, sleightFade);
             onCommit.current = null;
-            setRunning(false);
+            const next = finished && queued.current;
+            running.current = queueable.current = queued.current = false;
+            notifyBusy();
+            // Last, once this transition has let go of the overlays, scrolling and the backdrops,
+            // which the next one takes again at once. The clapboard that starts it is the new
+            // page's, which registered when the route committed.
+            if (next) startClapboard();
+            // A queued fade that no transition took over, as when this one aborted, goes too: its
+            // overlay would otherwise cover the page and take its clicks.
+            if (queuedFade.current) {
+              hideSleight(sleight, queuedFade.current);
+              queuedFade.current = null;
+            }
           }
         })();
       },

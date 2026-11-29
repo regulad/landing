@@ -85,6 +85,13 @@ the pages, and the clapboard hides on any page without a counterpart.
   to the device pixel, and the transition's sizes, colours and timing are tuned there. The provider sits in the root
   layout, since the layout that starts the transition unmounts during it.
 - Resizing the window aborts the transition, leaving whichever page is beneath.
+- People click the clapboard over and over for fun, so a click during a transition queues one more. It's a flag, not a
+  count: however many clicks come, one transition waits, so a burst doesn't send the page back and forth for long. The
+  click is accepted `MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS` (`tileGrid.ts`) into the reveal, as the final
+  overlay's tiles turn away, or at the reveal's end on a grid whose reveal is shorter (`revealDuration`), or at once if
+  it comes later. The queued transition's sleight overlay then starts fading in beneath the turning tiles, and the rest
+  of it starts from the new page as soon as the tiles are gone. The provider takes the clapboard's clicks (`click`) and
+  starts each transition through the clapboard mounted at the time (`registerClapboard`).
 - The capture is the one stretch where the page falls short of the 240 Hz target, by choice: about 60 Hz beneath the
   sleight overlay is enough for the effect. snapdom reads the DOM, so it runs on the main thread, and with `fast: false`
   it yields once each slice has used up a 16 ms budget, which snapdom 3.8.3 doesn't let a caller lower; slices overrun

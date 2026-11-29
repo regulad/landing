@@ -9,9 +9,10 @@ const leagueSpartan = League_Spartan({
     subsets: ["latin"],
 });
 
-// The clapboard lifts while the pointer is over it, except while a transition runs (`busy`): it
-// sets down at the click, and lifts again the moment the transition is over if the pointer is
-// still there, as the new page's clapboard does if the pointer is over it.
+// The clapboard lifts while the pointer is over it, except while it rests (`busy`,
+// tileTransition.tsx): it sets down at the click, and lifts again once the transition accepts
+// another click at once, if the pointer is still there, as the new page's clapboard does if the
+// pointer is over it.
 export function Clapboard({ doTransition, onIntent, playing, busy }: Readonly<{ doTransition: () => void, onIntent?: () => void, playing: boolean, busy: boolean }>) {
     const glyph = playing ? PAUSE : PLAY;
 

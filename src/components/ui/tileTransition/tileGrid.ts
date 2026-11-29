@@ -31,6 +31,13 @@ export const FLIP_MS = 350;
  * share is fixed, from a hash of its position (finalOverlay.worker.ts).
  */
 export const JITTER_MS = 40;
+/**
+ * How far into the reveal, the final overlay's tiles turning away, a click on the clapboard during
+ * a transition waits to be accepted, in milliseconds: queueing the next transition and starting
+ * its sleight overlay's fade (tileTransition.tsx). A reveal that's over sooner (revealDuration)
+ * accepts it at its end.
+ */
+export const MANDATORY_LENGTH_BEFORE_BUFFERED_INPUT_ACCEPTED_MS = 400;
 
 export interface Grid {
   columns: number;
@@ -39,6 +46,11 @@ export interface Grid {
 
 export function gridFor({ width, height }: Viewport): Grid {
   return { columns: Math.ceil(width / TILE_SIZE), rows: Math.ceil(height / TILE_SIZE) };
+}
+
+/** How long a reveal lasts on `grid`, at most, in milliseconds: until the last diagonal's latest tile has turned. */
+export function revealDuration({ columns, rows }: Grid): number {
+  return STAGGER_MS * (columns + rows - 2) + JITTER_MS + FLIP_MS;
 }
 
 /** The viewport's size in whole device pixels, which both overlays' canvases take. */

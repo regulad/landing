@@ -28,6 +28,7 @@ import {
   borderPixels,
   devicePixels,
   gridFor,
+  revealDuration,
   type Viewport,
 } from "./tileGrid";
 import type { FromWorker, ToWorker } from "./finalOverlay";
@@ -36,11 +37,6 @@ import type { FromWorker, ToWorker } from "./finalOverlay";
 const PERSPECTIVE = 1000;
 /** CSS's `ease-out`, cubic-bezier(0, 0, 0.58, 1), as CSS Easing Functions Level 1 defines it. */
 const EASE_OUT = [0, 0, 0.58, 1] as const;
-
-/** How long a reveal lasts on a grid of this size, at most: until the last diagonal's latest tile has turned. */
-function duration(columns: number, rows: number): number {
-  return STAGGER_MS * (columns + rows - 2) + JITTER_MS + FLIP_MS;
-}
 
 const glsl = (n: number) => n.toFixed(6);
 
@@ -274,7 +270,7 @@ function frame(now: DOMHighResTimeStamp): void {
   play.start ??= now;
   const time = now - play.start;
   draw(time);
-  if (time >= duration(showing.columns, showing.rows)) {
+  if (time >= revealDuration(showing)) {
     clear();
   } else {
     requestFrame();
