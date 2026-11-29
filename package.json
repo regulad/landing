@@ -12,9 +12,6 @@
     "type-check": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource/cousine": "~5.3.0",
-    "@fontsource/libre-franklin": "~5.3.0",
-    "@fontsource/tinos": "~5.3.0",
     "@mdx-js/loader": "~3.1.1",
     "@mdx-js/react": "~3.1.1",
     "@next/mdx": "16.4.6",
@@ -28,13 +25,15 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^14.14.0",
+    "htmlparser2": "12.0.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-icons": "^5.7.0",
     "react-transition-progress": "0.0.4",
     "sharp": "^0.35.5",
-    "tailwind-merge": "^3.7.1"
+    "tailwind-merge": "^3.7.1",
+    "takumi-js": "2.22.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

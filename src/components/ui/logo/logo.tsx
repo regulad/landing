@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./logo.module.css";
 
 // Parker's mark: regulad/brand's Logo Vector, from the submodule. Its markup goes into the page
-// rather than an <img>, so that CSS can draw its stroke in the colour of the text around it, and
-// heavier than the export's (STROKE_MULTIPLIER, logo.module.css). It's read at build, as Next.js's own docs read
-// files for metadata images, and @vercel/nft traces the read. Mode=Light's export, though the
-// stroke's colour is replaced either way.
+// rather than an <img>, so that its stroke can be drawn in the colour of the text around it
+// (currentColor), and heavier than the export's (STROKE_MULTIPLIER). Both are set on the SVG's own
+// stroke attributes, not by CSS, so anything that draws the page's HTML draws them, as the
+// OpenGraph cards' renderer does (src/lib/og/pageImage.ts), which applies no stylesheet inside an
+// SVG. It's read at build, as Next.js's own docs read files for metadata images, and @vercel/nft
+// traces the read. Mode=Light's export, though the stroke's colour is replaced either way.
 //
 // Licensed otherwise: the mark isn't under the site's CC BY-NC-SA 4.0 (footerLines in
 // src/constants.ts). regulad/brand's README reserves all rights to it.
@@ -39,11 +40,11 @@ const EXPORT_STROKE = Number(attribute(LOGO_VECTOR, "stroke-width"));
 const STROKE_MULTIPLIER = 2.3;
 
 /**
- * The logo drawn `height` em tall beside text whose stems are `stemWidth` em wide: the export's
- * markup with its viewBox grown for the stroke, the stroke in the SVG's units, and the logo's width
- * over its height.
+ * The logo, `height` em tall with its stroke, and as wide as its proportions, slightly wider than
+ * tall, make that. `stemWidth`, in em, is the stem width of the text beside it, which its stroke
+ * never exceeds on screen.
  */
-function logoDrawing(height: number, stemWidth: number): { markup: string; stroke: number; aspectRatio: number } {
+export function Logo({ className, height, stemWidth }: Readonly<{ className?: string; height: number; stemWidth: number }>) {
     // The path's height, without the export's stroke, which the viewBox adds back at the stroke
     // drawn.
     const pathHeight = VIEW_HEIGHT - EXPORT_STROKE;
@@ -59,42 +60,19 @@ function logoDrawing(height: number, stemWidth: number): { markup: string; strok
     const viewHeight = pathHeight + stroke;
     const grow = (stroke - EXPORT_STROKE) / 2;
     const viewBox = [VIEW_X - grow, VIEW_Y - grow, VIEW_WIDTH + 2 * grow, viewHeight].join(" ");
-    const markup = LOGO_VECTOR.replace(ROOT, ROOT.replace(/\sviewBox="[^"]*"/, ` viewBox="${viewBox}"`));
-    return { markup, stroke, aspectRatio: (VIEW_WIDTH + 2 * grow) / viewHeight };
-}
+    const markup = LOGO_VECTOR.replace(ROOT, ROOT.replace(/\sviewBox="[^"]*"/, ` viewBox="${viewBox}"`))
+        .replace(/\sstroke="[^"]*"/g, ' stroke="currentColor"')
+        .replace(/\sstroke-width="[^"]*"/g, ` stroke-width="${stroke}"`);
 
-/**
- * The logo, `height` em tall with its stroke, and as wide as its proportions, slightly wider than
- * tall, make that. `stemWidth`, in em, is the stem width of the text beside it, which its stroke
- * never exceeds on screen.
- */
-export function Logo({ className, height, stemWidth }: Readonly<{ className?: string; height: number; stemWidth: number }>) {
-    const { markup, stroke, aspectRatio } = logoDrawing(height, stemWidth);
     return (
         <span
             aria-hidden="true"
             // Its size comes from `height` and its proportions, so a flex row never squeezes it.
             className={cn("inline-block shrink-0", styles.logo, className)}
-            style={{
-                height: `${height}em`,
-                aspectRatio,
-                "--logo-stroke-width": stroke,
-            } as CSSProperties}
-            // The SVG from Parker's own repository, with its viewBox grown for the stroke.
+            style={{ height: `${height}em`, aspectRatio: (VIEW_WIDTH + 2 * grow) / viewHeight }}
+            // The SVG from Parker's own repository, with its viewBox grown for the stroke and its
+            // stroke drawn in the text's colour, at `stroke`.
             dangerouslySetInnerHTML={{ __html: markup }}
         />
     );
-}
-
-/**
- * The logo as Logo draws it, as a standalone SVG whose stroke is drawn in `color` by its own
- * attributes rather than by logo.module.css, for renderers without the page's stylesheets, as the
- * OpenGraph cards' Satori is (src/lib/og/). Its width over its height comes with it.
- */
-export function logoSvg(height: number, stemWidth: number, color: string): { svg: string; aspectRatio: number } {
-    const { markup, stroke, aspectRatio } = logoDrawing(height, stemWidth);
-    const svg = markup
-        .replace(/\sstroke="[^"]*"/g, ` stroke="${color}"`)
-        .replace(/\sstroke-width="[^"]*"/g, ` stroke-width="${stroke}"`);
-    return { svg, aspectRatio };
 }

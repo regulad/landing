@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   // machine's name is written here.
   allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS?.split(","),
 
+  // Loaded by Node.js, not bundled: the OpenGraph cards' renderer (src/lib/og/pageImage.ts) loads a
+  // native addon, @takumi-rs/core's .node file, which neither bundler can put in a chunk.
+  serverExternalPackages: ["takumi-js"],
+
   // The play side's pages moved into content/nav/ (src/lib/content.ts), served under /c/nav/.
   redirects: async () => [
     { source: "/gallery", destination: "/c/nav/gallery", permanent: true },

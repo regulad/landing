@@ -52,8 +52,10 @@ from `master`. [README.md](README.md) covers running it.
   it. Vercel clones the submodule, which it can because it's public and over HTTPS; CI's checkout fetches it;
   Dependabot's `gitsubmodule` updates keep it current, without a cooldown, since every commit there is Parker's own
   export, and the auto-merge workflow merges them.
-- The logo (`src/components/ui/logo/`) reads the Logo Vector export's markup at build and puts it in the page, so that
-  CSS can stroke it in `currentColor`, and heavier than the export: `STROKE_MULTIPLIER` times the export's stroke,
+- The logo (`src/components/ui/logo/`) reads the Logo Vector export's markup at build and puts it in the page, its own
+  stroke attributes set to `currentColor`, so it's drawn in the text's colour, and heavier than the export: they're
+  attributes rather than CSS so that the OpenGraph cards' renderer, which applies no stylesheet inside an SVG, draws
+  them too. The stroke is `STROKE_MULTIPLIER` times the export's,
   which Parker tunes by eye, clamped between 1 and the stem width of the text beside it (which each layout passes,
   measured). The full stem width, three to four times the export's stroke, clogged its details into a blot. Figma sizes the export to the mark's outline at its own stroke, so `logo.tsx` grows
   the viewBox for the heavier one, and the logo's box bounds the whole stroke. It's an atomic inline, so a link doesn't underline it.
@@ -197,14 +199,28 @@ the pages, and the clapboard hides on any page without a counterpart.
   the other side, and back the same way, so the loop has no seam. Frame 0 is the page itself, for the sites that show
   only a GIF's first frame. `/_github` serves `/`'s card at a fixed address for the README; its folder is `%5Fgithub`,
   since a folder starting with `_` is private to the App Router.
-- Satori, through `next/og`, draws each page (`workHome.tsx`, `playHome.tsx`) from the page's own sources: `constants.ts`,
-  regulad/brand's logo (`logoSvg`), and `content/index.mdx` itself. Satori 0.29 lays out only flex boxes, so
-  `InlineFlow` splits a paragraph into words to flow its links and emphasis. It reads only TTF, OTF and WOFF, so the
-  faces are `@fontsource`'s WOFFs of the families next/font serves. sharp reads the PNGs it makes and writes the GIF.
+- The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
+  page's HTML and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them, with their fonts.
+  It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
+  `OMIT_ATTRIBUTE` (`omit.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; and
+  `text-decoration` with `!important` becomes `text-decoration-line`, for a bug in Takumi 2.22.1
+  (kane50613/takumi#2797). What only a script draws, such as the particle background, isn't in the card. sharp writes
+  the GIF.
+- **Parker is unhappy with fetching the pages over HTTP.** Next.js has no supported way for a route to render another
+  route in its own process, and reading the build's prerendered files from disk was ruled out. If the fetch ever
+  breaks, the replacement is Next.js's internals, not another workaround.
+- The cards are drawn on the first request after each deploy, since the pages they show only exist once the deployment
+  serves them; reading the request's headers (`requestOrigin`) is what makes Next.js render them on request.
+  `Vercel-CDN-Cache-Control` keeps each on Vercel's CDN for the rest of the deployment. Preview deployments behind
+  Vercel Authentication need the project's Protection Bypass for Automation, whose secret Vercel provides as
+  `VERCEL_AUTOMATION_BYPASS_SECRET`, which the fetches send.
+- `takumi-js` loads a native addon, so `next.config.ts` keeps it out of the bundle (`serverExternalPackages`).
+- Satori was tried first, through `next/og` and on its own. `next/og`'s Satori 0.29 lays out only flex boxes and takes
+  no stylesheets, so it needed hand-made copies of the pages. Satori 0.63 renders the real pages, but only at a variable
+  font's default instance, which lost Libre Franklin's weights. Takumi applies `font-weight` to a variable font's axis.
 - `PAGE_SCALE` sets how big the pages are drawn: each is laid out in a viewport that many times smaller than the
   1200 × 630 card, as a screen of that pixel density shows it. `TEXEL_PIXELS` sets the portal's size. Parker tunes both
   by eye.
-- They're built once, at build, since they read nothing from the request.
 
 ## Sentry's files
 

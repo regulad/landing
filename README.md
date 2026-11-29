@@ -59,8 +59,10 @@ any release. `framer-motion`, its peer, says it adheres to Semantic Versioning (
 
 `@mdx-js/loader` and `@mdx-js/react` follow patch releases only (`~`): MDX doesn't say it follows SemVer (its
 contribute guide only says releases bump a "patch, minor, or major", checked 2026-11-28), so a minor release could
-break, but a patch is taken as safe. The `@fontsource` packages, the OpenGraph cards' faces, follow patch releases only
-too, as their SemVer isn't confirmed. `sharp`'s `^0.35.5` takes patches only, being a 0.x range.
+break, but a patch is taken as safe.
+
+`takumi-js` and `htmlparser2`, which draw the OpenGraph cards, are pinned exactly: neither says it follows SemVer, and
+Takumi releases every few days (checked 2026-11-29). `sharp`'s `^0.35.5` takes patches only, being a 0.x range.
 
 ## Licence
 

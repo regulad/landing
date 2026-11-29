@@ -1,4 +1,4 @@
-import { socials } from "@/constants";
+import { connectText, email, socials } from "@/constants";
 import React from "react";
 import { BogusEmail } from "@/components/ui/bogusEmail/bogusEmail";
 
@@ -11,14 +11,13 @@ export default function Contact() {
     <>
       <h1>Connect</h1>
       <p>
-        Wanna reach out to me? Awesome!
-        The more, the merrier.
+        {connectText.intro}
       </p>
       <div>
-        <span>I&apos;d prefer an email: </span><pre className="inline"><BogusEmail email="pw@regulad.net" /></pre>
+        <span>{connectText.beforeEmail}</span><pre className="inline"><BogusEmail email={email} /></pre>
       </div>
       <p>
-        My socials are linked below, if you want to see what I&apos;m up to.
+        {connectText.socials}
       </p>
       <ul className="columns-md">
         {[...socials].map((social) => (

@@ -2,6 +2,7 @@
 
 import "./clapboard.css"
 import { cn } from "@/lib/utils"
+import { OMIT_ATTRIBUTE } from "@/lib/og/omit"
 import { League_Spartan } from "next/font/google"
 import { PAUSE, PLAY } from "./glyphs"
 
@@ -26,6 +27,8 @@ export function Clapboard({ doTransition, onIntent, playing, busy }: Readonly<{ 
             onClick={doTransition}
             onPointerEnter={onIntent}
             onPointerDown={onIntent}
+            // Page chrome, left out of the OpenGraph cards' pages.
+            {...{ [OMIT_ATTRIBUTE]: "" }}
         >
             <div className="w-32 h-5 -top-2 bg-gray-800 absolute z-50 rounded-[2px] overflow-hidden">
                 <div className="seg-stripes-top" />

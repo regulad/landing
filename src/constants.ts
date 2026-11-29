@@ -198,6 +198,23 @@ export const socials = [
 export const bio = "NC State 2029 Electrical Engineering & Computer Engineering student. " +
   "Amateur software engineer & hobby photographer. ";
 
+/** The address the contact pages give, which they draw with BogusEmail. */
+export const email = "pw@regulad.net";
+
+/** /contact's paragraph: its text before the address, and after it. */
+export const contactText = {
+  beforeEmail: "You can reach me via email at ",
+  afterEmail: ", or on any of the social media platforms linked below. I am likely to repond fastest on Twitter (X), " +
+    "LinkedIn, or Discord.",
+};
+
+/** /connect's text, around its address and its list of socials. */
+export const connectText = {
+  intro: "Wanna reach out to me? Awesome! The more, the merrier.",
+  beforeEmail: "I'd prefer an email: ",
+  socials: "My socials are linked below, if you want to see what I'm up to.",
+};
+
 /** A run of a footer line: plain text, or a link. */
 export type FooterSegment = string | { text: string; url: string };
 

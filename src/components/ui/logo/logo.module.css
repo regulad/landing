@@ -1,13 +1,7 @@
-/* The logo's SVG, inline (logo.tsx): filling its box, which has the proportions of the viewBox
-   grown for the stroke, and drawn in the text's colour at the stroke logo.tsx works out
-   (STROKE_MULTIPLIER), in the SVG's own units. */
+/* The logo's SVG, inline (logo.tsx), filling its box, which has the proportions of the viewBox
+   grown for the stroke. The stroke itself is set on the SVG's own attributes. */
 .logo svg {
     display: block;
     width: 100%;
     height: 100%;
-}
-
-.logo [stroke] {
-    stroke: currentColor;
-    stroke-width: var(--logo-stroke-width);
 }

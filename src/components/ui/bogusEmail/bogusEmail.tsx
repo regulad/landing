@@ -13,7 +13,9 @@ const FULLWIDTH_AT = String.fromCodePoint(0xff20);
  * stand-in. Rendered from a client component, it would be bundled into the client with whatever
  * that component passes it.
  *
- * The site's Latin faces don't have U+FF20, so it's drawn in Noto Sans JP, from the root layout.
+ * The site's Latin faces don't have U+FF20, so it's drawn in Noto Sans JP, from the root layout,
+ * as !important: the play side's classic.css gives every span Tinos, which would otherwise leave
+ * the glyph to whatever face the device has.
  */
 export function BogusEmail({ email }: Readonly<{ email: `${string}@${string}` }>) {
     const at = email.lastIndexOf("@");
@@ -24,7 +26,7 @@ export function BogusEmail({ email }: Readonly<{ email: `${string}@${string}` }>
                 split the address at its stand-in. */}
             <span className="whitespace-nowrap">
                 {email.slice(0, at)}
-                <span className="font-fullwidth">{FULLWIDTH_AT}</span>
+                <span className="font-fullwidth!">{FULLWIDTH_AT}</span>
                 {email.slice(at + 1)}
             </span>
         </RestoreOnCopy>
