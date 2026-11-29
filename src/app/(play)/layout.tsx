@@ -26,11 +26,6 @@ export default function Layout({children}: Readonly<{ children: React.ReactNode;
                                     </Link>
                                 </span>
                                 <span className="ml-2">
-                                    <a href="https://github.com/regulad">
-                                        Portfolio
-                                    </a>
-                                </span>
-                                <span className="ml-2">
                                     <Link href="/gallery">
                                         Gallery
                                     </Link>

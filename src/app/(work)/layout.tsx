@@ -17,9 +17,6 @@ export default function Layout({children}: Readonly<{ children: React.ReactNode;
                 Parker Wahle
               </Link>
               <div className="space-x-4">
-                <a href="https://github.com/regulad" className="text-muted-foreground hover:text-foreground">
-                  Portfolio&nbsp;<FiExternalLink className="inline w-4 h-4"/>
-                </a>
                 <Link href="/contact" className="text-muted-foreground hover:text-foreground">
                   Contact
                 </Link>
