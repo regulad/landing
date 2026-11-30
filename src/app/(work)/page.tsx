@@ -12,8 +12,8 @@ export const metadata = {
 
 export default function Home() {
   return (
-    <>
-      <ParticleBackground />
+    // The particles are behind the introduction and the space under it, where they fade out.
+    <ParticleBackground>
       <div className={"z-10 relative"}>
         <div
           className="w-full max-w-5xl mx-auto px-4 md:px-6 py-12 md:py-20 grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
@@ -47,6 +47,6 @@ export default function Home() {
         </div>
       </div>
       <div className="min-h-[30vh]" />
-    </>
+    </ParticleBackground>
   );
 }

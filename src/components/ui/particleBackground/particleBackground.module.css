@@ -3,10 +3,8 @@
   animation: fade-in-animation 2s ease-in-out;
 }
 
-.opacityGradient {
-  position: relative;
-}
-
+/* On the particle area, which is absolutely positioned (particleBackground.tsx), so ::before is placed in it. It
+   sets no position of its own: an unlayered rule here would beat Tailwind's utilities, which are in a layer. */
 .opacityGradient::before {
   content: "";
   position: absolute;
