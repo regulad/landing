@@ -76,11 +76,20 @@ export class AnimationWriter {
         this.#delays.push(delayMs);
     }
 
-    /** The finished animation in `format`, looping forever. */
-    finish(format: AnimatedFormat): Promise<Buffer> {
+    /** How many frames it has so far. */
+    get length(): number {
+        return this.#frames.length;
+    }
+
+    /**
+     * The finished animation in `format`, looping forever, starting on frame `first`, an index into
+     * the frames as they were added, and going on from there round the loop.
+     */
+    finish(format: AnimatedFormat, first = 0): Promise<Buffer> {
+        const rotate = <T>(items: T[]) => [...items.slice(first), ...items.slice(0, first)];
         const raw = { width: this.width, height: this.height * this.#frames.length, channels: 4, pageHeight: this.height } as const;
-        const frames = sharp(Buffer.concat(this.#frames), { raw });
-        const timing = { delay: this.#delays, loop: 0 };
+        const frames = sharp(Buffer.concat(rotate(this.#frames)), { raw });
+        const timing = { delay: rotate(this.#delays), loop: 0 };
         return format === "webp"
             ? frames.webp({ ...timing, lossless: true, effort: WEBP_EFFORT }).toBuffer()
             : frames.gif({ ...timing, dither: 0, effort: GIF_EFFORT }).toBuffer();

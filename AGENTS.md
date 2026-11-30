@@ -251,7 +251,9 @@ the pages, and the clapboard hides on any page without a counterpart.
 - A paired page's `opengraph-image.tsx` is an animation (`src/lib/og/portalCard.ts`, whose header comment gives the
   details): the page, then Minecraft's nether portal (`src/lib/minecraftPortal.ts`) in motion, then its counterpart on
   the other side, and back the same way, so the loop has no seam. Frame 0 is the page itself, for the sites that show
-  only an animation's first frame. `/_github` serves `/`'s card at a fixed address for regulad/regulad's README; its
+  only an animation's first frame. `/_github`'s animation alone opens halfway through the fade from the portal back
+  into `/`, so it starts as the card comes back to the work side (`startInFade`, Parker, 2026-11-29); its still is `/`
+  as every card's is. `/_github` serves `/`'s card at a fixed address for regulad/regulad's README; its
   folder is `%5Fgithub`, since a folder starting with `_` is private to the App Router. Its `?mode=light` or
   `?mode=dark` draws the pages in that scheme (dark, as every card, without one; 400 for anything else), for a
   `<picture>`'s `prefers-color-scheme` sources. It's the only card whose scheme can be chosen.

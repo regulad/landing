@@ -14,7 +14,8 @@ import { loadPage, requestOrigin, type Page } from "./pageImage";
 // vtwrapper.tsx): an animation that holds on the page, fades into Minecraft's nether portal
 // (src/lib/minecraftPortal.ts) in motion, tiled over the card, fades out of it into the page's
 // counterpart, holds there, and comes back the same way, so its loop has no seam. The first frame
-// is the whole page, for the sites that show only an animation's first frame. Each page is the top
+// is the whole page, for the sites that show only an animation's first frame, but for /_github's,
+// which starts halfway through the fade from the portal back into the page (startInFade). Each page is the top
 // of the real page, as the site serves it (pageImage.ts), laid out in a viewport PAGE_SCALE times
 // smaller than OG_SIZE and drawn at PAGE_SCALE times, as a screen of that pixel density shows it,
 // but RENDER_DIVISOR times smaller, as the whole card is (CARD_SIZE).
@@ -213,6 +214,13 @@ export interface CardOptions {
     readonly colorScheme?: ColorScheme;
     /** A border to draw around the card, outside CARD_SIZE: /_github's obsidianBorder. */
     readonly border?: Bordering;
+    /**
+     * Whether the animation starts halfway through its last fade, from the portal back into the page
+     * it starts on, rather than on that page, so that it opens as the card comes back to the page: on
+     * the fade's frame that shows its middle. /_github's does, by Parker's decision (2026-11-29), and
+     * its still is the page all the same.
+     */
+    readonly startInFade?: boolean;
 }
 
 /**
@@ -233,7 +241,7 @@ export async function portalCardResponse(from: string, to: string, what: string,
  * browser preferring `colorScheme`, in `border` if it's given. In a still format, it's the
  * animation's first frame, drawn alone.
  */
-export async function portalCard(origin: string, from: string, to: string, format: CardFormat, { colorScheme = CARD_COLOR_SCHEME, border }: CardOptions = {}): Promise<Buffer> {
+export async function portalCard(origin: string, from: string, to: string, format: CardFormat, { colorScheme = CARD_COLOR_SCHEME, border, startInFade = false }: CardOptions = {}): Promise<Buffer> {
     // The border first, so that if it fails, no pages have been loaded that would need closing.
     const bordered = await border?.(CARD_SIZE, 1 / RENDER_DIVISOR);
     const size = { width: bordered?.width ?? CARD_SIZE.width, height: bordered?.height ?? CARD_SIZE.height };
@@ -277,12 +285,15 @@ export async function portalCard(origin: string, from: string, to: string, forma
             else for (const { atMs, shownMs } of framesOf(HOLD_MS)) add(await clocked.page.at(clocked.ms + atMs), shownMs);
             clocked.ms += HOLD_MS;
         };
+        /** The frame the animation starts on: its first, unless startInFade has it start in its last fade. */
+        let startFrame = 0;
         /**
          * From `here`'s page into the portal over FADE_MS, the portal alone for PORTAL_MS, and out of
          * it over FADE_MS into the page whose frame at a time into the fade `arriving` gives. A fading
-         * frame mixes the page and the portal as they stand halfway through the time it shows.
+         * frame mixes the page and the portal as they stand halfway through the time it shows. With
+         * `startsInFade`, the animation starts on the last fade's frame that shows its middle.
          */
-        const passage = async (here: Clocked, arriving: (atMs: number) => Promise<Buffer>) => {
+        const passage = async (here: Clocked, arriving: (atMs: number) => Promise<Buffer>, startsInFade = false) => {
             for (const { atMs, shownMs } of framesOf(FADE_MS)) {
                 const page = await here.page.at(here.ms + atMs);
                 paintPortal(portalMs + atMs, frame);
@@ -300,6 +311,7 @@ export async function portalCard(origin: string, from: string, to: string, forma
                 const page = await arriving(atMs);
                 paintPortal(portalMs + atMs, frame);
                 mix(frame, page, 1 - (atMs + shownMs / 2) / FADE_MS);
+                if (startsInFade && atMs <= FADE_MS / 2 && FADE_MS / 2 < atMs + shownMs) startFrame = writer.length;
                 add(frame, shownMs);
             }
             portalMs += FADE_MS;
@@ -310,8 +322,8 @@ export async function portalCard(origin: string, from: string, to: string, forma
         end.ms += FADE_MS;
         await hold(end);
         // Back to the first frame, which the animation loops to.
-        await passage(end, async () => returning.shift()!);
-        return await writer.finish(format);
+        await passage(end, async () => returning.shift()!, startInFade);
+        return await writer.finish(format, startFrame);
     } finally {
         startPage.close();
         endPage?.close();

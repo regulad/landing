@@ -20,5 +20,6 @@ export async function GET(request: NextRequest) {
     if (!COLOR_SCHEMES.includes(mode as ColorScheme)) {
         return new Response(`mode must be ${COLOR_SCHEMES.join(" or ")}`, { status: 400 });
     }
-    return portalCardResponse("/", "/play", `/_github's ${mode} card`, { colorScheme: mode as ColorScheme, border: obsidianBorder });
+    // It opens as the card comes back from the portal to /, rather than on / (startInFade).
+    return portalCardResponse("/", "/play", `/_github's ${mode} card`, { colorScheme: mode as ColorScheme, border: obsidianBorder, startInFade: true });
 }
