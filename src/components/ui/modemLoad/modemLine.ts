@@ -33,6 +33,12 @@ const MODEM_BITS_PER_SECOND = 46_000;
  * charset, keywords and description, a stylesheet, and a short script for image rollovers.
  */
 const HEAD_BYTES = 2_000;
+/**
+ * How long the head takes to arrive, in milliseconds: the most of a load's real time, before its
+ * first frame, that counts toward the line (modemLoad.tsx), so the body streams from its start
+ * however long the real load took.
+ */
+export const HEAD_MS = (HEAD_BYTES * 8 * 1000) / MODEM_BITS_PER_SECOND;
 
 /**
  * An image's bytes, whatever its real format, are a baseline JPEG's: JPEG_HEADER_BYTES, then
@@ -70,6 +76,12 @@ const STEP_MS = 1;
 export const MODEM_ATTRIBUTE = "data-modem";
 /** Set on each element yet to arrive, which modemLoad.css hides it by. */
 export const PENDING_ATTRIBUTE = "data-modem-pending";
+/**
+ * Set on the play side's body as the server sends it, until React has hydrated it, which
+ * modemLoad.css hides it by, so that the page doesn't show whole before the document's own load
+ * over the modem starts (modemLoad.tsx).
+ */
+export const WAITING_ATTRIBUTE = "data-modem-waiting";
 /** Set on each image downloading, numbering its crop to what's drawn of it. */
 export const IMAGE_ATTRIBUTE = "data-modem-image";
 

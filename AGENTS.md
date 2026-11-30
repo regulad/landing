@@ -102,15 +102,24 @@ from `master`. [README.md](README.md) covers running it.
 
 ## The play side's 56k loads
 
-- Navigating between the play side's pages loads like a page over a 56k modem did (`src/components/ui/modemLoad/`:
-  `modemLine.ts` models the load, and its header comment gives the details; `modemLoad.tsx` shows it in the browser).
-  `ModemLoad` renders `#bodySurrogate`;
-  when its path changes, the new page is blanked in a layout effect, before it's painted, and its nodes appear in
-  document order as their bytes arrive at `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`):
-  an element once its start tag has, text once all of it has. The head counts from the link's click, so the time the
-  navigation really takes is spent within it, rather than added: it's a minimum. Once the next node is below the
-  viewport, the rest snaps in; a resize, a scroll the visitor makes, or the clapboard's tile transition starting ends
-  it at once.
+- A play-side page loads like a page over a 56k modem did (`src/components/ui/modemLoad/`: `modemLine.ts` models the
+  load, and its header comment gives the details; `modemLoad.tsx` shows it in the browser), however it loads but
+  through the clapboard: navigating between the play side's pages, and the document's own load, a first visit or a
+  reload (Parker, 2026-11-29). The clapboard is the only way between the sides. `ModemLoad` renders `#bodySurrogate`;
+  the page is blanked in a layout effect, before it's painted, and its nodes appear in document order as their bytes
+  arrive at `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`): an element once its start tag
+  has, text once all of it has. The head counts from the link's click, or from the start of the document's request,
+  so the time the load really takes is spent within it, rather than added: it's a minimum. A load that takes longer
+  than the head (`HEAD_MS`) starts on the body at once, from its start, so a slow hydration doesn't swallow it. Once
+  the next node is below the viewport, the rest snaps in; a resize, a scroll the visitor makes, or the clapboard's
+  tile transition starting ends it at once.
+- The browser paints the server's page before any script runs, so as the document loads, `#bodySurrogate` carries
+  `data-modem-waiting` (`WAITING_ATTRIBUTE`), which `modemLoad.css` hides it by, until React has hydrated it and
+  started its load. React renders the attribute only with the server's snapshot of a `useSyncExternalStore`, which it
+  takes only while hydrating, so a page mounting client-side never has it. The rule applies only under
+  `(scripting: enabled)` and without reduced motion, so a page no script will load stays shown; Takumi matches neither,
+  so the OpenGraph cards draw the page whole. StrictMode runs a mount's effects twice in development, so `ModemLoad`
+  tells its mount from a navigation by the path it mounted on, not the last path it showed.
 - Images download as Netscape's did, each from the moment its tag arrives, sharing the line evenly with the HTML and with
   each other, so text slows while they come in. There's no connection limit, though Netscape's was 4. Whatever its real
   format, an image's bytes are a baseline JPEG's of its size (`jpegBytes`, whose constants say what they were measured
@@ -119,8 +128,9 @@ from `master`. [README.md](README.md) covers running it.
 - Nothing React renders is changed to hide it. Pending elements carry `data-modem-pending`, which React doesn't manage,
   and pending text is a CSS Custom Highlight with transparent text, since a text node can't carry an attribute. An image
   is cropped to what's drawn of it by a rule in a stylesheet the load adopts, matched by `data-modem-image`.
-- It doesn't run as a page first loads, on arriving through the clapboard (`ModemLoad` mounts fresh then), or for a
-  visitor who prefers reduced motion. While it runs, `<html>` carries `data-modem`, which gives the busy cursor.
+- It doesn't run on arriving through the clapboard (`ModemLoad` mounts client-side then, which as the document loads
+  it never does), or for a visitor who prefers reduced motion. While it runs, `<html>` carries `data-modem`, which
+  gives the busy cursor.
 
 ## Content
 

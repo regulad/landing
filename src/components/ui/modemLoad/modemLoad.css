@@ -7,3 +7,12 @@
 ::highlight(modem-pending) {
     color: transparent;
 }
+
+/* The body as the server sends it, until its load has started (WAITING_ATTRIBUTE in modemLine.ts),
+   so the page doesn't show whole before it blanks for its load. Only where a script will run to
+   start it, and for a visitor who doesn't prefer reduced motion, for whom no load runs. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    [data-modem-waiting] {
+        visibility: hidden !important;
+    }
+}

@@ -1,35 +1,55 @@
 "use client";
 
-// Navigating between the play side's pages loads like a page over a 56k modem did, as modemLine.ts
-// models it. The new page's head counts from the click, so the time the navigation really takes is
-// spent within the head rather than added to it: the head is a minimum. A resize or a scroll by the
-// visitor ends the load there and then, and so does the clapboard's tile transition as it starts,
-// so that it captures the whole page.
+// A play-side page loads like a page over a 56k modem did, as modemLine.ts models it, however it
+// loads but through the clapboard, whose tile transition reveals the page its own way: navigating
+// between the play side's pages, and the document's own load, a first visit or a reload. The
+// clapboard is the only way between the two sides. Its head counts from the click that began a
+// navigation, or from the start of the document's request as the document loads, so the time the
+// load really takes is spent within the head rather than added to it: the head is a minimum. A
+// load that takes longer than the head starts on the body at once, from its start. A resize or a
+// scroll by the visitor ends the load there and then, and so does the clapboard's tile transition
+// as it starts, so that it captures the whole page.
 //
 // It hides nothing React renders by changing it. Elements yet to arrive carry an attribute React
 // doesn't manage, which modemLoad.css hides them by. Text yet to arrive is a CSS Custom Highlight
 // (`modem-pending`) whose text is transparent: text nodes can't carry attributes, and wrapping them
 // in elements would take them from React. An image is cropped to what's drawn of it by a rule in a
-// stylesheet of the load's own, which matches it by another such attribute.
+// stylesheet of the load's own, which matches it by another such attribute. The body as the server
+// sends it is hidden too, while React hydrates it (WAITING_ATTRIBUTE), which React renders until
+// then: the browser paints the server's page before any script runs, and the load starts as it
+// hydrates.
 //
-// It runs only for a navigation between pages under this layout, never as the page first loads
-// nor on arriving through the clapboard, whose tile transition reveals the page its own way, and
-// not at all for a visitor who prefers reduced motion.
+// It doesn't run at all for a visitor who prefers reduced motion.
 
 import { usePathname } from "next/navigation";
-import React, { useLayoutEffect, useRef, type ReactNode } from "react";
-import { arrivals, clipToDrawn, downloads as downloadsOf, IMAGE_ATTRIBUTE, MODEM_ATTRIBUTE, ModemLine, PENDING_ATTRIBUTE, type Download } from "./modemLine";
+import React, { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import {
+    arrivals,
+    clipToDrawn,
+    downloads as downloadsOf,
+    HEAD_MS,
+    IMAGE_ATTRIBUTE,
+    MODEM_ATTRIBUTE,
+    ModemLine,
+    PENDING_ATTRIBUTE,
+    WAITING_ATTRIBUTE,
+    type Download,
+} from "./modemLine";
 import { useTileTransitionStart } from "../tileTransition/tileTransition";
 import "./modemLoad.css";
+
+/** Subscribes to nothing: what it's given for never changes once the page runs. */
+const subscribeToNothing = () => () => {};
 
 /** The highlight holding the text yet to arrive, as modemLoad.css names it. */
 const PENDING_HIGHLIGHT = "modem-pending";
 
 /**
  * Loads the page in `root` over the modem, returning a function that ends the load at once. The
- * stream starts at `since`, the click that began the navigation, on the same clock as animation
- * frames, so the time the navigation really took counts toward the head; without one, at the
- * first frame.
+ * stream starts at `since`, the click that began the navigation or the document's request, on the
+ * same clock as animation frames, so the time the load really took counts toward the head, though
+ * no further back than the head takes (HEAD_MS), so the body streams from its start; without one,
+ * at the first frame.
  */
 function load(root: HTMLElement, since?: number): () => void {
     const document = root.ownerDocument;
@@ -82,7 +102,8 @@ function load(root: HTMLElement, since?: number): () => void {
     });
 
     let frame = 0;
-    let last: number | null = since ?? null;
+    /** When the line's clock last stood, from the first frame: `since`, if it's no further back than the head takes. */
+    let last: number | null = null;
     // A scroll the visitor makes, not the one the router makes to the new page's top before this starts.
     const startScroll = view.scrollY;
     const onScroll = () => {
@@ -104,7 +125,8 @@ function load(root: HTMLElement, since?: number): () => void {
     }
 
     const step = (now: number) => {
-        line.step(now - (last ?? now));
+        last ??= since === undefined ? now : Math.max(since, now - HEAD_MS);
+        line.step(now - last);
         last = now;
         if (line.done) end();
         else frame = view.requestAnimationFrame(step);
@@ -117,13 +139,29 @@ function load(root: HTMLElement, since?: number): () => void {
 }
 
 /**
- * The play side's page body, `#bodySurrogate` (classic.css), whose pages load over the modem when
- * the visitor navigates between them.
+ * The play side's page body, `#bodySurrogate` (classic.css), whose pages load over the modem but
+ * through the clapboard.
  */
 export function ModemLoad({ id, children }: Readonly<{ id?: string; children: ReactNode }>) {
     const root = useRef<HTMLDivElement>(null);
     const pathname = usePathname();
-    const shown = useRef<string | null>(null);
+    // React gives the server's snapshot only as it hydrates the server's page, as the document
+    // loads, then renders again with the client's, which it gives at once when this mounts in a
+    // page already running. While it's the server's, the body stays hidden (WAITING_ATTRIBUTE).
+    const hydrating = useSyncExternalStore(
+        subscribeToNothing,
+        () => false,
+        () => true,
+    );
+    /** Whether it mounted as the document loaded, so its first load counts from the document's request. */
+    const withDocument = useRef(hydrating);
+    /**
+     * The path it mounted on, and whether it has navigated since: until it has, the effect's run is
+     * its mount's, however often it runs. StrictMode runs a mount's effects twice, cleaning up
+     * between, so the second run has to start the load the cleanup ended.
+     */
+    const mountedOn = useRef(pathname);
+    const navigated = useRef(false);
     /** The last plain click on one of this site's links in the page: where to, and when. */
     const clicked = useRef<{ path: string; at: number } | null>(null);
     /** Ends the load under way at once, as a scroll does; null while there's none. */
@@ -131,17 +169,23 @@ export function ModemLoad({ id, children }: Readonly<{ id?: string; children: Re
     // The clapboard's tile transition captures the page as it starts, so a load under way snaps in first.
     useTileTransitionStart(ending);
 
-    // A layout effect, so the new page is blanked before it's painted.
+    // A layout effect, so the new page is blanked before it's painted. It runs as it mounts, and
+    // after that only when the path changes.
     useLayoutEffect(() => {
-        const previous = shown.current;
-        shown.current = pathname;
+        if (pathname !== mountedOn.current) navigated.current = true;
+        const mounting = !navigated.current;
         // The click counts only for the navigation it began, once.
         const click = clicked.current?.path === pathname ? clicked.current : null;
         clicked.current = null;
         const element = root.current;
-        if (previous === null || previous === pathname || !element) return;
+        if (!element) return;
+        // Mounting in a page already running: arriving from the work side, which only the
+        // clapboard goes from, whose tile transition reveals the page its own way.
+        if (mounting && !withDocument.current) return;
         if (element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        const end = load(element, click?.at);
+        // The document's request starts at 0 on animation frames' clock (performance.now()'s), and
+        // a navigation within the play side at its click.
+        const end = load(element, mounting ? 0 : click?.at);
         ending.current = end;
         return () => {
             ending.current = null;
@@ -160,7 +204,7 @@ export function ModemLoad({ id, children }: Readonly<{ id?: string; children: Re
     };
 
     return (
-        <div id={id} ref={root} onClickCapture={onClickCapture}>
+        <div id={id} ref={root} onClickCapture={onClickCapture} {...(hydrating ? { [WAITING_ATTRIBUTE]: "" } : {})}>
             {children}
         </div>
     );
