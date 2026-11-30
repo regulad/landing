@@ -31,7 +31,9 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 //   though it applies the longhands (https://github.com/kane50613/takumi/issues/2797). So those
 //   the site uses are split: text-decoration becomes text-decoration-line, and border, or a side's,
 //   becomes its width, style and colour (splitBorder). Once that's fixed, these patches can go.
-// - URLs become absolute, so Takumi fetches fonts and images from the page's own origin.
+// - URLs become absolute, so Takumi fetches fonts and images from the page's own origin, and an
+//   image takes the candidate from its srcset that a browser would at the density it's drawn at,
+//   the smallest on a card (candidateFor).
 // - For the dark page, the stylesheets' prefers-color-scheme queries swap light and dark. Takumi's
 //   core matches the scheme its viewport asks for (Viewport::with_color_scheme, the CLI's
 //   --color-scheme), but takumi-js 2.22.1's render options can't ask, so it always matches light
@@ -189,6 +191,31 @@ function pruneFontFaces(css: string, points: Set<number>): string {
     });
 }
 
+/**
+ * The URL of the candidate in `srcset` that a page drawn at `density` pixels to a CSS pixel takes,
+ * or undefined for no srcset or one it can't read: of density descriptors (`1x, 2x`), the smallest
+ * that covers `density`, or else the largest, as a browser chooses; of width descriptors
+ * (`384w, 640w`), which need the layout's sizes, the smallest. A card draws its pages at under one
+ * pixel to a CSS pixel (PAGE_DENSITY in pairCard.ts), so it takes the smallest image either way,
+ * which is less for Takumi to fetch and decode on each frame. The site's srcsets are next/image's,
+ * whose candidates are a URL without commas or spaces and one descriptor, so that's all this reads:
+ * a candidate any other way, or descriptors of both kinds, and it reads none of them.
+ */
+function candidateFor(srcset: string | null, density: number): string | undefined {
+    if (!srcset) return undefined;
+    const candidates = srcset.split(",").map((candidate) => {
+        const [url, descriptor = "1x", ...rest] = candidate.trim().split(/\s+/);
+        const [, size, kind] = /^(\d+(?:\.\d+)?)([wx])$/.exec(descriptor) ?? [];
+        return rest.length || !url || !size ? undefined : { url, size: Number(size), kind };
+    });
+    if (candidates.some((candidate) => !candidate)) return undefined;
+    const read = candidates as { url: string; size: number; kind: string }[];
+    if (new Set(read.map(({ kind }) => kind)).size !== 1) return undefined;
+    const ascending = read.toSorted((a, b) => a.size - b.size);
+    if (ascending[0].kind === "w") return ascending[0].url;
+    return (ascending.find(({ size }) => size >= density) ?? ascending.at(-1)!).url;
+}
+
 /** `pixels`, RGBA, over `canvas`, as a browser's canvas is where nothing on the page has a background. */
 function overCanvas(pixels: Uint8Array, canvas: readonly [number, number, number]): Buffer {
     const out = Buffer.alloc(pixels.length);
@@ -245,9 +272,10 @@ export async function loadPage(
         );
         for (const element of document.querySelectorAll([...OMITTED, `[${OMIT_ATTRIBUTE}]`].join(", "))) element.remove();
         for (const image of document.querySelectorAll("img")) {
-            const src = image.getAttribute("src");
+            // The candidate a browser would take at this density, alone: Takumi doesn't choose from
+            // a srcset (candidateFor).
+            const src = candidateFor(image.getAttribute("srcset"), scale) ?? image.getAttribute("src");
             if (src) image.setAttribute("src", new URL(src, pageUrl).href);
-            // src alone: Takumi doesn't choose from a srcset.
             image.removeAttribute("srcset");
             image.removeAttribute("sizes");
         }

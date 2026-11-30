@@ -304,7 +304,9 @@ the pages, and the clapboard hides on any page without a counterpart.
   with their fonts. jsdom replaced htmlparser2 when the cards drew the modem load, which needed a standard DOM to count
   bytes on, and it runs the particles' bundle too.
   It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
-  `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; and `text-decoration`
+  `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; an image takes the
+  `srcset` candidate a browser would at the density it's drawn at (`candidateFor`), on a card always the smallest,
+  which Parker asked for once `/play` had photos (2026-11-29); and `text-decoration`
   and `border` with `!important` are split into their longhands, since Takumi 2.22.1 drops shorthands that mix value
   types when they're `!important` (kane50613/takumi#2797). What only a script draws isn't in the card, but for the
   particle background. It also leaves out the `@font-face` rules whose `unicode-range` covers

@@ -78,12 +78,13 @@ const FRAME_MS = 150;
 const TILE_FRAME_MS = 50;
 /**
  * How long the card holds on each page: as one frame for a still page, and a frame every FRAME_MS
- * for a moving one, such as / with its particles. 2,700 ms, by Parker's decision (2026-11-29): about
- * the longest the cards that hold on / come to the limit on time with, since each of /'s frames is
- * a render of the page. As WebP, their fetches came to an estimated 3.7 to 4.1 s at 2,700 ms, and
- * 5.3 s for /'s at 4,500 ms (scripts/ogTimes.ts's estimate).
+ * for a moving one, such as / with its particles. 2,100 ms, by Parker's decision (2026-11-29): about
+ * the longest the cards that hold on / stay under the limit on time with, since each of /'s frames
+ * is a render of the page, once /play had its photos. As WebP, their fetches came to an estimated
+ * 3.5 to 3.8 s at 2,100 ms, /play's 4.05 s at 2,400 ms, and /'s 5.3 s at 4,500 ms, before the
+ * photos (scripts/ogTimes.ts's estimate).
  */
-const HOLD_MS = 2_700;
+const HOLD_MS = 2_100;
 
 /**
  * The width of /_github's outline, in pixels: 1pt, as its pages measure it (CSS's 1pt is 4/3 px),
