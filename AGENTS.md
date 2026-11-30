@@ -72,6 +72,11 @@ from `master`. [README.md](README.md) covers running it.
 - They mix within files, by choice: a page's prose is CC BY-NC-SA 4.0 though the `.tsx` file it sits in is AGPL, and
   there's no per-file licence marking. `content/` holds the play side's pages, but it isn't a licence boundary either.
 - regulad/brand's assets, the logo among them, are under neither: its README reserves all rights to them.
+- The work side's portrait (`portrait.jpeg`, in `src/app/(work)/page.tsx`) is Noah Varman's photo, taken on
+  commission, and its copyright is his, not Parker's, whom the footer's copyright line names. Parker holds the sole
+  right to redistribute it, so it's under the site's CC BY-NC-SA 4.0 with the rest of the page (Parker, 2026-11-30).
+  Every work-side page's footer credits him, from `workFooterLines` in `src/constants.ts`, and no play-side page's
+  does.
 - Microsoft's Windows pointers are under none of these licences: XP's default cursors in
   `src/app/(play)/xpCursors.css`, whose generator, `scripts/xpCursors.ts`, gives their source and how they were
   converted.

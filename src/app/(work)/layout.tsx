@@ -6,7 +6,7 @@ import {FiExternalLink} from "react-icons/fi";
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
 import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
-import { footerLines } from "@/constants";
+import { footerLines, workFooterLines } from "@/constants";
 
 export default function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
   return (
@@ -35,7 +35,7 @@ export default function Layout({children}: Readonly<{ children: React.ReactNode;
           </header>
           {children}
           <footer className="border-t px-4 md:px-6 py-6 space-y-2 text-sm text-muted-foreground">
-            {footerLines.map((line, index) => (
+            {[...footerLines, ...workFooterLines].map((line, index) => (
               <p key={index}>
                 <FooterLine segments={line} linkClassName="underline hover:text-foreground" />
               </p>

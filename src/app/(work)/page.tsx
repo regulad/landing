@@ -2,6 +2,8 @@ import Image, { StaticImageData } from "next/image";
 import { Button } from "@/components/ui/button";
 import { bio, socials } from "@/constants";
 import React from "react";
+// Copyright Noah Varman, who took it on commission; Parker holds the right to redistribute it, under
+// the site's CC BY-NC-SA 4.0 (AGENTS.md, "Licences").
 import portraitPicture from "@/assets/portrait.jpeg";
 import Link from "next/link";
 import ParticleBackground from "@/components/ui/particleBackground/particleBackground";
