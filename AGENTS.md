@@ -146,6 +146,15 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   navigation, lowest first, then by title.
 - `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws links to the site's
   own pages as `<Link>`s, so they navigate client-side, prefetched and through the sides' view transitions.
+- A photo is a Markdown image of a file beside the content, by a path relative to the MDX file:
+  `![alt](./images/photo.jpg)` from `content/index.mdx`, `../images/photo.jpg` from `content/nav/`. Consecutive image
+  lines, a paragraph of nothing but images, are a photo grid: a row that wraps. `rehype-mdx-import-media` (named by
+  string in `next.config.ts`, since Turbopack can't take a function) makes each path a static import, which carries the
+  file's size and a blurred placeholder, and `mdx-components.tsx` draws it with next/image at `PHOTO_HEIGHT` and its
+  own aspect ratio, blurred until it loads. Its `width` and `height` attributes are that drawn size, which the modem
+  load counts its bytes for, drawing it top-down in bands; at the originals' sizes, a 6000 × 4000 photo would count as
+  3.4 MB. `rehype-mdx-import-media` is pinned exactly at 1.4.0: its README makes no SemVer statement (checked
+  2026-11-29).
 - `src/lib/content.ts` imports content by relative path: webpack resolves a template literal's import from the folder
   its static part names, which a tsconfig `paths` alias doesn't match. It also references `@types/mdx` itself, since
   TypeScript 6 brings in no `@types` package that nothing names.

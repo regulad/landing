@@ -34,8 +34,14 @@ const nextConfig: NextConfig = {
   ],
 };
 
-// Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike.
-const withMDX = createMDX();
+// Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike. A Markdown image's relative path
+// becomes an import of the file (rehype-mdx-import-media), which src/mdx-components.tsx draws with next/image. Plugins
+// are named by string, since Turbopack can't take a function from JavaScript (Next.js's MDX guide).
+const withMDX = createMDX({
+  options: {
+    rehypePlugins: [["rehype-mdx-import-media"]],
+  },
+});
 
 export default withSentryConfig(withMDX(nextConfig), {
   // For all available options, see:

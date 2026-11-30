@@ -1,10 +1,17 @@
 import type { MDXComponents } from "mdx/types";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import type { ComponentProps } from "react";
+import { Children, isValidElement, type ComponentProps, type ReactNode } from "react";
 
 // The components @next/mdx draws content/'s MDX with, which Next.js requires of the App Router
 // (its "mdx-components.tsx" convention). Everything is plain HTML, which each side styles, but
-// links.
+// links, images, and paragraphs of nothing but images, which are photo grids.
+
+/**
+ * How tall a photo in content is drawn, in CSS pixels: its width follows from its aspect ratio, so
+ * landscapes and portraits sit in a row without being cropped. Parker tunes it.
+ */
+const PHOTO_HEIGHT = 180;
 
 /**
  * A link in content: to a page of this site through Next.js's <Link>, so it navigates client-side,
@@ -15,8 +22,48 @@ function ContentLink({ href = "", ...props }: ComponentProps<"a">) {
     return href.startsWith("/") && !href.startsWith("//") ? <Link href={href} {...props} /> : <a href={href} {...props} />;
 }
 
+/** Whether `src` is a static import of an image, which carries its size and a blurred placeholder. */
+function isStaticImport(src: unknown): src is StaticImageData {
+    return typeof src === "object" && src !== null && "src" in src && "width" in src && "height" in src;
+}
+
+/**
+ * An image in content. A Markdown image of a file beside the content, such as
+ * `![alt](./images/photo.jpg)`, arrives as a static import of it (rehype-mdx-import-media, in
+ * next.config.ts), and is drawn through next/image at PHOTO_HEIGHT and its own aspect ratio,
+ * blurred until its file loads, as a plain <img> with a srcset, which needs no script. Its width
+ * and height attributes are the size it's drawn at, which the play side's load over the modem
+ * counts its bytes for (downloads() in modemLine.ts). An image at a URL, with no size to give
+ * next/image, is a plain <img>.
+ */
+function ContentImage({ src, alt = "", title }: Omit<ComponentProps<"img">, "src"> & { src?: string | StaticImageData }) {
+    if (!isStaticImport(src)) {
+        // eslint-disable-next-line @next/next/no-img-element -- a URL, whose size next/image can't know
+        return <img src={src} alt={alt} title={title} />;
+    }
+    const width = Math.round((src.width * PHOTO_HEIGHT) / src.height);
+    return <Image src={src} alt={alt} title={title} width={width} height={PHOTO_HEIGHT} placeholder="blur" className="h-auto max-w-full" />;
+}
+
+/** Whether `children`, a paragraph's, are images and nothing else but the whitespace between them. */
+function onlyImages(children: ReactNode): boolean {
+    const nodes = Children.toArray(children);
+    const isImage = (node: ReactNode) => isValidElement(node) && node.type === ContentImage;
+    return nodes.some(isImage) && nodes.every((node) => isImage(node) || (typeof node === "string" && !node.trim()));
+}
+
+/**
+ * A paragraph in content, or, if it's nothing but images, a photo grid: the images in a row that
+ * wraps, with a paragraph's space around it.
+ */
+function ContentParagraph({ children, ...props }: ComponentProps<"p">) {
+    return onlyImages(children) ? <div className="my-[1em] flex flex-wrap gap-2">{children}</div> : <p {...props}>{children}</p>;
+}
+
 const components: MDXComponents = {
     a: ContentLink,
+    img: ContentImage,
+    p: ContentParagraph,
 };
 
 export function useMDXComponents(): MDXComponents {
