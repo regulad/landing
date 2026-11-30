@@ -37,21 +37,18 @@ body:has(#htmlSurrogate) {
 }
 
 /* The play layout's text, everything in its body but the rules: a centred column, while the rules span the page.
-   It fills the window below Tailwind's md breakpoint, is md's width from there, and lg's from xl on. Two IDs, to
-   outrank classic.css's !important margins on p, h1, ul and the rest, whose left and right this replaces. */
+   It fills the window up to Tailwind's sm breakpoint, then grows with the window, from sm's width in a window of sm's
+   to lg's in a window of xl's, and stays lg's width beyond. The slope, (lg − sm) / (xl − sm), divides a length by a
+   length, which CSS's typed arithmetic allows (Chrome 140, Safari 26, Firefox 158), and so does Takumi, which draws
+   the OpenGraph cards; a browser without it leaves the column filling the window. Two IDs, to outrank classic.css's
+   !important margins on p, h1, ul and the rest, whose left and right this replaces. */
 #htmlSurrogate #bodySurrogate > :not(hr) {
+    max-width: clamp(
+        --theme(--breakpoint-sm),
+        --theme(--breakpoint-sm) + (100vw - --theme(--breakpoint-sm)) *
+            ((--theme(--breakpoint-lg) - --theme(--breakpoint-sm)) / (--theme(--breakpoint-xl) - --theme(--breakpoint-sm))),
+        --theme(--breakpoint-lg)
+    );
     margin-left: auto !important;
     margin-right: auto !important;
-}
-
-@media (width >= --theme(--breakpoint-md)) {
-    #htmlSurrogate #bodySurrogate > :not(hr) {
-        max-width: --theme(--breakpoint-md);
-    }
-}
-
-@media (width >= --theme(--breakpoint-xl)) {
-    #htmlSurrogate #bodySurrogate > :not(hr) {
-        max-width: --theme(--breakpoint-lg);
-    }
 }
