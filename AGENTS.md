@@ -316,6 +316,19 @@ the pages, and the clapboard hides on any page without a counterpart.
 - Parker chose WebP after pasting test links into Discord and iMessage (2026-11-29): both animated the GIF and the
   WebP, only iMessage the APNG, and the WebP looked best. Discordbot sent no `Accept` for the image, and Apple's
   fetchers `*/*` or a list with `image/webp` first, so both get the WebP.
+- **Discord animates a preview's image only when its URL's path ends in `.webp`**, whatever its `Content-Type` and
+  `og:image:type` say, which is Discord's bug, reported as discord/discord-api-docs#8756. The test pages of 2026-11-29 had their image at `anim.webp`, but the
+  cards' `opengraph-image.tsx` URLs had no extension, and production's previews came out as a still PNG. Tested on
+  2026-11-30 through a Cloudflare quick tunnel: Discordbot fetched the card with no `Accept` and was sent the WebP every
+  time; the same bytes animated from a path ending in `.webp` and didn't from one without; lossless WebP at efforts
+  0, 2 and 4, and the GIF, all animated from a `.webp` path; and one answered after 3 s still animated. Next.js gives
+  a generated image's URL no extension (only the sitemap, `robots` and the manifest get one, in
+  `get-metadata-route.js`), and a static `opengraph-image` may only be `.jpg`, `.jpeg`, `.png` or `.gif`. So each card's
+  `opengraph-image.tsx` declares its one image through `generateImageMetadata`, whose `id` Next.js puts in the URL:
+  `cardImageMetadata` (`portalCard.ts`) names it `card.webp`, giving `/opengraph-image-…/card.webp?…`. The docs don't
+  promise that URL's shape, only the code does, so an upgrade of Next.js could change it; `scripts/ogTimes.ts` reads
+  each page's `og:image`, so it would show. `generateImageMetadata` is given only `params`, and runs for the page's
+  metadata at build, so its `id` can't depend on a request; what does belongs in the image's own function.
 - `animation.ts` keeps each frame raw as it's drawn and hands sharp them all as one image, a frame to a page
   (`pageHeight`), which libvips encodes in process, with libwebp or cgif; nothing runs ffmpeg or another process.
   **Memory isn't a cost yet** (Parker, 2026-11-29): a card's frames raw come to tens of megabytes, 39 MB for `/`'s.
@@ -398,7 +411,13 @@ the pages, and the clapboard hides on any page without a counterpart.
   measured locally is multiplied by 4 (`PRODUCTION_SCALAR` in `scripts/ogTimes.ts`) before it's held against the
   budget; the network's share isn't. Measured 2026-11-29 on `/`'s card as WebP: 36.6–37.2 s on production (`iad1`, each
   drawn for a query string its CDN hadn't seen, less the 0.15 s a cached copy took) against 10.3–10.4 s on `next dev`
-  locally, about 3.6 times, which Parker rounded to 4.
+  locally, about 3.6 times, which Parker rounded to 4. After the optimizations it was about 2.7 times (`/_github`'s
+  WebP, 2.7–3.0 s on production against 1.03 s, 2026-11-30), but **the scalar stays 4**, by Parker's decision: it's
+  better to overestimate the headroom a card needs.
+- **`/_github` through GitHub's camo on production** (2026-11-30, each request a `_cachebuster` the CDN hadn't seen):
+  warm, all six fetches were served, in 3.05–3.50 s, under camo's 4 s. The first two after a deploy got camo's 504,
+  since the function was cold (a direct request took 6.9 s to its first byte), and Vercel doesn't keep a render the
+  client has given up on, so each retry draws the card again until an instance is warm. Parker found that acceptable.
 - **A change to the images is measured with `scripts/ogTimes.ts`**, before it and after, against Parker's `next dev`:
   `node scripts/ogTimes.ts`. It times every OpenGraph image in every format it comes in, scales the times to
   production's, and prints a table of each one's size and estimated fetch against the limits (its header gives the

@@ -208,6 +208,19 @@ export function notAcceptable(formats: readonly CardFormat[]): Response {
  */
 const CARD_FORMATS: readonly CardFormat[] = ["webp", "gif", "png", "jpeg"];
 
+/**
+ * A card's image metadata, with `alt`, for its opengraph-image.tsx's generateImageMetadata: one image,
+ * whose id, which Next.js puts in the image's URL (/opengraph-image-…/card.webp?…), ends in .webp.
+ * Discord animates a link preview's image only when its URL's path ends in .webp, whatever its
+ * Content-Type and og:image:type say (https://github.com/discord/discord-api-docs/issues/8756;
+ * AGENTS.md, "The OpenGraph cards"), and Next.js gives a generated image's URL no extension of its
+ * own. A request that takes no WebP is still sent the
+ * format it takes from that URL (portalCardResponse).
+ */
+export function cardImageMetadata(alt: string) {
+    return [{ id: "card.webp", alt, size: CARD_SIZE, contentType: CARD_TYPES.webp }];
+}
+
 /** How a card is drawn, besides which pages it's between. */
 export interface CardOptions {
     /** The pages are drawn as a browser preferring this scheme shows them: CARD_COLOR_SCHEME unless given. */

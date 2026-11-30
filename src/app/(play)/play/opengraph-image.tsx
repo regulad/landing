@@ -1,12 +1,12 @@
-import { CARD_TYPES } from "@/lib/og/formats";
-import { CARD_SIZE, portalCardResponse } from "@/lib/og/portalCard";
+import { cardImageMetadata, portalCardResponse } from "@/lib/og/portalCard";
 
 // /play's card: the page, through the portal to / (src/lib/og/portalCard.ts). It comes in the
-// format the request takes, an animated WebP first (portalCardResponse), which og:image:type names.
+// format the request takes, an animated WebP first (portalCardResponse), which og:image:type names,
+// from a URL ending in .webp (cardImageMetadata).
 
-export const alt = "Parker's Webzone, turning through a nether portal into its modern counterpart";
-export const size = CARD_SIZE;
-export const contentType = CARD_TYPES.webp;
+export function generateImageMetadata() {
+    return cardImageMetadata("Parker's Webzone, turning through a nether portal into its modern counterpart");
+}
 
 export default async function Image() {
     return portalCardResponse("/play", "/", "/play's OpenGraph card");

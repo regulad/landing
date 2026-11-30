@@ -28,7 +28,9 @@ import { CARD_BYTE_LIMIT, FETCH_TIME_LIMIT_MS, networkMs } from "../src/lib/og/l
 
 /**
  * How many times as long production takes to draw an image as this machine's `next dev`: measured 2026-11-29 on /'s
- * card as WebP, 36.6–37.2 s on production against 10.3–10.4 s here, about 3.6 times, which Parker rounded to 4.
+ * card as WebP, 36.6–37.2 s on production against 10.3–10.4 s here, about 3.6 times, which Parker rounded to 4. After
+ * the optimizations, /_github's WebP took 2.7–3.0 s on production against 1.03 s here (2026-11-30), about 2.7 times,
+ * but Parker kept 4: overestimating production leaves the headroom a card needs.
  */
 const PRODUCTION_SCALAR = 4;
 
