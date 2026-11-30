@@ -37,7 +37,7 @@ export default function Home() {
             <Image
               src={portraitPicture as StaticImageData}
               width={400}
-              height={400}
+              height={500}
               priority={true}
               placeholder="blur"
               alt="Parker Wahle Portrait"
