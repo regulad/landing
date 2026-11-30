@@ -7,8 +7,9 @@
 // navigation, or from the start of the document's request as the document loads, so the time the
 // load really takes is spent within the head rather than added to it: the head is a minimum. A
 // load that takes longer than the head starts on the body at once, from its start. A resize or a
-// scroll by the visitor ends the load there and then, and so does the clapboard's tile transition
-// as it starts, so that it captures the whole page.
+// scroll by the visitor ends the load there and then, and so does its having played for
+// LONGEST_LOAD_MS, and the clapboard's tile transition as it starts, so that it captures the whole
+// page.
 //
 // It hides nothing React renders by changing it. Elements yet to arrive carry an attribute React
 // doesn't manage, which modemLoad.css hides them by. Text yet to arrive is a CSS Custom Highlight
@@ -43,6 +44,12 @@ const subscribeToNothing = () => () => {};
 
 /** The highlight holding the text yet to arrive, as modemLoad.css names it. */
 const PENDING_HIGHLIGHT = "modem-pending";
+
+/**
+ * How long a load plays at most, from its first frame, in milliseconds: then it ends at once, as a
+ * scroll or a resize ends it. Parker's choice (2026-11-29).
+ */
+const LONGEST_LOAD_MS = 4000;
 
 /**
  * Loads the page in `root` over the modem, returning a function that ends the load at once. The
@@ -104,6 +111,8 @@ function load(root: HTMLElement, since?: number): () => void {
     let frame = 0;
     /** When the line's clock last stood, from the first frame: `since`, if it's no further back than the head takes. */
     let last: number | null = null;
+    /** When the load's first frame was. */
+    let first: number | null = null;
     // A scroll the visitor makes, not the one the router makes to the new page's top before this starts.
     const startScroll = view.scrollY;
     const onScroll = () => {
@@ -125,10 +134,11 @@ function load(root: HTMLElement, since?: number): () => void {
     }
 
     const step = (now: number) => {
+        first ??= now;
         last ??= since === undefined ? now : Math.max(since, now - HEAD_MS);
         line.step(now - last);
         last = now;
-        if (line.done) end();
+        if (line.done || now - first >= LONGEST_LOAD_MS) end();
         else frame = view.requestAnimationFrame(step);
     };
 

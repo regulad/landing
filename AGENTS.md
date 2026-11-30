@@ -111,8 +111,8 @@ from `master`. [README.md](README.md) covers running it.
   has, text once all of it has. The head counts from the link's click, or from the start of the document's request,
   so the time the load really takes is spent within it, rather than added: it's a minimum. A load that takes longer
   than the head (`HEAD_MS`) starts on the body at once, from its start, so a slow hydration doesn't swallow it. Once
-  the next node is below the viewport, the rest snaps in; a resize, a scroll the visitor makes, or the clapboard's
-  tile transition starting ends it at once.
+  the next node is below the viewport, the rest snaps in; a resize, a scroll the visitor makes, its having played for
+  4 s (`LONGEST_LOAD_MS`, Parker, 2026-11-29), or the clapboard's tile transition starting ends it at once.
 - The browser paints the server's page before any script runs, so as the document loads, `#bodySurrogate` carries
   `data-modem-waiting` (`WAITING_ATTRIBUTE`), which `modemLoad.css` hides it by, until React has hydrated it and
   started its load. React renders the attribute only with the server's snapshot of a `useSyncExternalStore`, which it
