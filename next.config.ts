@@ -26,10 +26,11 @@ const nextConfig: NextConfig = {
     "/*": ["./node_modules/@tsparticles/slim/tsparticles.slim.bundle.min.js"],
   },
 
-  // The play side's pages moved into content/nav/ (src/lib/content.ts), served under /c/nav/.
+  // Placeholders, until the site has a gallery and a portfolio of its own: Parker's Instagram and GitHub, as in
+  // socials (src/constants.ts). Temporary, so browsers and search engines don't keep them once they're replaced.
   redirects: async () => [
-    { source: "/gallery", destination: "/c/nav/gallery", permanent: true },
-    { source: "/blog", destination: "/c/nav/blog", permanent: true },
+    { source: "/gallery", destination: "https://www.instagram.com/anirregularlad", permanent: false },
+    { source: "/portfolio", destination: "https://github.com/regulad", permanent: false },
   ],
 };
 

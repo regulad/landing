@@ -139,8 +139,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - `src/lib/content.ts` imports content by relative path: webpack resolves a template literal's import from the folder
   its static part names, which a tsconfig `paths` alias doesn't match. It also references `@types/mdx` itself, since
   TypeScript 6 brings in no `@types` package that nothing names.
-- `/gallery` and `/blog`, the pages before `content/`, redirect to `/c/nav/gallery` and `/c/nav/blog`
-  (`next.config.ts`).
+- `/gallery` and `/portfolio` redirect to Parker's Instagram and GitHub (`next.config.ts`), as placeholders, so the
+  redirects are temporary.
 
 ## Domains
 
