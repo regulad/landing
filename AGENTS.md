@@ -72,9 +72,9 @@ from `master`. [README.md](README.md) covers running it.
 - They mix within files, by choice: a page's prose is CC BY-NC-SA 4.0 though the `.tsx` file it sits in is AGPL, and
   there's no per-file licence marking. `content/` holds the play side's pages, but it isn't a licence boundary either.
 - regulad/brand's assets, the logo among them, are under neither: its README reserves all rights to them.
-- Microsoft's Windows pointers are under none of these licences: the hourglasses as GIFs in `assets/`, whose README
-  gives their source and how they were converted, and XP's default cursors in `src/app/(play)/xpCursors.css`, whose
-  generator, `scripts/xpCursors.ts`, does the same.
+- Microsoft's Windows pointers are under none of these licences: XP's default cursors in
+  `src/app/(play)/xpCursors.css`, whose generator, `scripts/xpCursors.ts`, gives their source and how they were
+  converted.
 
 ## regulad/brand
 
