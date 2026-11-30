@@ -13,18 +13,24 @@
 // At rest the tiles, borders included, land on exactly the pixels the sleight overlay drew
 // (tileGrid.ts), so the final overlay can replace it in one frame unnoticed. The motion is the DOM
 // version's (src/components/ui/vtwrapper/vtwrapper.tsx as of fb2c345) without its outline phase:
-// the tile at diagonal index k = column + row turns 90° about the (-1, 1, 0) axis under
-// perspective(1000px) over FLIP_MS from STAGGER_MS × k, easing out. Unlike the DOM version's, each
-// tile then starts up to JITTER_MS sooner or later, by a fixed amount from its position (all three
-// in tileGrid.ts). Tiles are drawn column by column, so a later tile covers an earlier one where a
+// the tile at diagonal index k = column + row turns TURN_DEGREES about TURN_AXIS under
+// perspective(PERSPECTIVE) over FLIP_MS from STAGGER_MS × k, on FLIP_BEZIER. Unlike the DOM
+// version's, each tile then starts up to JITTER_MS sooner or later, by a fixed amount from its
+// position (tileStart; all of them in tileGrid.ts, which the OpenGraph cards draw the transition
+// from too). Tiles are drawn column by column, so a later tile covers an earlier one where a
 // turning tile overlaps its neighbour, as in the DOM version.
 
 import {
   BORDER_ALPHA,
   BORDER_GREY,
+  FLIP_BEZIER,
   FLIP_MS,
+  HASH_MULTIPLIERS,
   JITTER_MS,
+  PERSPECTIVE,
   STAGGER_MS,
+  TURN_AXIS,
+  TURN_DEGREES,
   borderPixels,
   devicePixels,
   gridFor,
@@ -33,12 +39,9 @@ import {
 } from "./tileGrid";
 import type { FromWorker, ToWorker } from "./finalOverlay";
 
-/** The distance of perspective(), in CSS pixels, from each tile's centre. */
-const PERSPECTIVE = 1000;
-/** CSS's `ease-out`, cubic-bezier(0, 0, 0.58, 1), as CSS Easing Functions Level 1 defines it. */
-const EASE_OUT = [0, 0, 0.58, 1] as const;
-
 const glsl = (n: number) => n.toFixed(6);
+/** An unsigned GLSL integer literal, in hex. */
+const glslUint = (n: number) => `0x${n.toString(16)}u`;
 
 const VERTEX_SHADER = `#version 300 es
 precision highp float;
@@ -59,7 +62,7 @@ int edge(int i, int count, int length) {
 
 // Solves a CSS cubic-bezier() timing function by bisection on its x polynomial.
 float ease(float x) {
-  const vec4 p = vec4(${EASE_OUT.map(glsl).join(", ")});
+  const vec4 p = vec4(${FLIP_BEZIER.map(glsl).join(", ")});
   float lo = 0.0, hi = 1.0, t = x;
   for (int n = 0; n < 16; n++) {
     t = 0.5 * (lo + hi);
@@ -71,14 +74,14 @@ float ease(float x) {
   return 3.0 * u * u * t * p.y + 3.0 * u * t * t * p.w + t * t * t;
 }
 
-// lowbias32, a 32-bit integer hash from Chris Wellons' hash-prospector (its README at ddb158c,
-// public domain under the Unlicense). Integer arithmetic is exact on every GPU, so every device
-// gets the same delays, where the usual fract(sin(...)) varies with the GPU's sin().
+// lowbias32 (HASH_MULTIPLIERS in tileGrid.ts), as tileGrid.ts's hash computes it. Integer
+// arithmetic is exact on every GPU, so every device gets the same delays, where the usual
+// fract(sin(...)) varies with the GPU's sin().
 uint hash(uint x) {
   x ^= x >> 16;
-  x *= 0x7feb352du;
+  x *= ${glslUint(HASH_MULTIPLIERS[0])};
   x ^= x >> 15;
-  x *= 0x846ca68bu;
+  x *= ${glslUint(HASH_MULTIPLIERS[1])};
   x ^= x >> 16;
   return x;
 }
@@ -97,15 +100,14 @@ void main() {
   vec2 centre = (lo + hi) * 0.5;
   vec2 halfTile = (hi - lo) * 0.5;
 
-  // The tile's share of the jitter, in [-1, 1]: the hash's top 16 bits, which a float holds exactly.
+  // tileGrid.ts's tileJitter and tileStart
   float jitter = float(hash(uint(column) | (uint(row) << 16)) >> 16) / 65535.0 * 2.0 - 1.0;
-  // Never before the reveal begins, so no tile has turned part of the way on its first frame
   float start = max(0.0, ${glsl(STAGGER_MS)} * float(column + row) + ${glsl(JITTER_MS)} * jitter);
   float flip = ease(clamp((u_time - start) / ${glsl(FLIP_MS)}, 0.0, 1.0));
 
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec2 local = (corner * 2.0 - 1.0) * halfTile;
-  vec3 turned = rotate(vec3(local, 0.0), normalize(vec3(-1.0, 1.0, 0.0)), radians(90.0) * flip);
+  vec3 turned = rotate(vec3(local, 0.0), normalize(vec3(${TURN_AXIS.map(glsl).join(", ")})), radians(${glsl(TURN_DEGREES)}) * flip);
   float w = 1.0 - turned.z / u_perspective;
   vec2 size = vec2(u_size);
   vec2 screen = centre + turned.xy / w;

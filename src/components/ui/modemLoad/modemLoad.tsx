@@ -18,7 +18,6 @@
 
 import { usePathname } from "next/navigation";
 import React, { useLayoutEffect, useRef, type ReactNode } from "react";
-import { MODEM_ROOT_ATTRIBUTE } from "@/lib/og/markers";
 import { arrivals, clipToDrawn, downloads as downloadsOf, IMAGE_ATTRIBUTE, MODEM_ATTRIBUTE, ModemLine, PENDING_ATTRIBUTE, type Download } from "./modemLine";
 import { useTileTransitionStart } from "../tileTransition/tileTransition";
 import "./modemLoad.css";
@@ -161,8 +160,7 @@ export function ModemLoad({ id, children }: Readonly<{ id?: string; children: Re
     };
 
     return (
-        // Marked for the OpenGraph cards, which show the page loading this way (MODEM_ROOT_ATTRIBUTE).
-        <div id={id} ref={root} onClickCapture={onClickCapture} {...{ [MODEM_ROOT_ATTRIBUTE]: "" }}>
+        <div id={id} ref={root} onClickCapture={onClickCapture}>
             {children}
         </div>
     );

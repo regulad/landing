@@ -1,10 +1,9 @@
 import type { NextRequest } from "next/server";
 import { COLOR_SCHEMES, type ColorScheme } from "@/lib/og/colorScheme";
-import { obsidianBorder } from "@/lib/og/obsidianBorder";
-import { CARD_COLOR_SCHEME, portalCardResponse } from "@/lib/og/portalCard";
+import { CARD_COLOR_SCHEME, pairCardResponse } from "@/lib/og/pairCard";
 
-// /_github: /'s card (src/lib/og/portalCard.ts) at a fixed address, for regulad/regulad's
-// README.md, Parker's GitHub profile, in a border of obsidian blocks (src/lib/og/obsidianBorder.ts).
+// /_github: /'s card (src/lib/og/pairCard.ts) at a fixed address, for regulad/regulad's README.md,
+// Parker's GitHub profile, in an outline of the colour opposite its scheme's (OUTLINE_PIXELS).
 // The folder's %5F is an underscore: a folder whose name starts with one is private to the App
 // Router and never routed. Like the cards, it's drawn when first asked for, from the deployment
 // answering, which its reading the request's headers tells Next.js.
@@ -20,6 +19,5 @@ export async function GET(request: NextRequest) {
     if (!COLOR_SCHEMES.includes(mode as ColorScheme)) {
         return new Response(`mode must be ${COLOR_SCHEMES.join(" or ")}`, { status: 400 });
     }
-    // It opens as the card comes back from the portal to /, rather than on / (startInFade).
-    return portalCardResponse("/", "/play", `/_github's ${mode} card`, { colorScheme: mode as ColorScheme, border: obsidianBorder, startInFade: true });
+    return pairCardResponse("/", "/play", `/_github's ${mode} card`, { colorScheme: mode as ColorScheme, outline: true });
 }

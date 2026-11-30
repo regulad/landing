@@ -4,7 +4,6 @@ import { Canvas, PngFilter } from "@napi-rs/canvas";
 import { JSDOM } from "jsdom";
 import type { Container, Engine, ISourceOptions } from "@tsparticles/engine";
 import { particleOptions } from "@/components/ui/particleBackground/particleOptions";
-import { javaRandomFloats } from "@/lib/minecraftPortal";
 
 // The particle background for the OpenGraph cards (pageImage.ts), drawn by tsParticles itself, with
 // the page's own options (particleOptions.ts), since only a script draws it in the page.
@@ -26,6 +25,28 @@ import { javaRandomFloats } from "@/lib/minecraftPortal";
 const BUNDLE = join(process.cwd(), "node_modules", "@tsparticles", "slim", "tsparticles.slim.bundle.min.js");
 /** The seed of the particles' Random. Any number does; this one draws an even field. */
 const SEED = 1n;
+
+/** java.util.Random's multiplier and the mask to its 48-bit seed, as its Javadoc gives them. */
+const RANDOM_MULTIPLIER = 0x5deece66dn;
+const RANDOM_MASK = (1n << 48n) - 1n;
+
+/**
+ * java.util.Random's nextFloat, from a Random seeded with `seed`, as its Javadoc specifies setSeed,
+ * next and nextFloat (https://docs.oracle.com/javase/8/docs/api/java/util/Random.html). It was the
+ * nether portal's generator's, while the cards went through Minecraft's portal, and stays so that
+ * SEED draws the same particles. No maintained port is on npm: java-random was last published in
+ * 2018, and java-util-random in 2023.
+ */
+function javaRandomFloats(seed: bigint): () => number {
+    // setSeed.
+    let state = (seed ^ RANDOM_MULTIPLIER) & RANDOM_MASK;
+    return () => {
+        // next(24): the seed steps on, and its high 24 bits are returned.
+        state = (state * RANDOM_MULTIPLIER + 0xbn) & RANDOM_MASK;
+        // nextFloat: next(24) / 2^24, which a float holds exactly.
+        return Number(state >> 24n) / 2 ** 24;
+    };
+}
 
 /** The particles, drawn a frame at a time. */
 export interface ParticleFrames {

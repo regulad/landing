@@ -3,7 +3,7 @@ import { FetchError } from "@/lib/og/cachingFetch";
 import { stillResponse } from "@/lib/og/pageStill";
 
 // /og/<path>: the page at /<path>, still, as its OpenGraph image (src/lib/og/pageStill.ts), for a
-// page with no portal card, which points to it in its metadata (stillImage). Like the cards, it's
+// page with no counterpart's card, which points to it in its metadata (stillImage). Like the cards, it's
 // drawn when first asked for, from the deployment answering, and Vercel's CDN keeps it.
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {

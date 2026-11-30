@@ -17,28 +17,44 @@ import {
 } from "./tileGrid";
 
 /**
- * Draws the grid's borders for `viewport` onto `canvas`: a band along every edge between tiles,
+ * What drawBorders draws with: a 2D context over a canvas of the viewport's device pixels, the
+ * browser's or @napi-rs/canvas's, which the OpenGraph cards draw the transition with
+ * (src/lib/og/cardTiles.ts).
+ */
+export interface BorderContext {
+  fillStyle: unknown;
+  beginPath(): void;
+  rect(x: number, y: number, width: number, height: number): void;
+  fill(fillRule?: CanvasFillRule): void;
+}
+
+/**
+ * Draws the grid's borders for `viewport` with `context`: a band along every edge between tiles,
  * and along the viewport's own edges, each a tile's inset border wide on either side of the edge.
  */
+export function drawBorders(context: BorderContext, viewport: Viewport): void {
+  const { width, height } = devicePixels(viewport);
+  const { columns, rows } = gridFor(viewport);
+  const border = borderPixels(viewport.dpr);
+  context.beginPath();
+  for (let i = 0; i <= columns; i++) context.rect(edge(i, columns, width) - border, 0, 2 * border, height);
+  for (let j = 0; j <= rows; j++) context.rect(0, edge(j, rows, height) - border, width, 2 * border);
+  context.fillStyle = `rgb(${BORDER_GREY} ${BORDER_GREY} ${BORDER_GREY} / ${BORDER_ALPHA})`;
+  // One fill of one path, so where bands cross they aren't painted twice: the final overlay's
+  // shader colours each pixel of a border once.
+  context.fill("nonzero");
+}
+
+/** Draws the grid's borders for `viewport` onto `canvas`, sized to it (drawBorders). */
 export function drawSleight(canvas: HTMLCanvasElement, viewport: Viewport): void {
   const { width, height } = devicePixels(viewport);
   canvas.width = width;
   canvas.height = height;
   canvas.style.width = `${viewport.width}px`;
   canvas.style.height = `${viewport.height}px`;
-
-  const { columns, rows } = gridFor(viewport);
-  const border = borderPixels(viewport.dpr);
-  const bands = new Path2D();
-  for (let i = 0; i <= columns; i++) bands.rect(edge(i, columns, width) - border, 0, 2 * border, height);
-  for (let j = 0; j <= rows; j++) bands.rect(0, edge(j, rows, height) - border, width, 2 * border);
-
   const context = canvas.getContext("2d")!;
   context.clearRect(0, 0, width, height);
-  context.fillStyle = `rgb(${BORDER_GREY} ${BORDER_GREY} ${BORDER_GREY} / ${BORDER_ALPHA})`;
-  // One fill of one path, so where bands cross they aren't painted twice: the final overlay's
-  // shader colours each pixel of a border once.
-  context.fill(bands, "nonzero");
+  drawBorders(context, viewport);
 }
 
 /** Fades the borders in, on the compositor. */

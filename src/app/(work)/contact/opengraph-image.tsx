@@ -1,13 +1,13 @@
-import { cardImageMetadata, portalCardResponse } from "@/lib/og/portalCard";
+import { cardImageMetadata, pairCardResponse } from "@/lib/og/pairCard";
 
-// /contact's card: the page, through the portal to /connect (src/lib/og/portalCard.ts). It comes in the
-// format the request takes, an animated WebP first (portalCardResponse), which og:image:type names,
+// /contact's card: the page, its tiles turning away onto /connect (src/lib/og/pairCard.ts). It comes in the
+// format the request takes, an animated WebP first (pairCardResponse), which og:image:type names,
 // from a URL ending in .webp (cardImageMetadata).
 
 export function generateImageMetadata() {
-    return cardImageMetadata("Parker Wahle's contact page, turning through a nether portal into its classic counterpart");
+    return cardImageMetadata("Parker Wahle's contact page, its tiles turning away onto its classic counterpart");
 }
 
 export default async function Image() {
-    return portalCardResponse("/contact", "/connect", "/contact's OpenGraph card");
+    return pairCardResponse("/contact", "/connect", "/contact's OpenGraph card");
 }

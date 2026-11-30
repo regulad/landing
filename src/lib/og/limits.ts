@@ -1,5 +1,5 @@
 // The limits an OpenGraph image has to meet, on its size and on the time a fetch of it takes
-// (AGENTS.md, "The OpenGraph cards"), which cardResponse (portalCard.ts) warns of and
+// (AGENTS.md, "The OpenGraph cards"), which cardResponse (pairCard.ts) warns of and
 // scripts/ogTimes.ts measures against. It imports nothing, so that Node.js can run that script on
 // its own.
 

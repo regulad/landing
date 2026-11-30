@@ -58,7 +58,7 @@ from `master`. [README.md](README.md) covers running it.
   crosshair turn white in dark mode (`xpCursors.css`), over the dark page.
 - An inversion (`filter: invert(1)`, with media inverted back) was tried first and dropped: it turned links yellow
   and green, and inverted text selection too.
-- The OpenGraph cards draw the dark pages (`CARD_COLOR_SCHEME` in `portalCard.ts`), and only `/_github` can be asked
+- The OpenGraph cards draw the dark pages (`CARD_COLOR_SCHEME` in `pairCard.ts`), and only `/_github` can be asked
   for the light ones. Takumi's core can match `prefers-color-scheme: dark`, but takumi-js 2.22.1's render options can't
   ask it to (kane50613/takumi#2798), so `pageImage.ts` swaps the stylesheets' `prefers-color-scheme` queries instead,
   which reaches everything here that changes with the mode, since none of it uses `light-dark()` or system colours.
@@ -74,13 +74,7 @@ from `master`. [README.md](README.md) covers running it.
 - regulad/brand's assets, the logo among them, are under neither: its README reserves all rights to them.
 - Microsoft's Windows pointers are under none of these licences: the hourglasses as GIFs in `assets/`, whose README
   gives their source and how they were converted, and XP's default cursors in `src/app/(play)/xpCursors.css`, whose
-  generator, `scripts/xpCursors.ts`, does the same. The site serves `hourglas.gif`, for the OpenGraph cards' modem
-  load.
-- `src/lib/minecraftPortal.ts`, which generates Minecraft's nether portal texture, is AGPL like the rest of the code. It
-  ports the Minecraft Wiki's recreation of Mojang's generator, and its comments credit both.
-- Mojang's obsidian and cobblestone textures, which `/_github`'s card has a border of, are under none of these licences
-  either. `src/lib/og/obsidianBorder.ts` fetches them from the Minecraft Wiki as the card is drawn, and the wiki's
-  page for each file marks it "copyright Mojang Studios" (checked 2026-11-29). The repository holds no copy of them.
+  generator, `scripts/xpCursors.ts`, does the same.
 
 ## regulad/brand
 
@@ -110,7 +104,7 @@ from `master`. [README.md](README.md) covers running it.
 
 - Navigating between the play side's pages loads like a page over a 56k modem did (`src/components/ui/modemLoad/`:
   `modemLine.ts` models the load, and its header comment gives the details; `modemLoad.tsx` shows it in the browser).
-  The OpenGraph cards drive the same `ModemLine` (`src/lib/og/modemPage.ts`). `ModemLoad` renders `#bodySurrogate`;
+  `ModemLoad` renders `#bodySurrogate`;
   when its path changes, the new page is blanked in a layout effect, before it's painted, and its nodes appear in
   document order as their bytes arrive at `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`):
   an element once its start tag has, text once all of it has. The head counts from the link's click, so the time the
@@ -248,58 +242,57 @@ the pages, and the clapboard hides on any page without a counterpart.
 
 ## The OpenGraph cards
 
-- A paired page's `opengraph-image.tsx` is an animation (`src/lib/og/portalCard.ts`, whose header comment gives the
-  details): the page, then Minecraft's nether portal (`src/lib/minecraftPortal.ts`) in motion, then its counterpart on
-  the other side, and back the same way, so the loop has no seam. Frame 0 is the page itself, for the sites that show
-  only an animation's first frame. `/_github`'s animation alone opens halfway through the fade from the portal back
-  into `/`, so it starts as the card comes back to the work side (`startInFade`, Parker, 2026-11-29); its still is `/`
-  as every card's is. `/_github` serves `/`'s card at a fixed address for regulad/regulad's README; its
-  folder is `%5Fgithub`, since a folder starting with `_` is private to the App Router. Its `?mode=light` or
-  `?mode=dark` draws the pages in that scheme (dark, as every card, without one; 400 for anything else), for a
-  `<picture>`'s `prefers-color-scheme` sources. It's the only card whose scheme can be chosen.
-- `/_github`'s card alone has a border (`src/lib/og/obsidianBorder.ts`): a nether portal's frame of Minecraft's
-  obsidian, a block thick, with cobblestone in the corners. The card inside is drawn as every card is (`CARD_SIZE`)
-  and left whole, so the image is a block bigger on each side: 696 × 411 for a 600 × 315 card. Each edge of the border
-  is the next whole number of blocks up from the card's edge, squashed with nearest-neighbour along it to fit exactly.
-  Parker chose that over stretching one block fewer, and over scaling the card, cropping it, or repeating rows of it in
-  seams to fit whole blocks (2026-11-29). `TEXEL_PIXELS` sets the blocks' size around a card of 1200 × 630, 96 pixels,
-  and a card drawn smaller (`RENDER_DIVISOR`) has them as many times smaller: 48 pixels at half, as regulad/regulad's
-  README shows the card. Parker tunes it by eye.
+- A paired page's `opengraph-image.tsx` is an animation (`src/lib/og/pairCard.ts`, whose header comment gives the
+  details): the page, then the clapboard's tile transition onto its counterpart on the other side
+  (`src/lib/og/cardTiles.ts`), and back the same way, so the loop has no seam. It replaced Minecraft's nether portal,
+  which didn't fit the rest of the site (Parker, 2026-11-29). Frame 0 is the page itself, for the sites that show only
+  an animation's first frame, `/_github`'s as every card's. `/_github` serves `/`'s card at a fixed address for
+  regulad/regulad's README; its folder is `%5Fgithub`, since a folder starting with `_` is private to the App Router.
+  Its `?mode=light` or `?mode=dark` draws the pages in that scheme (dark, as every card, without one; 400 for anything
+  else), for a `<picture>`'s `prefers-color-scheme` sources. It's the only card whose scheme can be chosen.
+- `/_github`'s card alone has an outline, 1pt as its pages measure it, which is one pixel at a card's density
+  (`OUTLINE_PIXELS`), in the colour opposite its scheme's: white around the dark pages, black around the light (Parker,
+  2026-11-29). It's drawn outside the card, which is drawn as every card is (`CARD_SIZE`), so the image is 602 × 317.
+  It replaced a nether portal's frame of Minecraft's obsidian, with the portal.
+- **The tile transition in a card** is the site's in a window of the pages' viewport (800 × 420 CSS pixels, a grid of
+  15 × 8), from the same constants and functions (`tileGrid.ts`), and its borders from the sleight overlay's own
+  `drawBorders`: the borders fade in over the page as it stands at the click, which then holds still, as the site
+  freezes it, and its tiles turn away onto the counterpart. The site draws the tiles with WebGL2, which a Vercel
+  function can't run: headless-gl (`gl` 8.1.6) implements WebGL2, but on Linux it needs an X server and an OpenGL
+  driver, Xvfb and Mesa (its README). So they're drawn with `@napi-rs/canvas`, whose Skia takes only affine
+  transforms, as the canvas spec's does: a turning tile is drawn as it looks without perspective, squashed across its
+  axis by the cosine of the angle it's turned, as Parker suggested over porting the shader to the CPU (2026-11-29).
+  The perspective it leaves out moves a corner by at most about half a pixel of a card. canvaskit-wasm, Skia's
+  WebAssembly build, would draw it. The canvas work comes to under 1 ms a frame.
+- The transition is drawn a frame every `TILE_FRAME_MS`, 50 ms, by Parker's decision (2026-11-29): at `FRAME_MS`, a
+  tile's 350 ms turn would be two frames. The page beneath is still drawn a frame every `FRAME_MS`, so the faster
+  frames cost no more of Takumi's renders. They compress worse than the portal's did: `/`'s WebP went from 0.82 to
+  1.99 MB, which Parker accepted, and its GIF from 1.53 to 1.08 MB (2026-11-29). Drawing a card takes as long as it did: alternating the two
+  on Parker's `next dev`, `/_github`'s dark WebP took a median of 1,635 ms through the portal and 1,675 ms by the
+  tiles.
+- A card's play-side counterpart doesn't arrive over the modem, as it doesn't on the site through the clapboard. The
+  cards showed it loading that way while they went through the portal; with the tiles, Parker found the card better
+  without it, and had the cards' modem load taken out (2026-11-29).
 - Everything the cards fetch goes through one HTTP client with a cache in the server's memory
   (`src/lib/og/cachingFetch.ts`: undici's `interceptors.cache` with a `MemoryCacheStore`, which follows RFC 9111):
-  the site's own pages and their stylesheets, fonts and images, and the border's textures from the Minecraft Wiki. An
-  instance then doesn't fetch again what it fetched for an earlier card, as far as each response's `Cache-Control` lets
-  it: a deployment's `/_next/static` and `/_next/image` files are immutable, its pages are asked after again with
-  `If-None-Match`, and the wiki's textures keep for a day (`s-maxage=86400`). Parker asked for a caching client rather
-  than a cache of our own, first for the textures, so the wiki isn't asked for them each time a card is drawn, then for
-  the site's own origin (2026-11-29). The protection bypass is added for the site's own origin only (`pageImage.ts`).
+  the site's own pages and their stylesheets, fonts and images. An instance then doesn't fetch again what it fetched
+  for an earlier card, as far as each response's `Cache-Control` lets it: a deployment's `/_next/static` and
+  `/_next/image` files are immutable, and its pages are asked after again with `If-None-Match`. Parker asked for a
+  caching client rather than a cache of our own (2026-11-29). The protection bypass is added for the site's own origin
+  only (`pageImage.ts`).
 - The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
   page's HTML, which jsdom parses, and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them,
-  with their fonts. jsdom replaced htmlparser2 once the modem load needed a standard DOM to count bytes on.
+  with their fonts. jsdom replaced htmlparser2 when the cards drew the modem load, which needed a standard DOM to count
+  bytes on, and it runs the particles' bundle too.
   It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
   `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; and `text-decoration`
   and `border` with `!important` are split into their longhands, since Takumi 2.22.1 drops shorthands that mix value
   types when they're `!important` (kane50613/takumi#2797). What only a script draws isn't in the card, but for the
-  particle background and the modem load. It also leaves out the `@font-face` rules whose `unicode-range` covers
+  particle background. It also leaves out the `@font-face` rules whose `unicode-range` covers
   nothing the page can draw (`pruneFontFaces`), for speed rather than for Takumi: next/font gives every page every
   face's slices, 209, of which a page needs about 23, and Takumi took a quarter longer over each frame of `/` and
   `/play` with them all (2026-11-29). What's drawn is the same. The site's CSS is otherwise tree-shaken only as
   Tailwind does it, across the whole site.
-- A play-side counterpart arrives over the modem, as the site loads a page the visitor navigates to: `modemPage.ts`
-  steps the same `ModemLine` by the time between frames from the counterpart's first fade-in frame, so it's blank as it fades in,
-  and the hold waits until it's in. The page a card starts and ends on never loads this way, so frame 0 stays whole.
-  `ModemLoad`'s root carries `MODEM_ROOT_ATTRIBUTE` (`markers.ts`). What the browser hides its own way is hidden in
-  the markup: a pending element carries the page's own `data-modem-pending`, but inside an `<svg>`, which Takumi draws
-  as an image no stylesheet reaches, SVG's `visibility="hidden"`; pending text sits in an `<og-modem-text>`, not a
-  `<span>`, which classic.css sets in Tinos. Takumi doesn't say where a node lies, so where the load snaps in is found
-  from renders.
-- While a play-side counterpart loads, Windows' hourglass (`assets/hourglas.gif`) shows at the right of the play
-  side's nav, from the load's first frame until it's in. The nav is a flex row with the links on the left and the
-  hourglass on the right, as the work side's header once had its Linktree button. The site never shows it: it's
-  `hidden` and lazy, so a browser never fetches it, and it carries `BUSY_ATTRIBUTE` (`markers.ts`), which
-  `modemPage.ts` reveals while the load runs, even inside the pending nav, and which keeps it out of the bytes
-  `modemLine.ts` counts. It plays at the GIF's own rate, as a browser shows it: the card passes the load's clock, from
-  its first frame, to Takumi as `timeMs`, and Takumi draws an animated GIF's frame for that time by its delays.
 - The particle background moves in the card, drawn by tsParticles itself (`src/lib/og/particles.ts`): its browser
   bundle runs in a jsdom window with the page's own options (`particleOptions.ts`), drawing into an `@napi-rs/canvas`,
   given each frame's time on the page's clock, and with a seeded `Math.random`, so every deployment draws the same
@@ -311,7 +304,7 @@ the pages, and the clapboard hides on any page without a counterpart.
   preference: an animated WebP, lossless, at the card's size (`CARD_SIZE`); an animated GIF at that size too, for a
   request that takes no WebP; frame 0 alone, drawn without the rest of the card or the page it goes to, as PNG, or
   else JPEG, for one that takes neither; and a 406 for one that
-  takes none of them (`animation.ts`, `portalCardResponse`). Each response says `Vary: Accept`, which Vercel's CDN
+  takes none of them (`animation.ts`, `pairCardResponse`). Each response says `Vary: Accept`, which Vercel's CDN
   keys its cache on anyway. A still page's image (below) comes as PNG or JPEG the same way.
 - Parker chose WebP after pasting test links into Discord and iMessage (2026-11-29): both animated the GIF and the
   WebP, only iMessage the APNG, and the WebP looked best. Discordbot sent no `Accept` for the image, and Apple's
@@ -325,7 +318,7 @@ the pages, and the clapboard hides on any page without a counterpart.
   a generated image's URL no extension (only the sitemap, `robots` and the manifest get one, in
   `get-metadata-route.js`), and a static `opengraph-image` may only be `.jpg`, `.jpeg`, `.png` or `.gif`. So each card's
   `opengraph-image.tsx` declares its one image through `generateImageMetadata`, whose `id` Next.js puts in the URL:
-  `cardImageMetadata` (`portalCard.ts`) names it `card.webp`, giving `/opengraph-image-…/card.webp?…`. The docs don't
+  `cardImageMetadata` (`pairCard.ts`) names it `card.webp`, giving `/opengraph-image-…/card.webp?…`. The docs don't
   promise that URL's shape, only the code does, so an upgrade of Next.js could change it; `scripts/ogTimes.ts` reads
   each page's `og:image`, so it would show. `generateImageMetadata` is given only `params`, and runs for the page's
   metadata at build, so its `id` can't depend on a request; what does belongs in the image's own function.
@@ -363,10 +356,10 @@ the pages, and the clapboard hides on any page without a counterpart.
   no stylesheets, so it needed hand-made copies of the pages. Satori 0.63 renders the real pages, but only at a variable
   font's default instance, which lost Libre Franklin's weights. Takumi applies `font-weight` to a variable font's axis.
 - `PAGE_SCALE` sets how big the pages are drawn: each is laid out in a viewport that many times smaller than
-  1200 × 630 (`OG_SIZE`), as a screen of that pixel density shows it. `TEXEL_PIXELS` sets the portal's size at
-  1200 × 630. Parker tunes both by eye. `RENDER_DIVISOR` sets how many times smaller than 1200 × 630 a card is drawn,
-  in pixels (`CARD_SIZE`): its pages keep that viewport at a lower pixel density, and the portal and `/_github`'s
-  border shrink with it, so a card looks the same, only less sharp. Parker tunes it too. At 2, a card is 600 × 315,
+  1200 × 630 (`OG_SIZE`), as a screen of that pixel density shows it. Parker tunes it by eye. `RENDER_DIVISOR` sets
+  how many times smaller than 1200 × 630 a card is drawn, in pixels (`CARD_SIZE`): its pages keep that viewport at a
+  lower pixel density, and the tile transition's grid with them, so a card looks the same, only less sharp. Parker
+  tunes it too. At 2, a card is 600 × 315,
   which Facebook needs "to display link page posts with larger images"; smaller, "the size will be much smaller" (its
   sharing docs). The still pages (`pageStill.ts`) are drawn at 1200 × 630, since they're well under the limits.
 - **A card has two limits, and has to meet both** (Parker, 2026-11-29): on its size, and on the time a fetch of it
@@ -425,8 +418,8 @@ the pages, and the clapboard hides on any page without a counterpart.
   task.
 - **A card's frame rate and size are at their lower bounds** (Parker, 2026-11-29), so a card can't be made faster by
   drawing fewer or smaller frames:
-  - Frame rate: a frame every `FRAME_MS`, three ticks, about 6.7 a second. It's noticeably low, but still fine to look
-    at.
+  - Frame rate: a page's frame every `FRAME_MS`, 150 ms, about 6.7 a second. It's noticeably low, but still fine to
+    look at. The tile transition is drawn faster (`TILE_FRAME_MS`, above).
   - Size: half of 1200 × 630 (`RENDER_DIVISOR` 2), 600 × 315, the least Facebook shows as a large preview (above).
 - **A card is drawn on 1 vCPU with 2 GB of memory, the target** (Parker, 2026-11-29). On Hobby, Vercel's functions
   "will always execute with 2 GB (1 vCPU)", which Hobby can't change; only Pro and Enterprise can choose 4 GB / 2 vCPUs
@@ -435,37 +428,32 @@ the pages, and the clapboard hides on any page without a counterpart.
 - **Takumi's prepared renderer doesn't fit the cards.** `Renderer.prepare` (in `@takumi-rs/core` 2.22.1, which
   `takumi-js` doesn't export) fixes a page's markup, CSS, images and `timeMs`, and a render of what it prepares takes
   only `dithering`, `drawDebugBorder`, the output format and a signal (`BackendPreparedRenderOptions`). Every frame a
-  card draws more than once changes one of those: a particle frame its image, and a modem frame its DOM, its crop CSS
-  and the hourglass's `timeMs`. Drawing a prepared page was no faster than `render` anyway (2026-11-29): a frame's time
-  goes to styling, layout and drawing, not to reading the page. It would fit if a prepared render took new images and
-  `timeMs`.
+  card draws more than once changes one of those: a particle frame its image. Drawing a prepared page was no faster
+  than `render` anyway (2026-11-29): a frame's time goes to styling, layout and drawing, not to reading the page. It
+  would fit if a prepared render took new images.
 - **Vercel has no official way to warm the cards after a deploy.** Its CDN cache is per region and keys on `Accept`
   ([its docs](https://vercel.com/docs/caching/cdn-cache)), so a request sent after a deploy, from a job on the
   `deployment.succeeded` webhook or a `vercel.deployment.success` repository_dispatch, fills only its own region's
   entry for its own `Accept`. Runtime Cache is regional too. ISR is the one durable cache every region falls back on,
   but it would need a card per format at a URL of its own, rather than one chosen by `Accept`, the deployment's origin
   from its environment rather than the request, and a card drawn on its first request rather than at build.
-- **How a card gets under its size, by Parker's decision:** every scalar here is tuned at 1200 × 630 (`PAGE_SCALE`,
-  `TEXEL_PIXELS`, the fades' and holds' timing). Until the limit on time, the pages and the portal were always drawn at
-  that size, and whatever made a card smaller happened after they were drawn, on the frames or in encoding them. For
-  the limit on time, Parker had cards drawn at half that (`RENDER_DIVISOR`, 2026-11-29), in the same viewport, so the
-  scalars still hold. What follows was chosen when only the size counted, before the limit on time did too.
-- **What does it:** the card is drawn a frame every `FRAME_MS`, three ticks, and every frame drawn is shown, with
-  what moves placed by time rather than by counting frames (Parker, 2026-11-29). It replaced drawing a frame a tick
-  and showing only every second one in the fades and the portal (`PASSAGE_STEP`), which Parker could barely tell from
-  every frame, but whose dropped frames were drawn for nothing. **It's the lowest frame rate a card may have**, by
-  Parker's decision: noticeably low, but still fine to look at. The card is a lossless WebP, which he put ahead of frame
-  rate, and since the limit on time, at libwebp's least effort (`WEBP_EFFORT`), as the GIF is at cgif's
-  (`GIF_EFFORT`). At a frame every `FRAME_MS`, that's 1.84 MB for `/`, 2.17 MB for `/play`, 0.40 MB for `/contact` and
-  0.50 MB for `/connect`; with every second tick it was 2.92, 3.48, 0.65 and 0.81 MB. Drawn at half size
-  (`RENDER_DIVISOR`), it's 0.72, 0.87, 0.22 and 0.27 MB, and at the least effort 0.96, 1.08, 0.37 and 0.34 MB
-  (2026-11-29). What didn't:
-  - As a GIF, the portal alone is about 4.8 MB however it's encoded, without losing anything.
+- **How a card gets under its size, by Parker's decision:** every scalar here is tuned at 1200 × 630 (`PAGE_SCALE`, the
+  holds' timing). Until the limit on time, the pages were always drawn at that size, and whatever made a card smaller
+  happened after they were drawn, on the frames or in encoding them. For the limit on time, Parker had cards drawn at
+  half that (`RENDER_DIVISOR`, 2026-11-29), in the same viewport, so the scalars still hold. What follows was chosen
+  when only the size counted, before the limit on time did too, and while the cards went through the nether portal.
+- **What does it:** a page is drawn a frame every `FRAME_MS`, and every frame drawn is shown, with what moves placed by
+  time rather than by counting frames (Parker, 2026-11-29). It replaced drawing a frame every 50 ms and showing only
+  every second one in the portal's fades and the portal, which Parker could barely tell from every frame, but whose
+  dropped frames were drawn for nothing. **It's the lowest frame rate a page in a card may have**, by Parker's
+  decision: noticeably low, but still fine to look at. The card is a lossless WebP, which he put ahead of frame rate,
+  and since the limit on time, at libwebp's least effort (`WEBP_EFFORT`), as the GIF is at cgif's (`GIF_EFFORT`). What
+  didn't:
   - libvips's lossy GIF settings turned the portal blue, since `interPaletteMaxError` let it reuse a page's palette,
-    and left portal pixels on the page, since `interFrameMaxError` skips pixels near the last frame's.
-  - Smoothing a card down to a smaller size made it bigger, as GIF and as WebP: resampling the portal's 16-pixel
-    texels and the text adds colours, which both compress badly. Nearest-neighbour halving keeps them whole, which the
-    GIF fallback used until cards were drawn at half size.
+    and left the portal's pixels on the page, since `interFrameMaxError` skips pixels near the last frame's.
+  - Smoothing a card down to a smaller size made it bigger, as GIF and as WebP: resampling the text adds colours, which
+    both compress badly. Nearest-neighbour halving keeps them whole, which the GIF fallback used until cards were drawn
+    at half size.
   - Lossy WebP was bigger than lossless; mixed lossy and lossless frames fit at every frame, but Parker took lossless
     at half rate.
 - A page outside the four pairs, such as a content page under `/c/`, gets a still PNG of itself, as `next/og` makes

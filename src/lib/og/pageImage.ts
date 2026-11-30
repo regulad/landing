@@ -4,13 +4,12 @@ import { measure, render } from "takumi-js";
 import { fetchOk } from "./cachingFetch";
 import type { ColorScheme } from "./colorScheme";
 import { OMIT_ATTRIBUTE, PARTICLES_ATTRIBUTE } from "./markers";
-import { planModemLoad, startModemLoad } from "./modemPage";
 import { particleFrames } from "./particles";
 
 /** A node of Takumi's measurement of a page's layout. */
 type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 
-// A page of the site as an image, for the OpenGraph cards (portalCard.ts): the page itself, as the
+// A page of the site as an image, for the OpenGraph cards (pairCard.ts): the page itself, as the
 // site serves it, drawn by Takumi (takumi-js) from its own HTML and the stylesheets it links,
 // without a browser. Takumi lays out block, inline, flex and grid, applies the stylesheets'
 // cascade, @media at the image's viewport included, and reads the fonts their @font-face rules
@@ -25,8 +24,7 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 // pageImage):
 // - Scripts, and whatever carries OMIT_ATTRIBUTE (markers.ts), such as the clapboard, are left out.
 //   What only a script draws is left out with them, but for the particle background, whose area
-//   (PARTICLES_ATTRIBUTE) gets each frame tsParticles draws (particles.ts), where its canvas goes,
-//   and a play-side page's load over the modem, which a card can show (modemPage.ts).
+//   (PARTICLES_ATTRIBUTE) gets each frame tsParticles draws (particles.ts), where its canvas goes.
 // - :link becomes [href]: Takumi matches neither :link nor :visited, and a fresh visitor has visited
 //   nothing, so every link with an href is a :link.
 // - Takumi 2.22.1 drops a shorthand that mixes value types when it's !important in a stylesheet,
@@ -206,8 +204,6 @@ function overCanvas(pixels: Uint8Array, canvas: readonly [number, number, number
 export interface Page {
     /** Whether it moves, so that each frame differs from the last. */
     readonly animated: boolean;
-    /** Whether it's still arriving over the modem. */
-    readonly loading: boolean;
     /**
      * Its frame at `ms` on its own clock, which is the last frame's or later, as opaque RGBA: the same
      * each time for a still page. What moves on it moves by the time since the last frame.
@@ -224,16 +220,15 @@ const MEASURE_MARKER = "og-particles-area-measure-marker";
  * The page at `path` of the site at `origin`, laid out in a viewport `scale` times smaller than
  * `size` and drawn at `scale` times, as a screen of that pixel density shows it, as `size`'s RGBA,
  * at times on its own clock. Where it has a particle background (PARTICLES_ATTRIBUTE), tsParticles
- * draws it (particles.ts), a frame of its own a frame of the page's. With `overModem`, a page that
- * loads over the modem (MODEM_ROOT_ATTRIBUTE in markers.ts) arrives that way from its first frame
- * (modemPage.ts). It's drawn as a browser preferring `colorScheme` draws it.
+ * draws it (particles.ts), a frame of its own a frame of the page's. It's drawn as a browser
+ * preferring `colorScheme` draws it.
  */
 export async function loadPage(
     origin: string,
     path: string,
     size: { width: number; height: number },
     scale: number,
-    { overModem = false, colorScheme }: { overModem?: boolean; colorScheme: ColorScheme },
+    { colorScheme }: { colorScheme: ColorScheme },
 ): Promise<Page> {
     const pageUrl = new URL(path, origin);
     const { window } = new JSDOM(await (await fetchSite(pageUrl.href)).text(), { url: pageUrl.href });
@@ -242,9 +237,6 @@ export async function loadPage(
     const closers = [() => window.close()];
     const close = () => closers.forEach((closer) => closer());
     try {
-        // Its load over the modem counts the page as the site serves it, before it's changed here.
-        const modemPlan = overModem ? planModemLoad(document) : undefined;
-
         const linked = await Promise.all(
             Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(async (link) => {
                 const url = new URL(link.getAttribute("href") ?? "", pageUrl);
@@ -266,60 +258,20 @@ export async function loadPage(
 
         // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
         const fetching = { fetch: fetchSite, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
-        /**
-         * The page as it stands, with `sources` for its images and `extraCss` added, at `timeMs`, the
-         * clock that animated images and CSS animations run on: Takumi draws an animated GIF's frame
-         * for that time, by the GIF's own delays, as a browser plays it.
-         */
-        const draw = async (sources: { src: string; data: Uint8Array }[], extraCss: string, timeMs = 0) =>
+        /** The page as it stands, with `sources` for its images. */
+        const draw = async (sources: { src: string; data: Uint8Array }[]) =>
             overCanvas(
-                await render(root.outerHTML, {
-                    ...size,
-                    devicePixelRatio: scale,
-                    css: extraCss ? [...css, extraCss] : css,
-                    format: "raw",
-                    images: { ...fetching, sources },
-                    timeMs,
-                }),
+                await render(root.outerHTML, { ...size, devicePixelRatio: scale, css, format: "raw", images: { ...fetching, sources } }),
                 CANVAS[colorScheme],
             );
 
-        const modem = modemPlan ? await startModemLoad(modemPlan, (extraCss) => draw([], extraCss)) : undefined;
         const particles = await particleArea(document, root, size, scale, css, fetching);
-        if (particles) closers.push(particles.close);
-        if (!modem && !particles) {
-            const still = await draw([], "");
-            return { animated: false, loading: false, at: async () => still, close };
+        if (!particles) {
+            const still = await draw([]);
+            return { animated: false, at: async () => still, close };
         }
-
-        /** The time of the last frame on the page's clock, before its first. */
-        let lastMs: number | undefined;
-        /**
-         * The load's clock, from its first frame, which the hourglass (BUSY_ATTRIBUTE) plays on while
-         * the load runs, from its first frame as a browser plays a GIF from when it first shows it.
-         * The play side has no CSS animations for it to move.
-         */
-        let loadMs = 0;
-        /** The page once it's still: in, with nothing moving. */
-        let still: Buffer | undefined;
-        return {
-            animated: particles !== undefined,
-            get loading() {
-                return modem?.loading ?? false;
-            },
-            at: async (ms) => {
-                if (still) return still;
-                // The load starts with the first frame, which shows it before anything has arrived.
-                const elapsed = lastMs === undefined ? 0 : ms - lastMs;
-                lastMs = ms;
-                modem?.step(elapsed);
-                loadMs += elapsed;
-                const frame = await draw(particles ? [particles.at(ms)] : [], modem?.css ?? "", modem?.loading ? loadMs : 0);
-                if (!particles && !modem?.loading) still = frame;
-                return frame;
-            },
-            close,
-        };
+        closers.push(particles.close);
+        return { animated: true, at: (ms) => draw([particles.at(ms)]), close };
     } catch (error) {
         close();
         throw error;

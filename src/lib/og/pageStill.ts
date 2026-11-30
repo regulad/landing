@@ -4,10 +4,10 @@ import { encodeStill } from "./animation";
 import { CARD_TYPES, type StillFormat } from "./formats";
 import type { ColorScheme } from "./colorScheme";
 import { loadPage, requestOrigin } from "./pageImage";
-import { acceptedFormat, CARD_COLOR_SCHEME, cardResponse, notAcceptable, OG_SIZE, PAGE_SCALE } from "./portalCard";
+import { acceptedFormat, CARD_COLOR_SCHEME, cardResponse, notAcceptable, OG_SIZE, PAGE_SCALE } from "./pairCard";
 
-// The OpenGraph image of a page with no counterpart on the other side, so no portal card
-// (portalCard.ts): the page itself, still, as PNG, as next/og draws its images, or as JPEG for a
+// The OpenGraph image of a page with no counterpart on the other side, so no card between the two
+// (pairCard.ts): the page itself, still, as PNG, as next/og draws its images, or as JPEG for a
 // request that takes no PNG. It's drawn as the cards draw their pages (pageImage.ts), at their size
 // and scale, in their colour scheme.
 //
