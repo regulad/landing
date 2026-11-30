@@ -28,8 +28,8 @@ function isStaticImport(src: unknown): src is StaticImageData {
 }
 
 /**
- * An image in content. A Markdown image of a file beside the content, such as
- * `![alt](./images/photo.jpg)`, arrives as a static import of it (rehype-mdx-import-media, in
+ * An image in content. A Markdown image of a photo in src/assets/, by the `@/` alias, such as
+ * `![alt](@/assets/photo.jpg)`, arrives as a static import of it (rehype-mdx-import-media, in
  * next.config.ts), and is drawn through next/image at PHOTO_HEIGHT and its own aspect ratio,
  * blurred until its file loads, as a plain <img> with a srcset, which needs no script. Its width
  * and height attributes are the size it's drawn at, which the play side's load over the modem

@@ -27,7 +27,10 @@ repos:
       - id: check-json
         exclude: '^(tsconfig\.json|\.vscode/settings\.json)$'
       - id: check-merge-conflict
+      # The site's photos are committed as their originals in src/assets/, by
+      # Parker's choice, and next/image scales them on request.
       - id: check-added-large-files
+        exclude: '^src/assets/'
   - repo: https://github.com/qoomon/git-conventional-commits
     rev: f00599350f1d22c14f431b4e458f1076124c0c0d  # frozen: v2.9.0
     hooks:

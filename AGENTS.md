@@ -146,10 +146,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   navigation, lowest first, then by title.
 - `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws links to the site's
   own pages as `<Link>`s, so they navigate client-side, prefetched and through the sides' view transitions.
-- A photo is a Markdown image of a file beside the content, by a path relative to the MDX file:
-  `![alt](./images/photo.jpg)` from `content/index.mdx`, `../images/photo.jpg` from `content/nav/`. Consecutive image
-  lines, a paragraph of nothing but images, are a photo grid: a row that wraps. `rehype-mdx-import-media` (named by
-  string in `next.config.ts`, since Turbopack can't take a function) makes each path a static import, which carries the
+- A photo is a Markdown image of a file in `src/assets/`, beside the portrait, by the `@/` alias from any MDX file:
+  `![alt](@/assets/photo.jpg)`. The originals are committed as they are; next/image scales them on request.
+  Consecutive image lines, a paragraph of nothing but images, are a photo grid: a row that wraps.
+  `rehype-mdx-import-media` (named by string in `next.config.ts`, since Turbopack can't take a function) makes each path
+  a static import, as written (`resolve: false`, which keeps it from putting `./` before an alias), which carries the
   file's size and a blurred placeholder, and `mdx-components.tsx` draws it with next/image at `PHOTO_HEIGHT` and its
   own aspect ratio, blurred until it loads. Its `width` and `height` attributes are that drawn size, which the modem
   load counts its bytes for, drawing it top-down in bands; at the originals' sizes, a 6000 × 4000 photo would count as
