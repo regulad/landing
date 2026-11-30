@@ -1,0 +1,6 @@
+// What scripts/importPhotos.ts read from this photo's original, which src/mdx-components.tsx shows as its tooltip
+// (src/lib/photoStore.ts). Edit it by hand if it's wrong: importing the original again leaves it as it is.
+{
+    camera: 'Fujica DL-100 Date',
+    film: 'Kentmere 400',
+}

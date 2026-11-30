@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
 import { withSentryConfig } from "@sentry/nextjs/config";
@@ -36,12 +37,17 @@ const nextConfig: NextConfig = {
 
 // Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike. A Markdown image's path becomes an
 // import of the file (rehype-mdx-import-media), which src/mdx-components.tsx draws with next/image. The path is imported
-// as written (`resolve: false`), so content names a photo in src/assets/ by the `@/` alias, `@/assets/photo.jpg`, rather
-// than the plugin putting `./` before it. Plugins are named by string, since Turbopack can't take a function from
-// JavaScript (Next.js's MDX guide).
+// as written (`resolve: false`), so content names a photo in the store (src/lib/photoStore.ts) by the `@/` alias,
+// `@/assets/3f/3f….jpg`, rather than the plugin putting `./` before it. Before that, src/lib/rehypePhotoStore.ts marks
+// each photo with its hash, which its tooltip is found by. Plugins are named by string, since Turbopack can't take a
+// function from JavaScript (Next.js's MDX guide), and a local one by its absolute path, since @next/mdx resolves a name
+// from the folder of the file it's compiling.
 const withMDX = createMDX({
   options: {
-    rehypePlugins: [["rehype-mdx-import-media", { resolve: false }]],
+    rehypePlugins: [
+      join(process.cwd(), "src", "lib", "rehypePhotoStore.ts"),
+      ["rehype-mdx-import-media", { resolve: false }],
+    ],
   },
 });
 

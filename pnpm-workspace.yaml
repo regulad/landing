@@ -2,6 +2,9 @@
 # never needs to run.
 allowBuilds:
   '@tsparticles/engine': false
+  # local-reverse-geocoder's postinstall.js downloads GeoNames' dumps only when GEOCODER_POSTINSTALL_* variables are set,
+  # and otherwise exits. scripts/importPhotos.ts downloads them itself, on the first photo with coordinates.
+  local-reverse-geocoder: false
 
 # postcss 8.5.34 is Dependabot's security update (#18), published 2026-11-27T09:25Z, which pnpm's one-day
 # minimumReleaseAge would hold until 2026-11-28T09:25Z. Only that version is exempt, and the entry has no effect after

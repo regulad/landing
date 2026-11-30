@@ -24,15 +24,23 @@ body:has(#htmlSurrogate) {
     background-color: var(--classic-canvas);
 }
 
-.tooltip-span {
-    border-bottom: 1px dotted #333;
+/* Text, or a photo (src/mdx-components.tsx), with a tooltip, its title: underlined, with XP's help cursor. The underline
+   is !important, since only a more specific !important rule outweighs classic.css's #htmlSurrogate img, which takes
+   every image's border away, and in longhands, since Takumi drops an !important shorthand (AGENTS.md, "The OpenGraph
+   cards"). */
+.tooltip-span,
+#htmlSurrogate img.tooltip-span {
+    border-bottom-width: 1px !important;
+    border-bottom-style: dotted !important;
+    border-bottom-color: #333 !important;
     cursor: var(--xp-cursor-help);
 }
 
 /* #333 is the text's black mixed 80% into the white; dark mode mixes its own the same way. */
 @media (prefers-color-scheme: dark) {
-    .tooltip-span {
-        border-bottom-color: color-mix(in srgb, var(--classic-canvas-text) 80%, var(--classic-canvas));
+    .tooltip-span,
+    #htmlSurrogate img.tooltip-span {
+        border-bottom-color: color-mix(in srgb, var(--classic-canvas-text) 80%, var(--classic-canvas)) !important;
     }
 }
 

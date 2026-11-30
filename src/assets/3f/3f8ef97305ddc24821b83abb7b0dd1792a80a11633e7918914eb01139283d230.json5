@@ -1,0 +1,10 @@
+// What scripts/importPhotos.ts read from this photo's original, which src/mdx-components.tsx shows as its tooltip
+// (src/lib/photoStore.ts). Edit it by hand if it's wrong: importing the original again leaves it as it is.
+{
+    camera: 'NIKON Z 6',
+    lens: 'AF-P DX Nikkor 70-300mm f/4.5-6.3G ED VR',
+    focalLength: 185,
+    fNumber: 8,
+    exposureTime: '1/4000',
+    iso: 800,
+}

@@ -72,7 +72,7 @@ from `master`. [README.md](README.md) covers running it.
 - They mix within files, by choice: a page's prose is CC BY-NC-SA 4.0 though the `.tsx` file it sits in is AGPL, and
   there's no per-file licence marking. `content/` holds the play side's pages, but it isn't a licence boundary either.
 - regulad/brand's assets, the logo among them, are under neither: its README reserves all rights to them.
-- The work side's portrait (`portrait.jpeg`, in `src/app/(work)/page.tsx`) is Noah Varman's photo, taken on
+- The work side's portrait (`src/app/(work)/page.tsx`) is Noah Varman's photo, taken on
   commission, and its copyright is his, not Parker's, whom the footer's copyright line names. Parker holds the sole
   right to redistribute it, so it's under the site's CC BY-NC-SA 4.0 with the rest of the page (Parker, 2026-11-30).
   Every work-side page's footer credits him, from `workFooterLines` in `src/constants.ts`, and no play-side page's
@@ -151,9 +151,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   navigation, lowest first, then by title.
 - `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws links to the site's
   own pages as `<Link>`s, so they navigate client-side, prefetched and through the sides' view transitions.
-- A photo is a Markdown image of a file in `src/assets/`, beside the portrait, by the `@/` alias from any MDX file:
-  `![alt](@/assets/photo.jpg)`. The originals are committed as they are; next/image scales them on request.
-  Consecutive image lines, a paragraph of nothing but images, are a photo grid: a row that wraps.
+- A photo is a Markdown image of a photo in the store (below), by the `@/` alias from any MDX file:
+  `![alt](@/assets/3f/3f8e….jpg)`, with the whole hash, as `scripts/importPhotos.ts` prints it. They're committed at
+  full size; next/image scales them on request. Consecutive image lines, a paragraph of nothing but images, are a photo
+  grid: a row that wraps.
   `rehype-mdx-import-media` (named by string in `next.config.ts`, since Turbopack can't take a function) makes each path
   a static import, as written (`resolve: false`, which keeps it from putting `./` before an alias), which carries the
   file's size and a blurred placeholder, and `mdx-components.tsx` draws it with next/image at `PHOTO_HEIGHT` and its
@@ -166,6 +167,36 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   TypeScript 6 brings in no `@types` package that nothing names.
 - `/gallery` and `/portfolio` redirect to Parker's Instagram and GitHub (`next.config.ts`), as placeholders, so the
   redirects are temporary.
+
+## The photo store
+
+- The site's photos, the portrait among them, are a content-addressed store in `src/assets/`
+  (`src/lib/photoStore.ts`, whose header gives its layout), by Parker's decision (2026-11-30). Each is named by the
+  SHA-256 of its original's bytes and stripped of all metadata but its ICC profile, which the Xbox photo's Adobe RGB
+  and the portrait's Display P3 need. A JSON5 sidecar beside it holds what its tooltip shows. Nothing else goes in
+  `src/assets/`, which pre-commit checks (`scripts/checkPhotoStore.ts`).
+- Originals go in `imports/`, which is gitignored, and `scripts/importPhotos.ts` files them; its header says how.
+  `scripts/filmAnnotate.ts` writes a film scan's camera and film into it first, since that changes the original's bytes,
+  and so its name. Before 2026-11-30 the originals were committed as they were, metadata and all; Parker left that
+  history as it is, since nothing in it is sensitive to him but the serials, which he doesn't mind.
+- A sidecar never holds a photo's coordinates or when it was taken: `importPhotos.ts` reverse-geocodes the coordinates
+  to the nearest town offline, from GeoNames' dumps (`local-reverse-geocoder`), so they never leave the machine.
+- A photo in content shows its sidecar as its `title`, the browser's own tooltip, and takes `.tooltip-span`'s dotted
+  underline, as the play side's text with a tooltip does (Parker, 2026-11-30). A photo whose sidecar says nothing has
+  neither. The portrait has no tooltip: it's on the work side, and it isn't Parker's photo.
+  - `src/lib/rehypePhotoStore.ts` marks each image with its photo's hash before `rehype-mdx-import-media` replaces its
+    path with an import. `ContentImage` reads the sidecar as the page renders, at build, since every page that shows one
+    is prerendered. An MDX compile that read it would be cached past a change to the sidecar: neither bundler knows the
+    compile depends on it, and webpack's cache outlives a build on Vercel.
+  - For the same reason, `next dev` doesn't compile MDX again when `rehypePhotoStore.ts` or `photoStore.ts` changes:
+    delete `.next/dev/cache` and restart it.
+- ExifTool comes from `exiftool-vendored`, which follows Semver by its CHANGELOG, and its majors agree (checked
+  2026-11-30), as `json5`'s CHANGELOG and releases do; `json5` is a dependency rather than a dev one, since
+  `ContentImage` parses sidecars. `local-reverse-geocoder` is pinned exactly at 0.17.0: its README makes no SemVer
+  statement (checked 2026-11-30). Its postinstall, which downloads dumps only when environment variables ask it to, is
+  denied in `pnpm-workspace.yaml`.
+- ExifTool doesn't know AnalogExif's XMP schema, where a scan's film goes, so the scripts give it
+  `scripts/analogExif.config`, whose header gives its sources.
 
 ## Domains
 
@@ -203,11 +234,13 @@ there's nothing for a version to name.
 
 ## Scripts
 
-- `scripts/` holds scripts that are run by hand, with no package script, and that neither the build nor CI runs. Each
-  one's header says how to run it.
+- `scripts/` holds scripts that are run by hand, with no package script, and that neither the build nor CI runs, but
+  for `checkPhotoStore.ts`, which pre-commit runs too. Each one's header says how to run it.
   - `xpCursors.ts` is a generator, run once: it wrote `src/app/(play)/xpCursors.css`, which `.gitattributes` marks
     `linguist-generated`.
   - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).
+  - `importPhotos.ts`, `filmAnnotate.ts` and `checkPhotoStore.ts` keep the photo store (above), and share
+    `exiftool.ts`.
   - Node.js runs them as TypeScript as they are, so their imports of `src/` end in `.ts`, which tsconfig.json allows
     (`allowImportingTsExtensions`), and reach only modules that import nothing Node.js can't load by itself, such as
     `src/lib/og/limits.ts`.

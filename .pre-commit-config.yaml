@@ -27,7 +27,7 @@ repos:
       - id: check-json
         exclude: '^(tsconfig\.json|\.vscode/settings\.json)$'
       - id: check-merge-conflict
-      # The site's photos are committed as their originals in src/assets/, by
+      # The site's photos are committed at full size in src/assets/, by
       # Parker's choice, and next/image scales them on request.
       - id: check-added-large-files
         exclude: '^src/assets/'
@@ -47,6 +47,13 @@ repos:
         entry: '\b(TODO|FIXME)\b(?!\(#\d+\))'
         exclude_types: [markdown]
         exclude: '^\.pre-commit-config\.yaml$'
+      # Every file in src/assets/ is a photo in the store, named by its hash and
+      # stripped of its metadata, or its sidecar (src/lib/photoStore.ts).
+      - id: photo-store
+        name: Photos in src/assets/ are stripped and named by hash
+        language: system
+        entry: node scripts/checkPhotoStore.ts
+        files: '^src/assets/'
       # The project's own checks, the commands CI runs (.github/workflows/ci.yml).
       - id: eslint
         name: ESLint
