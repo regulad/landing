@@ -17,9 +17,10 @@ import { loadPage, requestOrigin, type Page } from "./pageImage";
 // of the real page, as the site serves it (pageImage.ts), laid out in a viewport PAGE_SCALE times
 // smaller than the card and drawn at PAGE_SCALE times, as a screen of that pixel density shows it.
 //
-// Every frame is drawn at a tick, but the fades and the portal show only every PASSAGE_STEP-th, to
-// keep the card under CARD_BYTE_LIMIT. It comes as an animated WebP, or in another format for a
-// request that takes no WebP (animation.ts, portalCardResponse).
+// It's drawn a frame every FRAME_MS, and every frame drawn is shown. What moves in it is placed by
+// time, not by counting frames: the portal by its own clock, which runs while it shows, and each
+// page by its own (Page.at). It comes as an animated WebP, or in another format for a request that
+// takes no WebP (animation.ts, portalCardResponse).
 //
 // A play-side counterpart arrives over the modem, as the site loads a play-side page the visitor
 // navigates to (modemPage.ts): blank as it starts to fade in, its nodes coming in through the fade
@@ -60,26 +61,28 @@ const TILE_PIXELS = PORTAL_FRAME_SIZE * TEXEL_PIXELS;
  */
 const TILE_ORIGIN = { x: (OG_SIZE.width - TILE_PIXELS) / 2, y: (OG_SIZE.height - TILE_PIXELS) / 2 };
 /**
- * How long each frame of the portal shows: a game tick, 1/20 s, which Minecraft advances an
+ * How long Minecraft shows each frame of the portal: a game tick, 1/20 s, which Minecraft advances an
  * animated texture by once a frame, as 1.5's portal does (its portal.txt is empty).
  */
 const TICK_MS = 50;
 /**
- * How long the card holds on each page, once it's in: as one frame for a still page, and a frame a
- * tick for a moving one, such as / with its particles.
+ * How long each frame of the card shows: three ticks, a third of Minecraft's rate for the portal.
+ * Parker chose it (2026-11-29) over drawing a frame a tick and keeping every second one in the fades
+ * and the portal: in a card, a third of the rate looks no different from half, and the card has a
+ * third as many frames to draw. What moves is placed by time, so it moves as fast at any rate. It's
+ * the lowest frame rate a card may have, by Parker's decision: noticeably low, but still fine to
+ * look at.
+ */
+const FRAME_MS = 3 * TICK_MS;
+/**
+ * How long the card holds on each page, once it's in: as one frame for a still page, and a frame
+ * every FRAME_MS for a moving one, such as / with its particles.
  */
 const HOLD_MS = 2000;
-/** Ticks each fade takes, between a page and the portal. */
-const FADE_TICKS = 10;
-/** Ticks the portal shows alone between the fades: one loop of its animation. */
-const PORTAL_TICKS = PORTAL_FRAMES;
-/**
- * Each stretch of a passage, its fades and its portal, shows every PASSAGE_STEP-th of the frames
- * drawn for it, each for that many ticks: half its frame rate, chosen by Parker over a smaller card
- * at every frame, which keeps a card under CARD_BYTE_LIMIT (AGENTS.md). The holds and a counterpart's
- * load past its fade keep every frame.
- */
-const PASSAGE_STEP = 2;
+/** How long each fade takes, between a page and the portal: ten ticks. */
+const FADE_MS = 10 * TICK_MS;
+/** How long the portal shows alone between the fades: one loop of its animation. */
+const PORTAL_MS = PORTAL_FRAMES * TICK_MS;
 
 /** The bytes of one frame of the card, as RGBA. */
 const FRAME_BYTES = OG_SIZE.width * OG_SIZE.height * 4;
@@ -91,11 +94,11 @@ function texelAt(at: number, origin: number): number {
 }
 
 /**
- * A function that draws frame `tick` of the portal into a frame, tiled over the card from
- * TILE_ORIGIN, each texel TEXEL_PIXELS square, over black. Each frame is drawn where it's needed
- * rather than kept, so the card holds no more than its own frames.
+ * A function that draws the portal `ms` into its animation into a frame, a frame of the texture a
+ * tick, tiled over the card from TILE_ORIGIN, each texel TEXEL_PIXELS square, over black. Each frame
+ * is drawn where it's needed rather than kept, so the card holds no more than its own frames.
  */
-function portalPainter(): (tick: number, out: Buffer) => void {
+function portalPainter(): (ms: number, out: Buffer) => void {
     // Premultiplied over black once, and each column's and row's texel worked out once.
     const strip = new Uint8Array(minecraftPortal());
     for (let i = 0; i < strip.length; i += 4) {
@@ -107,9 +110,9 @@ function portalPainter(): (tick: number, out: Buffer) => void {
     const texels = new Uint32Array(strip.buffer);
     const columns = Array.from({ length: OG_SIZE.width }, (_, x) => texelAt(x, TILE_ORIGIN.x));
     const rows = Array.from({ length: OG_SIZE.height }, (_, y) => texelAt(y, TILE_ORIGIN.y));
-    return (tick, out) => {
+    return (ms, out) => {
         const pixels = new Uint32Array(out.buffer, out.byteOffset, out.length / 4);
-        const frame = tick % PORTAL_FRAMES;
+        const frame = Math.floor(ms / TICK_MS) % PORTAL_FRAMES;
         for (let y = 0; y < OG_SIZE.height; y++) {
             const row = (frame * PORTAL_FRAME_SIZE + rows[y]) * PORTAL_FRAME_SIZE;
             const line = y * OG_SIZE.width;
@@ -121,6 +124,16 @@ function portalPainter(): (tick: number, out: Buffer) => void {
 /** `out`, holding the portal, mixed with `page`: `amount` of the way from the page to the portal. */
 function mix(out: Buffer, page: Buffer, amount: number) {
     for (let i = 0; i < FRAME_BYTES; i++) out[i] = Math.round(page[i] + (out[i] - page[i]) * amount);
+}
+
+/**
+ * The frames of a stretch of the card `durationMs` long: one every FRAME_MS, each with when it starts
+ * in the stretch and how long it shows, the last showing until the stretch ends, so that no stretch
+ * ends on a sliver of a frame.
+ */
+function framesOf(durationMs: number): { atMs: number; shownMs: number }[] {
+    const count = Math.max(1, Math.round(durationMs / FRAME_MS));
+    return Array.from({ length: count }, (_, index) => ({ atMs: index * FRAME_MS, shownMs: index < count - 1 ? FRAME_MS : durationMs - index * FRAME_MS }));
 }
 
 /** `ms` in seconds, to two places, for a warning. */
@@ -206,9 +219,9 @@ export async function portalCardResponse(from: string, to: string, what: string,
 export async function portalCard(origin: string, from: string, to: string, format: CardFormat, { colorScheme = CARD_COLOR_SCHEME, border }: CardOptions = {}): Promise<Buffer> {
     // The border first, so that if it fails, no pages have been loaded that would need closing.
     const bordered = await border?.(OG_SIZE);
-    const [start, end] = await Promise.all([
-        loadPage(origin, from, OG_SIZE, PAGE_SCALE, TICK_MS, { colorScheme }),
-        loadPage(origin, to, OG_SIZE, PAGE_SCALE, TICK_MS, { overModem: true, colorScheme }),
+    const [startPage, endPage] = await Promise.all([
+        loadPage(origin, from, OG_SIZE, PAGE_SCALE, { colorScheme }),
+        loadPage(origin, to, OG_SIZE, PAGE_SCALE, { overModem: true, colorScheme }),
     ]);
     try {
         const paintPortal = portalPainter();
@@ -217,55 +230,64 @@ export async function portalCard(origin: string, from: string, to: string, forma
         const frame = Buffer.alloc(FRAME_BYTES);
         /** Adds `card`, a frame of the card, in the border if it has one, shown for `delayMs`. */
         const add = (card: Buffer, delayMs: number) => writer.add(bordered ? bordered.around(card) : card, delayMs);
-        // The portal keeps turning from one passage to the next, as one portal would.
-        let tick = 0;
+        // The portal's clock, which runs while it shows, so it keeps turning from one passage to the
+        // next, as one portal would.
+        let portalMs = 0;
+        /** A page, and where its clock stands: when its next stretch starts. */
+        type Clocked = { readonly page: Page; ms: number };
+        const start: Clocked = { page: startPage, ms: 0 };
+        const end: Clocked = { page: endPage, ms: 0 };
 
-        /**
-         * How long step `step` of a stretch of `steps` shows: PASSAGE_STEP ticks for every
-         * PASSAGE_STEP-th, fewer at the stretch's end, and 0, not shown, for the rest.
-         */
-        const shownMs = (step: number, steps: number) => (step % PASSAGE_STEP === 0 ? TICK_MS * Math.min(PASSAGE_STEP, steps - step) : 0);
-        /** The portal's next frame with `page` mixed in, `amount` of the way from the page to the portal, shown for `delayMs`. */
-        const through = async (page: Buffer, amount: number, delayMs: number) => {
-            paintPortal(tick++, frame);
-            if (!delayMs) return;
-            mix(frame, page, amount);
-            await add(frame, delayMs);
-        };
-        /** `page` alone until it's in, a frame a tick, then for HOLD_MS. */
-        const hold = async (page: Page) => {
-            while (page.loading) await add(await page.next(), TICK_MS);
-            if (!page.animated) return add(await page.next(), HOLD_MS);
-            for (let step = 0; step < HOLD_MS / TICK_MS; step++) await add(await page.next(), TICK_MS);
+        /** `clocked`'s page alone: while it loads, a frame every FRAME_MS until it's in, then for HOLD_MS. */
+        const hold = async (clocked: Clocked) => {
+            for (; clocked.page.loading; clocked.ms += FRAME_MS) await add(await clocked.page.at(clocked.ms), FRAME_MS);
+            if (!clocked.page.animated) await add(await clocked.page.at(clocked.ms), HOLD_MS);
+            else for (const { atMs, shownMs } of framesOf(HOLD_MS)) await add(await clocked.page.at(clocked.ms + atMs), shownMs);
+            clocked.ms += HOLD_MS;
         };
         /**
-         * From page `here` into the portal, and out of it into the page whose frames `arriving`
-         * gives. Every step draws its frame, so the pages' and the portal's clocks run a tick a step,
-         * whether or not it shows.
+         * From `here`'s page into the portal over FADE_MS, the portal alone for PORTAL_MS, and out of
+         * it over FADE_MS into the page whose frame at a time into the fade `arriving` gives. A fading
+         * frame mixes the page and the portal as they stand halfway through the time it shows.
          */
-        const passage = async (here: Page, arriving: () => Promise<Buffer>) => {
-            for (let step = 0; step < FADE_TICKS; step++) await through(await here.next(), (step + 1) / (FADE_TICKS + 1), shownMs(step, FADE_TICKS));
-            for (let step = 0; step < PORTAL_TICKS; step++) {
-                paintPortal(tick++, frame);
-                const delayMs = shownMs(step, PORTAL_TICKS);
-                if (delayMs) await add(frame, delayMs);
+        const passage = async (here: Clocked, arriving: (atMs: number) => Promise<Buffer>) => {
+            for (const { atMs, shownMs } of framesOf(FADE_MS)) {
+                const page = await here.page.at(here.ms + atMs);
+                paintPortal(portalMs + atMs, frame);
+                mix(frame, page, (atMs + shownMs / 2) / FADE_MS);
+                await add(frame, shownMs);
             }
-            for (let step = 0; step < FADE_TICKS; step++) await through(await arriving(), (FADE_TICKS - step) / (FADE_TICKS + 1), shownMs(step, FADE_TICKS));
+            here.ms += FADE_MS;
+            portalMs += FADE_MS;
+            for (const { atMs, shownMs } of framesOf(PORTAL_MS)) {
+                paintPortal(portalMs + atMs, frame);
+                await add(frame, shownMs);
+            }
+            portalMs += PORTAL_MS;
+            for (const { atMs, shownMs } of framesOf(FADE_MS)) {
+                const page = await arriving(atMs);
+                paintPortal(portalMs + atMs, frame);
+                mix(frame, page, 1 - (atMs + shownMs / 2) / FADE_MS);
+                await add(frame, shownMs);
+            }
+            portalMs += FADE_MS;
         };
 
         // The first page's frames as it comes back at the end of the loop come just before the
-        // animation's first frame, so they're drawn first and kept for the end: a moving page then
-        // runs on into frame 0 without a jump.
+        // animation's first frame on its clock, so they're drawn first and kept for the end: a
+        // moving page then runs on into frame 0 without a jump.
         const returning: Buffer[] = [];
-        for (let step = 0; step < FADE_TICKS; step++) returning.push(Buffer.from(await start.next()));
+        for (const { atMs } of framesOf(FADE_MS)) returning.push(Buffer.from(await start.page.at(atMs)));
+        start.ms = FADE_MS;
         await hold(start);
-        await passage(start, () => end.next());
+        await passage(start, (atMs) => end.page.at(end.ms + atMs));
+        end.ms += FADE_MS;
         await hold(end);
         // Back to the first frame, which the animation loops to.
         await passage(end, async () => returning.shift()!);
         return await writer.finish(format);
     } finally {
-        start.close();
-        end.close();
+        startPage.close();
+        endPage.close();
     }
 }

@@ -280,7 +280,7 @@ the pages, and the clapboard hides on any page without a counterpart.
   types when they're `!important` (kane50613/takumi#2797). What only a script draws isn't in the card, but for the
   particle background and the modem load.
 - A play-side counterpart arrives over the modem, as the site loads a page the visitor navigates to: `modemPage.ts`
-  steps the same `ModemLine` a frame a tick from the counterpart's first fade-in frame, so it's blank as it fades in,
+  steps the same `ModemLine` by the time between frames from the counterpart's first fade-in frame, so it's blank as it fades in,
   and the hold waits until it's in. The page a card starts and ends on never loads this way, so frame 0 stays whole.
   `ModemLoad`'s root carries `MODEM_ROOT_ATTRIBUTE` (`markers.ts`). What the browser hides its own way is hidden in
   the markup: a pending element carries the page's own `data-modem-pending`, but inside an `<svg>`, which Takumi draws
@@ -296,10 +296,10 @@ the pages, and the clapboard hides on any page without a counterpart.
   its first frame, to Takumi as `timeMs`, and Takumi draws an animated GIF's frame for that time by its delays.
 - The particle background moves in the card, drawn by tsParticles itself (`src/lib/og/particles.ts`): its browser
   bundle runs in a jsdom window with the page's own options (`particleOptions.ts`), drawing into an `@napi-rs/canvas`,
-  on a clock the card advances a tick a frame, and with a seeded `Math.random`, so every deployment draws the same
+  given each frame's time on the page's clock, and with a seeded `Math.random`, so every deployment draws the same
   particles. `ParticleBackground` server-renders the area the canvas mounts in, marked with `PARTICLES_ATTRIBUTE`, and
   that area carries the size, opacity and gradient, so Takumi measures it and draws each frame in it as an image, placed
-  and faded by the page's own CSS. A page with particles holds a frame a tick rather than one frame, and the first
+  and faded by the page's own CSS. A page with particles holds a frame every `FRAME_MS` rather than one frame, and the first
   page's frames for its return come first, so the loop runs on into frame 0.
 - **A card comes in a format the request's `Accept` takes** (`acceptedFormat`, which reads it with `negotiator`), by
   preference: an animated WebP, lossless, at the full 1200 × 630; an animated GIF at half that, nearest-neighbour, for a
@@ -385,10 +385,14 @@ the pages, and the clapboard hides on any page without a counterpart.
   tuned for (`PAGE_SCALE`, `TEXEL_PIXELS`, the fades' and holds' timing), so the pages and the portal are always drawn
   at that size, and whatever makes a card smaller happens after they're drawn, on the frames or in encoding them. What
   follows was chosen when only the size counted, before the limit on time did too (2026-11-29).
-- **What does it:** the fades and the portal show every second frame drawn (`PASSAGE_STEP`), each for two ticks,
-  which Parker could barely tell from every frame, and the card is a lossless WebP at full size, which he put ahead of
-  frame rate. That came to 2.92 MB for `/`, 3.48 MB for `/play`, 0.65 MB for `/contact` and 0.81 MB for `/connect`
-  (2026-11-29). What didn't:
+- **What does it:** the card is drawn a frame every `FRAME_MS`, three ticks, and every frame drawn is shown, with
+  what moves placed by time rather than by counting frames (Parker, 2026-11-29). It replaced drawing a frame a tick
+  and showing only every second one in the fades and the portal (`PASSAGE_STEP`), which Parker could barely tell from
+  every frame, but whose dropped frames were drawn for nothing. **It's the lowest frame rate a card may have**, by
+  Parker's decision: noticeably low, but still fine to look at. The card is a lossless WebP at full size, which he put
+  ahead of frame rate. At a frame every `FRAME_MS`, that's 1.84 MB for `/`, 2.17 MB for `/play`, 0.40 MB for
+  `/contact` and 0.50 MB for `/connect`; with every second tick it was 2.92, 3.48, 0.65 and 0.81 MB (2026-11-29).
+  What didn't:
   - As a GIF, the portal alone is about 4.8 MB however it's encoded, without losing anything.
   - libvips's lossy GIF settings turned the portal blue, since `interPaletteMaxError` let it reuse a page's palette,
     and left portal pixels on the page, since `interFrameMaxError` skips pixels near the last frame's.

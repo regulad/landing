@@ -147,10 +147,13 @@ function overCanvas(pixels: Uint8Array, canvas: readonly [number, number, number
 export interface Page {
     /** Whether it moves, so that each frame differs from the last. */
     readonly animated: boolean;
-    /** Whether it's still arriving over the modem, each frame a step further. */
+    /** Whether it's still arriving over the modem. */
     readonly loading: boolean;
-    /** Its next frame, a step after the last, as opaque RGBA: the same each time for a still page. */
-    next(): Promise<Buffer>;
+    /**
+     * Its frame at `ms` on its own clock, which is the last frame's or later, as opaque RGBA: the same
+     * each time for a still page. What moves on it moves by the time since the last frame.
+     */
+    at(ms: number): Promise<Buffer>;
     /** Frees what draws it. */
     close(): void;
 }
@@ -161,17 +164,16 @@ const MEASURE_MARKER = "og-particles-area-measure-marker";
 /**
  * The page at `path` of the site at `origin`, laid out in a viewport `scale` times smaller than
  * `size` and drawn at `scale` times, as a screen of that pixel density shows it, as `size`'s RGBA,
- * a step of `stepMs` a frame. Where it has a particle background (PARTICLES_ATTRIBUTE), tsParticles
- * draws it (particles.ts), a frame a step. With `overModem`, a page that loads over the modem
- * (MODEM_ROOT_ATTRIBUTE in markers.ts) arrives that way from its first frame (modemPage.ts). It's
- * drawn as a browser preferring `colorScheme` draws it.
+ * at times on its own clock. Where it has a particle background (PARTICLES_ATTRIBUTE), tsParticles
+ * draws it (particles.ts), a frame of its own a frame of the page's. With `overModem`, a page that
+ * loads over the modem (MODEM_ROOT_ATTRIBUTE in markers.ts) arrives that way from its first frame
+ * (modemPage.ts). It's drawn as a browser preferring `colorScheme` draws it.
  */
 export async function loadPage(
     origin: string,
     path: string,
     size: { width: number; height: number },
     scale: number,
-    stepMs: number,
     { overModem = false, colorScheme }: { overModem?: boolean; colorScheme: ColorScheme },
 ): Promise<Page> {
     const pageUrl = new URL(path, origin);
@@ -221,14 +223,15 @@ export async function loadPage(
             );
 
         const modem = modemPlan ? await startModemLoad(modemPlan, (extraCss) => draw([], extraCss)) : undefined;
-        const particles = await particleArea(document, root, size, scale, stepMs, css, fetching);
+        const particles = await particleArea(document, root, size, scale, css, fetching);
         if (particles) closers.push(particles.close);
         if (!modem && !particles) {
             const still = await draw([], "");
-            return { animated: false, loading: false, next: async () => still, close };
+            return { animated: false, loading: false, at: async () => still, close };
         }
 
-        let started = false;
+        /** The time of the last frame on the page's clock, before its first. */
+        let lastMs: number | undefined;
         /**
          * The load's clock, from its first frame, which the hourglass (BUSY_ATTRIBUTE) plays on while
          * the load runs, from its first frame as a browser plays a GIF from when it first shows it.
@@ -242,14 +245,14 @@ export async function loadPage(
             get loading() {
                 return modem?.loading ?? false;
             },
-            next: async () => {
+            at: async (ms) => {
                 if (still) return still;
                 // The load starts with the first frame, which shows it before anything has arrived.
-                const ms = started ? stepMs : 0;
-                modem?.step(ms);
-                loadMs += ms;
-                started = true;
-                const frame = await draw(particles ? [particles.next()] : [], modem?.css ?? "", modem?.loading ? loadMs : 0);
+                const elapsed = lastMs === undefined ? 0 : ms - lastMs;
+                lastMs = ms;
+                modem?.step(elapsed);
+                loadMs += elapsed;
+                const frame = await draw(particles ? [particles.at(ms)] : [], modem?.css ?? "", modem?.loading ? loadMs : 0);
                 if (!particles && !modem?.loading) still = frame;
                 return frame;
             },
@@ -263,17 +266,16 @@ export async function loadPage(
 
 /**
  * Where `document`'s particle background draws (PARTICLES_ATTRIBUTE), filled with an image whose
- * each next source is tsParticles' next frame, or undefined for a page without one.
+ * source at a time is tsParticles' frame at that time, or undefined for a page without one.
  */
 async function particleArea(
     document: Document,
     root: Element,
     size: { width: number; height: number },
     scale: number,
-    stepMs: number,
     css: string[],
     fetching: { fetch: typeof fetchSite; allowUrl: (url: string) => boolean },
-): Promise<{ next(): { src: string; data: Uint8Array }; close(): void } | undefined> {
+): Promise<{ at(ms: number): { src: string; data: Uint8Array }; close(): void } | undefined> {
     const area = document.querySelector(`[${PARTICLES_ATTRIBUTE}]`);
     if (!area) return undefined;
 
@@ -294,18 +296,18 @@ async function particleArea(
     if (!box) throw new Error(`Takumi's measurement of ${document.URL} has no particle area`);
 
     // The area shows each frame as the canvas does, filling it.
-    const frames = await particleFrames({ width: box.width, height: box.height }, scale, stepMs);
+    const frames = await particleFrames({ width: box.width, height: box.height }, scale);
     const image = document.createElement("img");
     image.setAttribute("alt", "");
     image.setAttribute("style", "display:block;width:100%;height:100%");
     area.append(image);
-    let step = 0;
+    let count = 0;
     return {
-        next: () => {
+        at: (ms) => {
             // A URL of its own a frame, so Takumi never reuses the last frame's image.
-            const src = new URL(`/__og-particles/${step++}.png`, document.URL).href;
+            const src = new URL(`/__og-particles/${count++}.png`, document.URL).href;
             image.setAttribute("src", src);
-            return { src, data: frames.next() };
+            return { src, data: frames.at(ms) };
         },
         close: () => frames.close(),
     };

@@ -18,7 +18,8 @@ import { javaRandomFloats } from "@/lib/minecraftPortal";
 // - the display: the pixel ratio is the card's PAGE_SCALE, and no media query matches, so colours
 //   are sRGB;
 // - time: tsParticles draws only when the window gives it an animation frame, which the card does
-//   once a step, with a clock that advances by exactly the step;
+//   once a frame, timed at the frame's time on the page's clock. tsParticles moves the particles by
+//   the time between frames, so they move as fast however often they're drawn;
 // - chance: Math.random is a seeded Random, so every build draws the same particles.
 
 /** tsParticles' slim build as one script for a browser, its engine and plugins included. */
@@ -26,10 +27,10 @@ const BUNDLE = join(process.cwd(), "node_modules", "@tsparticles", "slim", "tspa
 /** The seed of the particles' Random. Any number does; this one draws an even field. */
 const SEED = 1n;
 
-/** The particles, stepped one frame at a time. */
+/** The particles, drawn a frame at a time. */
 export interface ParticleFrames {
-    /** The next frame, `stepMs` after the last, as PNG. */
-    next(): Buffer;
+    /** The frame at `ms` on their clock, which is the last frame's or later, as PNG. */
+    at(ms: number): Buffer;
     /** Frees the window. */
     close(): void;
 }
@@ -40,11 +41,8 @@ interface TsParticlesWindow {
     loadSlim(engine: Engine): Promise<void>;
 }
 
-/**
- * The particle background drawn by tsParticles over an area `size` CSS pixels, at `scale` times,
- * stepped `stepMs` at a time.
- */
-export async function particleFrames(size: { width: number; height: number }, scale: number, stepMs: number): Promise<ParticleFrames> {
+/** The particle background drawn by tsParticles over an area `size` CSS pixels, at `scale` times. */
+export async function particleFrames(size: { width: number; height: number }, scale: number): Promise<ParticleFrames> {
     const { window } = new JSDOM("<!doctype html><html><body></body></html>", { runScripts: "outside-only" });
     // Stand-ins, set before the bundle runs, which reads some of them as it loads.
     const frames: ((time: number) => void)[] = [];
@@ -83,11 +81,11 @@ export async function particleFrames(size: { width: number; height: number }, sc
         throw new Error(`tsParticles didn't draw at ${size.width}×${size.height} at ${scale}x in jsdom (canvas ${drawn.width}×${drawn.height})`);
     }
 
-    let time = 0;
     return {
-        next() {
-            time += stepMs;
-            for (const frame of frames.splice(0)) frame(time);
+        at(ms) {
+            // The first frame draws the particles where they start: tsParticles' first play forces a
+            // draw, which times the first animation frame from itself.
+            for (const frame of frames.splice(0)) frame(ms);
             // Uncompressed: it's only handed to Takumi, and compressing took most of a frame's time.
             return drawn.toBuffer("image/png", { compressionLevel: 0, filters: PngFilter.None });
         },

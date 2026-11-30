@@ -19,10 +19,10 @@ import { acceptedFormat, CARD_COLOR_SCHEME, cardResponse, notAcceptable, OG_SIZE
 
 /** The page at `path` of the site at `origin`, still, in `format`, drawn as a browser preferring `colorScheme` shows it. */
 export async function pageStill(origin: string, path: string, format: StillFormat, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Buffer> {
-    // A still has no steps, so its particles, if it had any, would stay where they start.
-    const page = await loadPage(origin, path, OG_SIZE, PAGE_SCALE, 0, { colorScheme });
+    // The page at the start of its clock, so its particles, if it had any, would be where they start.
+    const page = await loadPage(origin, path, OG_SIZE, PAGE_SCALE, { colorScheme });
     try {
-        return await encodeStill(sharp(await page.next(), { raw: { ...OG_SIZE, channels: 4 } }), format);
+        return await encodeStill(sharp(await page.at(0), { raw: { ...OG_SIZE, channels: 4 } }), format);
     } finally {
         page.close();
     }
