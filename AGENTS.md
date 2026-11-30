@@ -403,6 +403,23 @@ the pages, and the clapboard hides on any page without a counterpart.
   - Frame rate: a frame every `FRAME_MS`, three ticks, about 6.7 a second. It's noticeably low, but still fine to look
     at.
   - Size: half of 1200 × 630 (`RENDER_DIVISOR` 2), 600 × 315, the least Facebook shows as a large preview (above).
+- **A card is drawn on 1 vCPU with 2 GB of memory, the target** (Parker, 2026-11-29). On Hobby, Vercel's functions
+  "will always execute with 2 GB (1 vCPU)", which Hobby can't change; only Pro and Enterprise can choose 4 GB / 2 vCPUs
+  ([its docs](https://vercel.com/docs/functions/configuring-functions/memory)). So nothing a card does is spread
+  across threads to go faster: there's one processor to run them on.
+- **Takumi's prepared renderer doesn't fit the cards.** `Renderer.prepare` (in `@takumi-rs/core` 2.22.1, which
+  `takumi-js` doesn't export) fixes a page's markup, CSS, images and `timeMs`, and a render of what it prepares takes
+  only `dithering`, `drawDebugBorder`, the output format and a signal (`BackendPreparedRenderOptions`). Every frame a
+  card draws more than once changes one of those: a particle frame its image, and a modem frame its DOM, its crop CSS
+  and the hourglass's `timeMs`. Drawing a prepared page was no faster than `render` anyway (2026-11-29): a frame's time
+  goes to styling, layout and drawing, not to reading the page. It would fit if a prepared render took new images and
+  `timeMs`.
+- **Vercel has no official way to warm the cards after a deploy.** Its CDN cache is per region and keys on `Accept`
+  ([its docs](https://vercel.com/docs/caching/cdn-cache)), so a request sent after a deploy, from a job on the
+  `deployment.succeeded` webhook or a `vercel.deployment.success` repository_dispatch, fills only its own region's
+  entry for its own `Accept`. Runtime Cache is regional too. ISR is the one durable cache every region falls back on,
+  but it would need a card per format at a URL of its own, rather than one chosen by `Accept`, the deployment's origin
+  from its environment rather than the request, and a card drawn on its first request rather than at build.
 - **How a card gets under its size, by Parker's decision:** every scalar here is tuned at 1200 × 630 (`PAGE_SCALE`,
   `TEXEL_PIXELS`, the fades' and holds' timing). Until the limit on time, the pages and the portal were always drawn at
   that size, and whatever made a card smaller happened after they were drawn, on the frames or in encoding them. For
