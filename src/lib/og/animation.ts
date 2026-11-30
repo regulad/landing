@@ -8,11 +8,11 @@ import type { CardFormat, StillFormat } from "./formats";
 //
 // The formats, by how a card fits under CARD_BYTE_LIMIT and still animates where it's shared
 // (AGENTS.md, "The OpenGraph cards"):
-// - webp: an animated WebP, lossless, at the card's full size. Discord and iMessage both animate
-//   it, and it looked the best of the formats tried there.
-// - gif: an animated GIF at half the card's size (GIF_DIVISOR), for a request that takes no WebP.
-//   Nearest-neighbour halving keeps each of the portal's texels whole and its colours exact, where
-//   any smoothing adds colours that GIF's LZW compresses badly.
+// - webp: an animated WebP, lossless, at the card's size. Discord and iMessage both animate it, and
+//   it looked the best of the formats tried there.
+// - gif: an animated GIF at the card's size too, for a request that takes no WebP. It was half the
+//   card's size, nearest-neighbour, while cards were drawn at OG_SIZE, which kept it under
+//   CARD_BYTE_LIMIT; a card drawn at half that (RENDER_DIVISOR in portalCard.ts) is the size it was.
 // - png, or jpeg: the first frame, still, for a request that takes neither animation, as PNG, or
 //   as JPEG for one that takes no PNG either (encodeStill).
 
@@ -26,12 +26,6 @@ const JPEG_QUALITY = 90;
 export function encodeStill(image: ReturnType<typeof sharp>, format: StillFormat): Promise<Buffer> {
     return format === "png" ? image.png({ compressionLevel: 9 }).toBuffer() : image.jpeg({ quality: JPEG_QUALITY, mozjpeg: true }).toBuffer();
 }
-
-/**
- * How many times smaller the GIF is than the card, each way: half, which keeps it under
- * CARD_BYTE_LIMIT, and keeps the portal's 16-pixel texels whole.
- */
-const GIF_DIVISOR = 2;
 
 /** A frame's RGBA as a PNG, fast to write and to read back, since it's only kept until the end. */
 const pngOf = (rgba: Buffer, width: number, height: number) => sharp(rgba, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 1 }).toBuffer();
@@ -70,8 +64,6 @@ export class AnimationWriter {
             // Effort 6, libwebp's most, chosen when only a card's size counted, before its time did too (AGENTS.md).
             return sharp(frames, { join: { animated: true } }).webp({ lossless: true, effort: 6, delay: this.#delays, loop: 0 }).toBuffer();
         }
-        const size = { width: this.width / GIF_DIVISOR, height: this.height / GIF_DIVISOR };
-        const halved = await Promise.all(frames.map((frame) => sharp(frame).resize({ ...size, kernel: "nearest" }).png({ compressionLevel: 1 }).toBuffer()));
-        return sharp(halved, { join: { animated: true } }).gif({ delay: this.#delays, loop: 0, dither: 0 }).toBuffer();
+        return sharp(frames, { join: { animated: true } }).gif({ delay: this.#delays, loop: 0, dither: 0 }).toBuffer();
     }
 }

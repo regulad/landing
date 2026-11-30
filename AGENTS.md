@@ -256,13 +256,13 @@ the pages, and the clapboard hides on any page without a counterpart.
   `?mode=dark` draws the pages in that scheme (dark, as every card, without one; 400 for anything else), for a
   `<picture>`'s `prefers-color-scheme` sources. It's the only card whose scheme can be chosen.
 - `/_github`'s card alone has a border (`src/lib/og/obsidianBorder.ts`): a nether portal's frame of Minecraft's
-  obsidian, a block thick, with cobblestone in the corners. The card inside is drawn at 1200 × 630, as every card is,
-  and left whole, so the image is 1392 × 822: as WebP, 2.93 MB dark and 2.94 MB light (2026-11-29), and as the GIF,
-  halved, 2.57 MB. Each edge of the border is the next whole number of blocks up from the
-  card's edge, squashed with nearest-neighbour along it to fit exactly. Parker chose that over stretching one block
-  fewer, and over scaling the card, cropping it, or repeating rows of it in seams to fit whole blocks (2026-11-29).
-  `TEXEL_PIXELS` sets the blocks' size, 48 pixels as regulad/regulad's README shows the card, at half size, which
-  Parker tunes by eye.
+  obsidian, a block thick, with cobblestone in the corners. The card inside is drawn as every card is (`CARD_SIZE`)
+  and left whole, so the image is a block bigger on each side: 696 × 411 for a 600 × 315 card. Each edge of the border
+  is the next whole number of blocks up from the card's edge, squashed with nearest-neighbour along it to fit exactly.
+  Parker chose that over stretching one block fewer, and over scaling the card, cropping it, or repeating rows of it in
+  seams to fit whole blocks (2026-11-29). `TEXEL_PIXELS` sets the blocks' size around a card of 1200 × 630, 96 pixels,
+  and a card drawn smaller (`RENDER_DIVISOR`) has them as many times smaller: 48 pixels at half, as regulad/regulad's
+  README shows the card. Parker tunes it by eye.
 - Everything the cards fetch goes through one HTTP client with a cache in the server's memory
   (`src/lib/og/cachingFetch.ts`: undici's `interceptors.cache` with a `MemoryCacheStore`, which follows RFC 9111):
   the site's own pages and their stylesheets, fonts and images, and the border's textures from the Minecraft Wiki. An
@@ -302,7 +302,7 @@ the pages, and the clapboard hides on any page without a counterpart.
   and faded by the page's own CSS. A page with particles holds a frame every `FRAME_MS` rather than one frame, and the first
   page's frames for its return come first, so the loop runs on into frame 0.
 - **A card comes in a format the request's `Accept` takes** (`acceptedFormat`, which reads it with `negotiator`), by
-  preference: an animated WebP, lossless, at the full 1200 × 630; an animated GIF at half that, nearest-neighbour, for a
+  preference: an animated WebP, lossless, at the card's size (`CARD_SIZE`); an animated GIF at that size too, for a
   request that takes no WebP; frame 0 alone as PNG, or else JPEG, for one that takes neither; and a 406 for one that
   takes none of them (`animation.ts`, `portalCardResponse`). Each response says `Vary: Accept`, which Vercel's CDN
   keys its cache on anyway. A still page's image (below) comes as PNG or JPEG the same way.
@@ -331,9 +331,13 @@ the pages, and the clapboard hides on any page without a counterpart.
 - Satori was tried first, through `next/og` and on its own. `next/og`'s Satori 0.29 lays out only flex boxes and takes
   no stylesheets, so it needed hand-made copies of the pages. Satori 0.63 renders the real pages, but only at a variable
   font's default instance, which lost Libre Franklin's weights. Takumi applies `font-weight` to a variable font's axis.
-- `PAGE_SCALE` sets how big the pages are drawn: each is laid out in a viewport that many times smaller than the
-  1200 × 630 card, as a screen of that pixel density shows it. `TEXEL_PIXELS` sets the portal's size. Parker tunes both
-  by eye.
+- `PAGE_SCALE` sets how big the pages are drawn: each is laid out in a viewport that many times smaller than
+  1200 × 630 (`OG_SIZE`), as a screen of that pixel density shows it. `TEXEL_PIXELS` sets the portal's size at
+  1200 × 630. Parker tunes both by eye. `RENDER_DIVISOR` sets how many times smaller than 1200 × 630 a card is drawn,
+  in pixels (`CARD_SIZE`): its pages keep that viewport at a lower pixel density, and the portal and `/_github`'s
+  border shrink with it, so a card looks the same, only less sharp. Parker tunes it too. At 2, a card is 600 × 315,
+  which Facebook needs "to display link page posts with larger images"; smaller, "the size will be much smaller" (its
+  sharing docs). The still pages (`pageStill.ts`) are drawn at 1200 × 630, since they're well under the limits.
 - **A card has two limits, and has to meet both** (Parker, 2026-11-29): on its size, and on the time a fetch of it
   takes (`src/lib/og/limits.ts`). They pull against each other: what makes a card smaller can make it slower to draw, as libwebp's effort 6
   does. `cardResponse` warns in the server's console when a card it returns breaks either.
@@ -381,24 +385,30 @@ the pages, and the clapboard hides on any page without a counterpart.
   production's, and prints a table of each one's size and estimated fetch against the limits (its header gives the
   details). It means something only on Parker's machine, which the scalar was measured on, so it's never made a CI
   task.
-- **How a card gets under its size, by Parker's decision:** the canvas stays 1200 × 630, which every scalar here is
-  tuned for (`PAGE_SCALE`, `TEXEL_PIXELS`, the fades' and holds' timing), so the pages and the portal are always drawn
-  at that size, and whatever makes a card smaller happens after they're drawn, on the frames or in encoding them. What
-  follows was chosen when only the size counted, before the limit on time did too (2026-11-29).
+- **A card's frame rate and size are at their lower bounds** (Parker, 2026-11-29), so a card can't be made faster by
+  drawing fewer or smaller frames:
+  - Frame rate: a frame every `FRAME_MS`, three ticks, about 6.7 a second. It's noticeably low, but still fine to look
+    at.
+  - Size: half of 1200 × 630 (`RENDER_DIVISOR` 2), 600 × 315, the least Facebook shows as a large preview (above).
+- **How a card gets under its size, by Parker's decision:** every scalar here is tuned at 1200 × 630 (`PAGE_SCALE`,
+  `TEXEL_PIXELS`, the fades' and holds' timing). Until the limit on time, the pages and the portal were always drawn at
+  that size, and whatever made a card smaller happened after they were drawn, on the frames or in encoding them. For
+  the limit on time, Parker had cards drawn at half that (`RENDER_DIVISOR`, 2026-11-29), in the same viewport, so the
+  scalars still hold. What follows was chosen when only the size counted, before the limit on time did too.
 - **What does it:** the card is drawn a frame every `FRAME_MS`, three ticks, and every frame drawn is shown, with
   what moves placed by time rather than by counting frames (Parker, 2026-11-29). It replaced drawing a frame a tick
   and showing only every second one in the fades and the portal (`PASSAGE_STEP`), which Parker could barely tell from
   every frame, but whose dropped frames were drawn for nothing. **It's the lowest frame rate a card may have**, by
   Parker's decision: noticeably low, but still fine to look at. The card is a lossless WebP at full size, which he put
   ahead of frame rate. At a frame every `FRAME_MS`, that's 1.84 MB for `/`, 2.17 MB for `/play`, 0.40 MB for
-  `/contact` and 0.50 MB for `/connect`; with every second tick it was 2.92, 3.48, 0.65 and 0.81 MB (2026-11-29).
-  What didn't:
+  `/contact` and 0.50 MB for `/connect`; with every second tick it was 2.92, 3.48, 0.65 and 0.81 MB. Drawn at half size
+  (`RENDER_DIVISOR`), it's 0.72, 0.87, 0.22 and 0.27 MB (2026-11-29). What didn't:
   - As a GIF, the portal alone is about 4.8 MB however it's encoded, without losing anything.
   - libvips's lossy GIF settings turned the portal blue, since `interPaletteMaxError` let it reuse a page's palette,
     and left portal pixels on the page, since `interFrameMaxError` skips pixels near the last frame's.
   - Smoothing a card down to a smaller size made it bigger, as GIF and as WebP: resampling the portal's 16-pixel
     texels and the text adds colours, which both compress badly. Nearest-neighbour halving keeps them whole, which the
-    GIF fallback uses.
+    GIF fallback used until cards were drawn at half size.
   - Lossy WebP was bigger than lossless; mixed lossy and lossless frames fit at every frame, but Parker took lossless
     at half rate.
 - A page outside the four pairs, such as a content page under `/c/`, gets a still PNG of itself, as `next/og` makes

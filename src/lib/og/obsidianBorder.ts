@@ -20,8 +20,10 @@ const TEXTURES = {
 } as const;
 
 /**
- * Card pixels to a side of each of a texture's texels, across the border: 6, so a 16-texel block is
- * 96 pixels, 48 as regulad/regulad's README shows the card, at half its size. Parker tunes it by eye.
+ * Pixels to a side of each of a texture's texels, across the border, around a card of OG_SIZE: 6, so
+ * a 16-texel block is 96 pixels. A card drawn smaller (RENDER_DIVISOR in portalCard.ts) has its
+ * border as many times smaller: at half, a block is 48 pixels, as regulad/regulad's README shows the
+ * card. Parker tunes it by eye.
  */
 const TEXEL_PIXELS = 6;
 
@@ -49,14 +51,14 @@ export interface CardBorder extends Size {
     around(card: Buffer): Buffer;
 }
 
-/** Draws a border around a card of `card`'s size. */
-export type Bordering = (card: Size) => Promise<CardBorder>;
+/** Draws a border around a card of `card`'s size, drawn `scale` times as big as at OG_SIZE. */
+export type Bordering = (card: Size, scale: number) => Promise<CardBorder>;
 
-/** The border of obsidian with cobblestone corners, around a card of `card`'s size. */
-export const obsidianBorder: Bordering = async (card) => {
+/** The border of obsidian with cobblestone corners, around a card of `card`'s size, `scale` times as big as at OG_SIZE. */
+export const obsidianBorder: Bordering = async (card, scale) => {
     const [obsidian, cobblestone] = await Promise.all([texture(TEXTURES.obsidian), texture(TEXTURES.cobblestone)]);
     const { width: texels } = await sharp(obsidian).metadata();
-    const block = texels * TEXEL_PIXELS;
+    const block = Math.round(texels * TEXEL_PIXELS * scale);
     const width = card.width + 2 * block;
     const height = card.height + 2 * block;
 

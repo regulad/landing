@@ -15,7 +15,8 @@ import { loadPage, requestOrigin, type Page } from "./pageImage";
 // counterpart, holds there, and comes back the same way, so its loop has no seam. The first frame
 // is the whole page, for the sites that show only an animation's first frame. Each page is the top
 // of the real page, as the site serves it (pageImage.ts), laid out in a viewport PAGE_SCALE times
-// smaller than the card and drawn at PAGE_SCALE times, as a screen of that pixel density shows it.
+// smaller than OG_SIZE and drawn at PAGE_SCALE times, as a screen of that pixel density shows it,
+// but RENDER_DIVISOR times smaller, as the whole card is (CARD_SIZE).
 //
 // It's drawn a frame every FRAME_MS, and every frame drawn is shown. What moves in it is placed by
 // time, not by counting frames: the portal by its own clock, which runs while it shows, and each
@@ -29,7 +30,7 @@ import { loadPage, requestOrigin, type Page } from "./pageImage";
 //
 // The pages are drawn dark (CARD_COLOR_SCHEME), as a browser preferring dark shows them; only
 // /_github takes another scheme, by its ?mode. /_github's card alone has a border too, drawn around
-// it (obsidianBorder.ts), which makes the image bigger than OG_SIZE: the card inside is drawn as
+// it (obsidianBorder.ts), which makes the image bigger than CARD_SIZE: the card inside is drawn as
 // every card is.
 //
 // It's drawn when it's first asked for, from the deployment answering, since the pages it shows
@@ -38,28 +39,42 @@ import { loadPage, requestOrigin, type Page } from "./pageImage";
 // as weighing under CARD_BYTE_LIMIT, it has to be drawn quickly enough that the whole fetch takes
 // less than FETCH_TIME_LIMIT_MS.
 
-/** OpenGraph's usual card. */
+/** OpenGraph's usual card: the size the cards' look is tuned at (PAGE_SCALE, TEXEL_PIXELS). */
 export const OG_SIZE = { width: 1200, height: 630 } as const;
 /**
- * How many times its size each page is drawn, as on a screen of that pixel density: each is laid
- * out in a viewport this many times smaller than the card, which fills it. Any value of 1 or more
- * works. Up to 1.5625 the viewport is 768 pixels wide or more, Tailwind's md breakpoint, and the
- * work side lays out wide; above it, narrow.
+ * How many times smaller than OG_SIZE a card is drawn, each way: half, by Parker's choice
+ * (2026-11-29), so a card has a quarter of the pixels to draw and encode. Its pages are laid out in
+ * the same viewport as at OG_SIZE, at a lower pixel density, and the portal and the border are as
+ * many times smaller, so a card looks as it would at OG_SIZE, only less sharp. Parker tunes it.
+ * Above 2, a card is under the 600 × 315 Facebook needs "to display link page posts with larger
+ * images"; smaller, "the size will be much smaller" (its sharing docs, "Images"). So 2 is its most,
+ * by Parker's decision: the smallest a card may be drawn, as FRAME_MS is its lowest frame rate.
+ */
+const RENDER_DIVISOR = 2;
+/** A card's size in pixels: OG_SIZE, RENDER_DIVISOR times smaller. */
+export const CARD_SIZE = { width: Math.round(OG_SIZE.width / RENDER_DIVISOR), height: Math.round(OG_SIZE.height / RENDER_DIVISOR) } as const;
+/**
+ * How many times its size each page is drawn at OG_SIZE, as on a screen of that pixel density: each
+ * is laid out in a viewport this many times smaller than OG_SIZE, which fills it. Any value of 1 or
+ * more works. Up to 1.5625 the viewport is 768 pixels wide or more, Tailwind's md breakpoint, and the
+ * work side lays out wide; above it, narrow. A card draws its pages RENDER_DIVISOR times smaller.
  */
 export const PAGE_SCALE = 1.5;
 
 /** The colour scheme the cards draw the pages in, unless /_github is asked for another. */
 export const CARD_COLOR_SCHEME: ColorScheme = "dark";
 
-/** The portal texture's magnification: screen pixels to a side of each of its pixels. */
+/** The portal texture's magnification at OG_SIZE: pixels to a side of each of its pixels. */
 const TEXEL_PIXELS = 16;
-/** A tile of the portal on the card, in screen pixels to a side. */
-const TILE_PIXELS = PORTAL_FRAME_SIZE * TEXEL_PIXELS;
+/** A texel of the portal on a card, in pixels to a side: TEXEL_PIXELS, RENDER_DIVISOR times smaller. */
+const CARD_TEXEL_PIXELS = TEXEL_PIXELS / RENDER_DIVISOR;
+/** A tile of the portal on a card, in pixels to a side. */
+const TILE_PIXELS = PORTAL_FRAME_SIZE * CARD_TEXEL_PIXELS;
 /**
  * Where the tiling starts: a tile is centred on the card, and with it one of the texture's two
  * spirals, whose centre is the tile's.
  */
-const TILE_ORIGIN = { x: (OG_SIZE.width - TILE_PIXELS) / 2, y: (OG_SIZE.height - TILE_PIXELS) / 2 };
+const TILE_ORIGIN = { x: (CARD_SIZE.width - TILE_PIXELS) / 2, y: (CARD_SIZE.height - TILE_PIXELS) / 2 };
 /**
  * How long Minecraft shows each frame of the portal: a game tick, 1/20 s, which Minecraft advances an
  * animated texture by once a frame, as 1.5's portal does (its portal.txt is empty).
@@ -85,18 +100,18 @@ const FADE_MS = 10 * TICK_MS;
 const PORTAL_MS = PORTAL_FRAMES * TICK_MS;
 
 /** The bytes of one frame of the card, as RGBA. */
-const FRAME_BYTES = OG_SIZE.width * OG_SIZE.height * 4;
+const FRAME_BYTES = CARD_SIZE.width * CARD_SIZE.height * 4;
 
-/** The texel of the portal's tile that screen coordinate `at` falls in, along an axis whose tiling starts at `origin`. */
+/** The texel of the portal's tile that the card's pixel `at` falls in, along an axis whose tiling starts at `origin`. */
 function texelAt(at: number, origin: number): number {
     const inTile = (((at - origin) % TILE_PIXELS) + TILE_PIXELS) % TILE_PIXELS;
-    return Math.floor(inTile / TEXEL_PIXELS);
+    return Math.floor(inTile / CARD_TEXEL_PIXELS);
 }
 
 /**
  * A function that draws the portal `ms` into its animation into a frame, a frame of the texture a
- * tick, tiled over the card from TILE_ORIGIN, each texel TEXEL_PIXELS square, over black. Each frame
- * is drawn where it's needed rather than kept, so the card holds no more than its own frames.
+ * tick, tiled over the card from TILE_ORIGIN, each texel CARD_TEXEL_PIXELS square, over black. Each
+ * frame is drawn where it's needed rather than kept, so the card holds no more than its own frames.
  */
 function portalPainter(): (ms: number, out: Buffer) => void {
     // Premultiplied over black once, and each column's and row's texel worked out once.
@@ -108,15 +123,15 @@ function portalPainter(): (ms: number, out: Buffer) => void {
     }
     // A pixel's four bytes copied as one.
     const texels = new Uint32Array(strip.buffer);
-    const columns = Array.from({ length: OG_SIZE.width }, (_, x) => texelAt(x, TILE_ORIGIN.x));
-    const rows = Array.from({ length: OG_SIZE.height }, (_, y) => texelAt(y, TILE_ORIGIN.y));
+    const columns = Array.from({ length: CARD_SIZE.width }, (_, x) => texelAt(x, TILE_ORIGIN.x));
+    const rows = Array.from({ length: CARD_SIZE.height }, (_, y) => texelAt(y, TILE_ORIGIN.y));
     return (ms, out) => {
         const pixels = new Uint32Array(out.buffer, out.byteOffset, out.length / 4);
         const frame = Math.floor(ms / TICK_MS) % PORTAL_FRAMES;
-        for (let y = 0; y < OG_SIZE.height; y++) {
+        for (let y = 0; y < CARD_SIZE.height; y++) {
             const row = (frame * PORTAL_FRAME_SIZE + rows[y]) * PORTAL_FRAME_SIZE;
-            const line = y * OG_SIZE.width;
-            for (let x = 0; x < OG_SIZE.width; x++) pixels[line + x] = texels[row + columns[x]];
+            const line = y * CARD_SIZE.width;
+            for (let x = 0; x < CARD_SIZE.width; x++) pixels[line + x] = texels[row + columns[x]];
         }
     };
 }
@@ -195,7 +210,7 @@ const CARD_FORMATS: readonly CardFormat[] = ["webp", "gif", "png", "jpeg"];
 export interface CardOptions {
     /** The pages are drawn as a browser preferring this scheme shows them: CARD_COLOR_SCHEME unless given. */
     readonly colorScheme?: ColorScheme;
-    /** A border to draw around the card, outside OG_SIZE: /_github's obsidianBorder. */
+    /** A border to draw around the card, outside CARD_SIZE: /_github's obsidianBorder. */
     readonly border?: Bordering;
 }
 
@@ -218,15 +233,16 @@ export async function portalCardResponse(from: string, to: string, what: string,
  */
 export async function portalCard(origin: string, from: string, to: string, format: CardFormat, { colorScheme = CARD_COLOR_SCHEME, border }: CardOptions = {}): Promise<Buffer> {
     // The border first, so that if it fails, no pages have been loaded that would need closing.
-    const bordered = await border?.(OG_SIZE);
+    const bordered = await border?.(CARD_SIZE, 1 / RENDER_DIVISOR);
+    // In the viewport they'd have at OG_SIZE, drawn RENDER_DIVISOR times smaller.
     const [startPage, endPage] = await Promise.all([
-        loadPage(origin, from, OG_SIZE, PAGE_SCALE, { colorScheme }),
-        loadPage(origin, to, OG_SIZE, PAGE_SCALE, { overModem: true, colorScheme }),
+        loadPage(origin, from, CARD_SIZE, PAGE_SCALE / RENDER_DIVISOR, { colorScheme }),
+        loadPage(origin, to, CARD_SIZE, PAGE_SCALE / RENDER_DIVISOR, { overModem: true, colorScheme }),
     ]);
     try {
         const paintPortal = portalPainter();
         // Each frame is drawn into this one buffer, and the writer keeps a compressed copy (animation.ts).
-        const writer = new AnimationWriter(bordered?.width ?? OG_SIZE.width, bordered?.height ?? OG_SIZE.height);
+        const writer = new AnimationWriter(bordered?.width ?? CARD_SIZE.width, bordered?.height ?? CARD_SIZE.height);
         const frame = Buffer.alloc(FRAME_BYTES);
         /** Adds `card`, a frame of the card, in the border if it has one, shown for `delayMs`. */
         const add = (card: Buffer, delayMs: number) => writer.add(bordered ? bordered.around(card) : card, delayMs);
