@@ -1,3 +1,6 @@
+/* Tailwind's theme, for its breakpoints (--theme()), without emitting any of its CSS again. */
+@reference "../globals.css";
+
 /* Windows XP's default cursors (xpCursors.css) in place of the device's, on the play side only. The arrow is set on
    the document while a play page is in it, so the whole page has it, margins included. classic.css gives buttons
    the hand. */
@@ -33,11 +36,22 @@ body:has(#htmlSurrogate) {
     }
 }
 
-/* The play layout's text, everything in its body but the rules: a column no wider than Tailwind's
-   lg breakpoint, centred, while the rules span the page. Two IDs, to outrank classic.css's
-   !important margins on p, h1, ul and the rest, whose left and right this replaces. */
+/* The play layout's text, everything in its body but the rules: a centred column, while the rules span the page.
+   It fills the window below Tailwind's md breakpoint, is md's width from there, and lg's from xl on. Two IDs, to
+   outrank classic.css's !important margins on p, h1, ul and the rest, whose left and right this replaces. */
 #htmlSurrogate #bodySurrogate > :not(hr) {
-    max-width: var(--breakpoint-lg);
     margin-left: auto !important;
     margin-right: auto !important;
+}
+
+@media (width >= --theme(--breakpoint-md)) {
+    #htmlSurrogate #bodySurrogate > :not(hr) {
+        max-width: --theme(--breakpoint-md);
+    }
+}
+
+@media (width >= --theme(--breakpoint-xl)) {
+    #htmlSurrogate #bodySurrogate > :not(hr) {
+        max-width: --theme(--breakpoint-lg);
+    }
 }
