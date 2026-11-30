@@ -320,6 +320,10 @@ the pages, and the clapboard hides on any page without a counterpart.
   GIF writer of our own, and bigger (18.7 MB against 13.4 MB). Parker left parallel encoding aside (2026-11-29): it
   gives up the encoders' work across frames, a Vercel function may have few processors to run it on, and at the
   encoders' least effort there's little left to win.
+- sharp runs a libvips thread per processor this process may run on (`SHARP_THREADS_PER_CPU` in `animation.ts`,
+  Parker, 2026-11-29). Its own default is that too, except on glibc-based Linux without jemalloc, where it's one in
+  all, to keep glibc's allocator from fragmenting memory, which isn't a cost here yet. The encoders hardly use the
+  threads (`animation.ts` gives the measurements), so it's worth little more than a tenth of a second on production.
 - **Parker is unhappy with fetching the pages over HTTP.** Next.js has no supported way for a route to render another
   route in its own process, and reading the build's prerendered files from disk was ruled out. If the fetch ever
   breaks, the replacement is Next.js's internals, not another workaround.

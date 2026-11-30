@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import sharp from "sharp";
 import type { AnimatedFormat, StillFormat } from "./formats";
 
@@ -41,6 +42,18 @@ const WEBP_EFFORT = 0;
  * took 505 ms for 1.627 MB, and 7, sharp's default, which the cards had, 2,229 ms for 1.671 MB.
  */
 const GIF_EFFORT = 1;
+
+/**
+ * The threads libvips runs for each image sharp works on, for each processor this process may run on
+ * (os.availableParallelism, which counts what a container is given): one, by Parker's decision
+ * (2026-11-29), which he tunes. sharp's own default is one a processor too, except on glibc-based
+ * Linux without jemalloc, where it's one in all, to keep glibc's allocator from fragmenting memory
+ * (sharp's `concurrency`), which isn't a cost here yet. The encoders hardly use them: on /'s card
+ * here, the lossless WebP took 157 ms with one thread and 132 ms with 32, and the GIF and a still's
+ * PNG as long either way, since libwebp, cgif and zlib each encode on one.
+ */
+const SHARP_THREADS_PER_CPU = 1;
+sharp.concurrency(availableParallelism() * SHARP_THREADS_PER_CPU);
 
 /** `image`, a still, in `format`: PNG at zlib's most compression, or JPEG at JPEG_QUALITY. */
 export function encodeStill(image: ReturnType<typeof sharp>, format: StillFormat): Promise<Buffer> {
