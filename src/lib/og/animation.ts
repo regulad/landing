@@ -1,10 +1,16 @@
 import sharp from "sharp";
-import type { CardFormat, StillFormat } from "./formats";
+import type { AnimatedFormat, StillFormat } from "./formats";
 
 // A card's animation, built a frame at a time (portalCard.ts), and encoded in the format a request
-// takes (CardFormat). Each frame is kept as a PNG as it comes, since a card's frames raw would be
-// hundreds of megabytes, and sharp joins them into the animation (join: { animated: true }), which
-// libvips encodes a frame at a time.
+// takes. Its frames are kept raw and handed to sharp as one image, a frame to each page of its height
+// (raw's pageHeight), which libvips encodes in this process, as WebP with libwebp or as GIF with
+// cgif. Memory isn't a cost yet, by Parker's decision (2026-11-29): a card's frames raw come to tens
+// of megabytes, 39 MB for /'s. While cards were 1200 × 630 at 20 frames a second, each frame was kept
+// as a PNG, which sharp decoded again to encode the animation.
+//
+// libvips encodes an animation's frames one after another. Encoding them in parallel and putting the
+// animation together ourselves was faster for the GIF, but makes a bigger file, and a Vercel function
+// may have few processors to run it on; Parker left it aside (AGENTS.md, "The OpenGraph cards").
 //
 // The formats, by how a card fits under CARD_BYTE_LIMIT and still animates where it's shared
 // (AGENTS.md, "The OpenGraph cards"):
@@ -14,7 +20,7 @@ import type { CardFormat, StillFormat } from "./formats";
 //   card's size, nearest-neighbour, while cards were drawn at OG_SIZE, which kept it under
 //   CARD_BYTE_LIMIT; a card drawn at half that (RENDER_DIVISOR in portalCard.ts) is the size it was.
 // - png, or jpeg: the first frame, still, for a request that takes neither animation, as PNG, or
-//   as JPEG for one that takes no PNG either (encodeStill).
+//   as JPEG for one that takes no PNG either (encodeStill). portalCard.ts draws that frame alone.
 
 /**
  * A still JPEG's quality: high, since it's a page of text and a photograph drawn small, and only the
@@ -22,23 +28,28 @@ import type { CardFormat, StillFormat } from "./formats";
  */
 const JPEG_QUALITY = 90;
 
+/**
+ * libwebp's effort for a lossless WebP, from 0 to 6: its least, by Parker's decision (2026-11-29),
+ * for the limit on time. On /'s card, 52 frames of 600 × 315, effort 0 took 130 ms for 0.965 MB, 4
+ * took 720 ms for 0.717 MB, and 6, which the cards had while only their size counted, 2,137 ms for
+ * 0.716 MB.
+ */
+const WEBP_EFFORT = 0;
+/**
+ * The GIF encoder's effort, from 1 to 10 (sharp's `effort`, how hard it works on each frame's
+ * palette): its least, by Parker's decision (2026-11-29), for the limit on time. On /'s card, effort 1
+ * took 505 ms for 1.627 MB, and 7, sharp's default, which the cards had, 2,229 ms for 1.671 MB.
+ */
+const GIF_EFFORT = 1;
+
 /** `image`, a still, in `format`: PNG at zlib's most compression, or JPEG at JPEG_QUALITY. */
 export function encodeStill(image: ReturnType<typeof sharp>, format: StillFormat): Promise<Buffer> {
     return format === "png" ? image.png({ compressionLevel: 9 }).toBuffer() : image.jpeg({ quality: JPEG_QUALITY, mozjpeg: true }).toBuffer();
 }
 
-/** A frame's RGBA as a PNG, fast to write and to read back, since it's only kept until the end. */
-const pngOf = (rgba: Buffer, width: number, height: number) => sharp(rgba, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 1 }).toBuffer();
-
-/**
- * Frames compressed at once: as many as sharp works on in parallel, which libuv's thread pool caps,
- * four threads unless UV_THREADPOOL_SIZE says otherwise (sharp's `concurrency`, in its index.d.ts).
- */
-const CONCURRENCY = 4;
-
 /** A looping animation, built a frame at a time. */
 export class AnimationWriter {
-    readonly #frames: Promise<Buffer>[] = [];
+    readonly #frames: Buffer[] = [];
     readonly #delays: number[] = [];
 
     constructor(
@@ -46,24 +57,19 @@ export class AnimationWriter {
         readonly height: number,
     ) {}
 
-    /**
-     * Adds `rgba`, a frame of the writer's size, shown for `delayMs`. It's copied, so the caller may
-     * reuse it at once. Up to CONCURRENCY frames are compressed at a time.
-     */
-    async add(rgba: Buffer, delayMs: number): Promise<void> {
-        if (this.#frames.length >= CONCURRENCY) await this.#frames[this.#frames.length - CONCURRENCY];
-        this.#frames.push(pngOf(Buffer.from(rgba), this.width, this.height));
+    /** Adds `rgba`, a frame of the writer's size, shown for `delayMs`. It's copied, so the caller may reuse it at once. */
+    add(rgba: Buffer, delayMs: number): void {
+        this.#frames.push(Buffer.from(rgba));
         this.#delays.push(delayMs);
     }
 
-    /** The finished animation in `format`, looping forever, or its first frame for a still format. */
-    async finish(format: CardFormat): Promise<Buffer> {
-        const frames = await Promise.all(this.#frames);
-        if (format === "png" || format === "jpeg") return encodeStill(sharp(frames[0]), format);
-        if (format === "webp") {
-            // Effort 6, libwebp's most, chosen when only a card's size counted, before its time did too (AGENTS.md).
-            return sharp(frames, { join: { animated: true } }).webp({ lossless: true, effort: 6, delay: this.#delays, loop: 0 }).toBuffer();
-        }
-        return sharp(frames, { join: { animated: true } }).gif({ delay: this.#delays, loop: 0, dither: 0 }).toBuffer();
+    /** The finished animation in `format`, looping forever. */
+    finish(format: AnimatedFormat): Promise<Buffer> {
+        const raw = { width: this.width, height: this.height * this.#frames.length, channels: 4, pageHeight: this.height } as const;
+        const frames = sharp(Buffer.concat(this.#frames), { raw });
+        const timing = { delay: this.#delays, loop: 0 };
+        return format === "webp"
+            ? frames.webp({ ...timing, lossless: true, effort: WEBP_EFFORT }).toBuffer()
+            : frames.gif({ ...timing, dither: 0, effort: GIF_EFFORT }).toBuffer();
     }
 }

@@ -303,15 +303,23 @@ the pages, and the clapboard hides on any page without a counterpart.
   page's frames for its return come first, so the loop runs on into frame 0.
 - **A card comes in a format the request's `Accept` takes** (`acceptedFormat`, which reads it with `negotiator`), by
   preference: an animated WebP, lossless, at the card's size (`CARD_SIZE`); an animated GIF at that size too, for a
-  request that takes no WebP; frame 0 alone as PNG, or else JPEG, for one that takes neither; and a 406 for one that
+  request that takes no WebP; frame 0 alone, drawn without the rest of the card or the page it goes to, as PNG, or
+  else JPEG, for one that takes neither; and a 406 for one that
   takes none of them (`animation.ts`, `portalCardResponse`). Each response says `Vary: Accept`, which Vercel's CDN
   keys its cache on anyway. A still page's image (below) comes as PNG or JPEG the same way.
 - Parker chose WebP after pasting test links into Discord and iMessage (2026-11-29): both animated the GIF and the
   WebP, only iMessage the APNG, and the WebP looked best. Discordbot sent no `Accept` for the image, and Apple's
   fetchers `*/*` or a list with `image/webp` first, so both get the WebP.
-- `animation.ts` keeps each frame as a PNG as it's drawn, since a card's frames raw are hundreds of megabytes, and
-  sharp joins them into the animation (`join: { animated: true }`). Encoding each frame with sharp on its own and
-  stitching the GIF together by hand was faster, but it was a GIF writer of our own.
+- `animation.ts` keeps each frame raw as it's drawn and hands sharp them all as one image, a frame to a page
+  (`pageHeight`), which libvips encodes in process, with libwebp or cgif; nothing runs ffmpeg or another process.
+  **Memory isn't a cost yet** (Parker, 2026-11-29): a card's frames raw come to tens of megabytes, 39 MB for `/`'s.
+  While cards were 1200 × 630 at 20 frames a second, each frame was kept as a PNG instead, which sharp decoded again
+  to encode the animation, a round trip that cost about 80 ms of `/`'s card.
+- libvips encodes an animation's frames one after another. Encoding each frame with sharp on its own, four at once,
+  and stitching the GIF together by hand was faster (9.7 s against 28.6 s for `/`'s full-size GIF card), but it was a
+  GIF writer of our own, and bigger (18.7 MB against 13.4 MB). Parker left parallel encoding aside (2026-11-29): it
+  gives up the encoders' work across frames, a Vercel function may have few processors to run it on, and at the
+  encoders' least effort there's little left to win.
 - **Parker is unhappy with fetching the pages over HTTP.** Next.js has no supported way for a route to render another
   route in its own process, and reading the build's prerendered files from disk was ruled out. If the fetch ever
   breaks, the replacement is Next.js's internals, not another workaround.
@@ -339,8 +347,9 @@ the pages, and the clapboard hides on any page without a counterpart.
   which Facebook needs "to display link page posts with larger images"; smaller, "the size will be much smaller" (its
   sharing docs). The still pages (`pageStill.ts`) are drawn at 1200 × 630, since they're well under the limits.
 - **A card has two limits, and has to meet both** (Parker, 2026-11-29): on its size, and on the time a fetch of it
-  takes (`src/lib/og/limits.ts`). They pull against each other: what makes a card smaller can make it slower to draw, as libwebp's effort 6
-  does. `cardResponse` warns in the server's console when a card it returns breaks either.
+  takes (`src/lib/og/limits.ts`). They pull against each other: what makes a card smaller can make it slower to draw,
+  as an encoder's effort does (`WEBP_EFFORT`, `GIF_EFFORT` in `animation.ts`). `cardResponse` warns in the server's
+  console when a card it returns breaks either.
 - **A card may weigh at most 4.4 MB** (`CARD_BYTE_LIMIT`, 4,400,000 bytes): under Vercel's limit on a function's
   response body that isn't streamed, 4.5 MB, which covers the whole body, so 100,000 bytes are left for the rest of
   the response. `cardResponse` warns in the server's console when a card it returns is over. It's under what the
@@ -399,10 +408,12 @@ the pages, and the clapboard hides on any page without a counterpart.
   what moves placed by time rather than by counting frames (Parker, 2026-11-29). It replaced drawing a frame a tick
   and showing only every second one in the fades and the portal (`PASSAGE_STEP`), which Parker could barely tell from
   every frame, but whose dropped frames were drawn for nothing. **It's the lowest frame rate a card may have**, by
-  Parker's decision: noticeably low, but still fine to look at. The card is a lossless WebP at full size, which he put
-  ahead of frame rate. At a frame every `FRAME_MS`, that's 1.84 MB for `/`, 2.17 MB for `/play`, 0.40 MB for
-  `/contact` and 0.50 MB for `/connect`; with every second tick it was 2.92, 3.48, 0.65 and 0.81 MB. Drawn at half size
-  (`RENDER_DIVISOR`), it's 0.72, 0.87, 0.22 and 0.27 MB (2026-11-29). What didn't:
+  Parker's decision: noticeably low, but still fine to look at. The card is a lossless WebP, which he put ahead of frame
+  rate, and since the limit on time, at libwebp's least effort (`WEBP_EFFORT`), as the GIF is at cgif's
+  (`GIF_EFFORT`). At a frame every `FRAME_MS`, that's 1.84 MB for `/`, 2.17 MB for `/play`, 0.40 MB for `/contact` and
+  0.50 MB for `/connect`; with every second tick it was 2.92, 3.48, 0.65 and 0.81 MB. Drawn at half size
+  (`RENDER_DIVISOR`), it's 0.72, 0.87, 0.22 and 0.27 MB, and at the least effort 0.96, 1.08, 0.37 and 0.34 MB
+  (2026-11-29). What didn't:
   - As a GIF, the portal alone is about 4.8 MB however it's encoded, without losing anything.
   - libvips's lossy GIF settings turned the portal blue, since `interPaletteMaxError` let it reuse a page's palette,
     and left portal pixels on the page, since `interFrameMaxError` skips pixels near the last frame's.

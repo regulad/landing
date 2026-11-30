@@ -2,9 +2,10 @@ import { performance } from "node:perf_hooks";
 import { headers } from "next/headers";
 import Negotiator from "negotiator";
 import { minecraftPortal, PORTAL_FRAME_SIZE, PORTAL_FRAMES } from "@/lib/minecraftPortal";
-import { AnimationWriter } from "./animation";
+import sharp from "sharp";
+import { AnimationWriter, encodeStill } from "./animation";
 import type { ColorScheme } from "./colorScheme";
-import { CARD_TYPES, type CardFormat } from "./formats";
+import { CARD_TYPES, isStill, type CardFormat } from "./formats";
 import { CARD_BYTE_LIMIT, FETCH_TIME_LIMIT_MS, networkMs } from "./limits";
 import type { Bordering } from "./obsidianBorder";
 import { loadPage, requestOrigin, type Page } from "./pageImage";
@@ -229,36 +230,51 @@ export async function portalCardResponse(from: string, to: string, what: string,
 /**
  * The card from the page at path `from` through the portal to the page at path `to` and back, as
  * a looping animation in `format`, both pages drawn as the site at `origin` serves them to a
- * browser preferring `colorScheme`, in `border` if it's given.
+ * browser preferring `colorScheme`, in `border` if it's given. In a still format, it's the
+ * animation's first frame, drawn alone.
  */
 export async function portalCard(origin: string, from: string, to: string, format: CardFormat, { colorScheme = CARD_COLOR_SCHEME, border }: CardOptions = {}): Promise<Buffer> {
     // The border first, so that if it fails, no pages have been loaded that would need closing.
     const bordered = await border?.(CARD_SIZE, 1 / RENDER_DIVISOR);
-    // In the viewport they'd have at OG_SIZE, drawn RENDER_DIVISOR times smaller.
+    const size = { width: bordered?.width ?? CARD_SIZE.width, height: bordered?.height ?? CARD_SIZE.height };
+    /** `card`, a frame of the card, in the border if it has one. */
+    const framed = (card: Buffer) => (bordered ? bordered.around(card) : card);
+    // In the viewport they'd have at OG_SIZE, drawn RENDER_DIVISOR times smaller. A still shows the
+    // page the card starts on alone, so the page it goes to isn't loaded for one.
     const [startPage, endPage] = await Promise.all([
         loadPage(origin, from, CARD_SIZE, PAGE_SCALE / RENDER_DIVISOR, { colorScheme }),
-        loadPage(origin, to, CARD_SIZE, PAGE_SCALE / RENDER_DIVISOR, { overModem: true, colorScheme }),
+        isStill(format) ? undefined : loadPage(origin, to, CARD_SIZE, PAGE_SCALE / RENDER_DIVISOR, { overModem: true, colorScheme }),
     ]);
     try {
-        const paintPortal = portalPainter();
-        // Each frame is drawn into this one buffer, and the writer keeps a compressed copy (animation.ts).
-        const writer = new AnimationWriter(bordered?.width ?? CARD_SIZE.width, bordered?.height ?? CARD_SIZE.height);
-        const frame = Buffer.alloc(FRAME_BYTES);
-        /** Adds `card`, a frame of the card, in the border if it has one, shown for `delayMs`. */
-        const add = (card: Buffer, delayMs: number) => writer.add(bordered ? bordered.around(card) : card, delayMs);
-        // The portal's clock, which runs while it shows, so it keeps turning from one passage to the
-        // next, as one portal would.
-        let portalMs = 0;
         /** A page, and where its clock stands: when its next stretch starts. */
         type Clocked = { readonly page: Page; ms: number };
         const start: Clocked = { page: startPage, ms: 0 };
-        const end: Clocked = { page: endPage, ms: 0 };
+
+        // The first page's frames as it comes back at the end of the loop come just before the
+        // animation's first frame on its clock, so they're drawn first and kept for the end: a
+        // moving page then runs on into frame 0 without a jump. A still draws them too, so that a
+        // moving page stands as the animation's first frame shows it.
+        const returning: Buffer[] = [];
+        for (const { atMs } of framesOf(FADE_MS)) returning.push(Buffer.from(await start.page.at(atMs)));
+        start.ms = FADE_MS;
+        if (isStill(format)) return await encodeStill(sharp(framed(await start.page.at(start.ms)), { raw: { ...size, channels: 4 } }), format);
+
+        const paintPortal = portalPainter();
+        // Each frame is drawn into this one buffer, and the writer keeps a copy (animation.ts).
+        const writer = new AnimationWriter(size.width, size.height);
+        const frame = Buffer.alloc(FRAME_BYTES);
+        /** Adds `card`, a frame of the card, in the border if it has one, shown for `delayMs`. */
+        const add = (card: Buffer, delayMs: number) => writer.add(framed(card), delayMs);
+        // The portal's clock, which runs while it shows, so it keeps turning from one passage to the
+        // next, as one portal would.
+        let portalMs = 0;
+        const end: Clocked = { page: endPage!, ms: 0 };
 
         /** `clocked`'s page alone: while it loads, a frame every FRAME_MS until it's in, then for HOLD_MS. */
         const hold = async (clocked: Clocked) => {
-            for (; clocked.page.loading; clocked.ms += FRAME_MS) await add(await clocked.page.at(clocked.ms), FRAME_MS);
-            if (!clocked.page.animated) await add(await clocked.page.at(clocked.ms), HOLD_MS);
-            else for (const { atMs, shownMs } of framesOf(HOLD_MS)) await add(await clocked.page.at(clocked.ms + atMs), shownMs);
+            for (; clocked.page.loading; clocked.ms += FRAME_MS) add(await clocked.page.at(clocked.ms), FRAME_MS);
+            if (!clocked.page.animated) add(await clocked.page.at(clocked.ms), HOLD_MS);
+            else for (const { atMs, shownMs } of framesOf(HOLD_MS)) add(await clocked.page.at(clocked.ms + atMs), shownMs);
             clocked.ms += HOLD_MS;
         };
         /**
@@ -271,30 +287,24 @@ export async function portalCard(origin: string, from: string, to: string, forma
                 const page = await here.page.at(here.ms + atMs);
                 paintPortal(portalMs + atMs, frame);
                 mix(frame, page, (atMs + shownMs / 2) / FADE_MS);
-                await add(frame, shownMs);
+                add(frame, shownMs);
             }
             here.ms += FADE_MS;
             portalMs += FADE_MS;
             for (const { atMs, shownMs } of framesOf(PORTAL_MS)) {
                 paintPortal(portalMs + atMs, frame);
-                await add(frame, shownMs);
+                add(frame, shownMs);
             }
             portalMs += PORTAL_MS;
             for (const { atMs, shownMs } of framesOf(FADE_MS)) {
                 const page = await arriving(atMs);
                 paintPortal(portalMs + atMs, frame);
                 mix(frame, page, 1 - (atMs + shownMs / 2) / FADE_MS);
-                await add(frame, shownMs);
+                add(frame, shownMs);
             }
             portalMs += FADE_MS;
         };
 
-        // The first page's frames as it comes back at the end of the loop come just before the
-        // animation's first frame on its clock, so they're drawn first and kept for the end: a
-        // moving page then runs on into frame 0 without a jump.
-        const returning: Buffer[] = [];
-        for (const { atMs } of framesOf(FADE_MS)) returning.push(Buffer.from(await start.page.at(atMs)));
-        start.ms = FADE_MS;
         await hold(start);
         await passage(start, (atMs) => end.page.at(end.ms + atMs));
         end.ms += FADE_MS;
@@ -304,6 +314,6 @@ export async function portalCard(origin: string, from: string, to: string, forma
         return await writer.finish(format);
     } finally {
         startPage.close();
-        endPage.close();
+        endPage?.close();
     }
 }
