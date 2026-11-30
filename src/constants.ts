@@ -195,8 +195,7 @@ export const socials = [
   },
 ] satisfies Social[];
 
-export const bio = "NC State 2029 Electrical Engineering & Computer Engineering student. " +
-  "Amateur software engineer & hobby photographer. ";
+export const bio = "NC State 2029 Electrical/Computer Engineering student.";
 
 /** The address the contact pages give, which they draw with BogusEmail. */
 export const email = "pw@regulad.net";
@@ -204,8 +203,7 @@ export const email = "pw@regulad.net";
 /** /contact's paragraph: its text before the address, and after it. */
 export const contactText = {
   beforeEmail: "You can reach me via email at ",
-  afterEmail: ", or on any of the social media platforms linked below. I am likely to repond fastest on Twitter (X), " +
-    "LinkedIn, or Discord.",
+  afterEmail: ", or on any of the social media platforms linked below.",
 };
 
 /** /connect's text, around its address and its list of socials. */
