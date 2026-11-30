@@ -278,7 +278,11 @@ the pages, and the clapboard hides on any page without a counterpart.
   `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; and `text-decoration`
   and `border` with `!important` are split into their longhands, since Takumi 2.22.1 drops shorthands that mix value
   types when they're `!important` (kane50613/takumi#2797). What only a script draws isn't in the card, but for the
-  particle background and the modem load.
+  particle background and the modem load. It also leaves out the `@font-face` rules whose `unicode-range` covers
+  nothing the page can draw (`pruneFontFaces`), for speed rather than for Takumi: next/font gives every page every
+  face's slices, 209, of which a page needs about 23, and Takumi took a quarter longer over each frame of `/` and
+  `/play` with them all (2026-11-29). What's drawn is the same. The site's CSS is otherwise tree-shaken only as
+  Tailwind does it, across the whole site.
 - A play-side counterpart arrives over the modem, as the site loads a page the visitor navigates to: `modemPage.ts`
   steps the same `ModemLine` by the time between frames from the counterpart's first fade-in frame, so it's blank as it fades in,
   and the hold waits until it's in. The page a card starts and ends on never loads this way, so frame 0 stays whole.

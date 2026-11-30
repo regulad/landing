@@ -45,6 +45,10 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 //   where the body's first child's margin collapses through it; on this site that's the
 //   browser's own colour anyway, since the play side's canvas is (classic.css), and the work side
 //   covers the whole viewport.
+// - @font-face rules whose unicode-range covers nothing the page can draw are left out
+//   (pruneFontFaces). next/font gives every page every face's slices, 209 in all, of which a page
+//   needs about 23, and with them all Takumi took a quarter longer over each frame of / and /play
+//   (2026-11-29). What's drawn is the same.
 
 /** Elements whose content never draws, or that only work in a browser. */
 const OMITTED = ["script", "noscript", "template", "link", "meta", "title"];
@@ -132,6 +136,61 @@ function patchCss(text: string, url: URL, colorScheme: ColorScheme): string {
         );
 }
 
+/**
+ * What a renderer may draw that's in no page's text: a space and a no-break space, list markers (a
+ * disc, a circle, a square, and an ordered list's digits and full stop), text-overflow's ellipsis,
+ * and quotation marks and hyphens.
+ */
+const RENDERER_TEXT = "\u0020\u00a0•◦▪0123456789.…“”‘’\u2010-";
+
+/**
+ * Every code point `document` can draw with `css`: its text, and the attribute values a renderer may
+ * draw in an element's place, each in upper and lower case as text-transform may draw it; the text
+ * `css` generates (content), its escapes read; and RENDERER_TEXT. More than it draws is harmless: it
+ * only keeps a font face it doesn't need.
+ */
+function drawableCodePoints(document: Document, css: string[]): Set<number> {
+    const attributes = Array.from(document.querySelectorAll("[alt], [value], [placeholder]"), (element) =>
+        ["alt", "value", "placeholder"].map((name) => element.getAttribute(name) ?? "").join(" "),
+    );
+    const generated = css.flatMap((sheet) =>
+        Array.from(sheet.matchAll(/(?<![\w-])content\s*:\s*([^;}]+)/g), ([, value]) =>
+            value.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex: string) => {
+                const point = parseInt(hex, 16);
+                return point <= 0x10ffff ? String.fromCodePoint(point) : "";
+            }),
+        ),
+    );
+    const text = [document.documentElement.textContent ?? "", ...attributes, ...generated, RENDERER_TEXT].join("");
+    const points = new Set<number>();
+    for (const character of text + text.toUpperCase() + text.toLowerCase()) points.add(character.codePointAt(0)!);
+    return points;
+}
+
+/** Whether `ranges`, a unicode-range's value, covers any of `points`, or can't be read. */
+function coversAny(ranges: string, points: Set<number>): boolean {
+    return ranges.split(",").some((range) => {
+        const [, start, end] = /^\s*u\+([0-9a-f?]+)(?:-([0-9a-f]+))?\s*$/i.exec(range) ?? [];
+        if (!start) return true;
+        const low = parseInt(start.replaceAll("?", "0"), 16);
+        const high = parseInt(end ?? start.replaceAll("?", "f"), 16);
+        for (const point of points) if (point >= low && point <= high) return true;
+        return false;
+    });
+}
+
+/**
+ * `css` without the @font-face rules whose unicode-range covers none of `points`, which Takumi would
+ * otherwise take in on every frame. A face without a unicode-range stays, as does one that can't be
+ * read.
+ */
+function pruneFontFaces(css: string, points: Set<number>): string {
+    return css.replace(/@font-face\s*\{[^}]*\}/g, (face) => {
+        const ranges = /unicode-range\s*:\s*([^;}]+)/i.exec(face)?.[1];
+        return ranges && !coversAny(ranges, points) ? "" : face;
+    });
+}
+
 /** `pixels`, RGBA, over `canvas`, as a browser's canvas is where nothing on the page has a background. */
 function overCanvas(pixels: Uint8Array, canvas: readonly [number, number, number]): Buffer {
     const out = Buffer.alloc(pixels.length);
@@ -186,7 +245,7 @@ export async function loadPage(
         // Its load over the modem counts the page as the site serves it, before it's changed here.
         const modemPlan = overModem ? planModemLoad(document) : undefined;
 
-        const css = await Promise.all(
+        const linked = await Promise.all(
             Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(async (link) => {
                 const url = new URL(link.getAttribute("href") ?? "", pageUrl);
                 return patchCss(await (await fetchSite(url.href)).text(), url, colorScheme);
@@ -201,6 +260,9 @@ export async function loadPage(
             image.removeAttribute("sizes");
         }
         const root = document.documentElement;
+        // Only the font faces it can draw with, from what's left of it to draw.
+        const drawable = drawableCodePoints(document, linked);
+        const css = linked.map((sheet) => pruneFontFaces(sheet, drawable));
 
         // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
         const fetching = { fetch: fetchSite, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
