@@ -282,8 +282,8 @@ function opacityWithin(element: Element, root: Element): number {
 /** The page's own background, which shows wherever nothing else paints. */
 function pageBackground(): string {
   for (const element of [document.body, document.documentElement]) {
-    const colour = getComputedStyle(element).backgroundColor;
-    if (colour !== "rgba(0, 0, 0, 0)" && colour !== "transparent") return colour;
+    const color = getComputedStyle(element).backgroundColor;
+    if (color !== "rgba(0, 0, 0, 0)" && color !== "transparent") return color;
   }
   return "#ffffff";
 }

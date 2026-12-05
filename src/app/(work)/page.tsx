@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { bio, socials } from "@/constants";
 import React from "react";
 // Copyright Noah Varman, who took it on commission; Parker holds the right to redistribute it, under
-// the site's CC BY-NC-SA 4.0 (AGENTS.md, "Licences").
+// the site's CC BY-NC-SA 4.0 (AGENTS.md, "Licenses").
 import portraitPicture from "@/assets/f5/f5a2635f93ef5634c18cf164b8cc07d1335c9811233a66c704cf5a1747344ae6.jpg";
 import Link from "next/link";
 import ParticleBackground from "@/components/ui/particleBackground/particleBackground";

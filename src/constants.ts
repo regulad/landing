@@ -235,7 +235,7 @@ export const footerLines = [
   ],
 ] satisfies FooterSegment[][];
 
-/** The lines the work side's footer adds after `footerLines`: the credit for `/`'s portrait (AGENTS.md, "Licences"). */
+/** The lines the work side's footer adds after `footerLines`: the credit for `/`'s portrait (AGENTS.md, "Licenses"). */
 export const workFooterLines = [
   ["Portrait copyright © Noah Varman"],
 ] satisfies FooterSegment[][];

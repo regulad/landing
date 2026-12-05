@@ -44,7 +44,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/deploym
 
 TypeScript is pinned to an exact version, as it doesn't follow Semantic Versioning: its minor releases can make
 breaking changes, and it declined to adopt SemVer in
-[microsoft/TypeScript#14116](https://github.com/microsoft/TypeScript/issues/14116).
+[`microsoft/TypeScript#14116`](https://github.com/microsoft/TypeScript/issues/14116).
 
 The tsParticles packages are pinned exactly too: `@tsparticles/react` requires `@tsparticles/engine` at its own exact
 version, so the three move together.
@@ -58,7 +58,7 @@ releases remove public options within a major, as 3.3.6 dropped `layoutZoom` (it
 any release. `framer-motion`, its peer, says it adheres to Semantic Versioning (its CHANGELOG, checked 2026-11-28).
 
 `@mdx-js/loader` and `@mdx-js/react` follow patch releases only (`~`): MDX doesn't say it follows SemVer (its
-contribute guide only says releases bump a "patch, minor, or major", checked 2026-11-28), so a minor release could
+contributing guide only says releases bump a "patch, minor, or major," checked 2026-11-28), so a minor release could
 break, but a patch is taken as safe.
 
 `takumi-js`, which draws the OpenGraph cards, is pinned exactly: it doesn't say it follows SemVer, and it releases every
@@ -75,11 +75,13 @@ the corresponding library?"). Its latest, 30.0.0, describes jsdom 30; there's no
 follows SemVer (checked 2026-11-29). `@types/negotiator` is pinned exactly too, for DefinitelyTyped's reason above. Its
 latest, 0.6.5, describes negotiator 0.6, but the constructor and `mediaTypes` the cards use are the same in 1.1.0.
 
+<!-- LTeX: rules-=MASS_AGREEMENT -->
 `undici`, whose HTTP cache the OpenGraph images fetch through, is pinned exactly, at the version jsdom already brought
 in: its README doesn't say it follows SemVer (checked 2026-11-29).
+<!-- LTeX: rules#=MASS_AGREEMENT -->
 
-## Licence
+## License
 
 Free software, under the GNU Affero General Public License, version 3 or (at your option) any later version
-([`LICENSE.md`](LICENSE.md)). The content and code blocks the site shows have their own licences, which its footer
+([`LICENSE.md`](LICENSE.md)). The content and code blocks the site shows have their own licenses, which its footer
 states.

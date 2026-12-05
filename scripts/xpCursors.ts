@@ -130,8 +130,8 @@ function cursor(res: Map<number, Map<number, Buffer>>, group: number) {
 
 /** An image's RGBA, with screen-invert pixels as `invert`. */
 function rgba(pixels: readonly Pixel[], invert: "black" | "white"): Buffer {
-    const colours = { transparent: [0, 0, 0, 0], black: [0, 0, 0, 255], white: [255, 255, 255, 255] };
-    return Buffer.from(pixels.flatMap((p) => colours[p === "invert" ? invert : p]));
+    const colors = { transparent: [0, 0, 0, 0], black: [0, 0, 0, 255], white: [255, 255, 255, 255] };
+    return Buffer.from(pixels.flatMap((p) => colors[p === "invert" ? invert : p]));
 }
 
 /**
@@ -152,7 +152,7 @@ function withoutPhys(png: Buffer): Buffer {
 async function png(raw: Buffer, width: number, height: number): Promise<Buffer> {
     const encoded = withoutPhys(
         await sharp(raw, { raw: { width, height, channels: 4 } })
-            .png({ palette: true, colours: 4, dither: 0, effort: 10, compressionLevel: 9 })
+            .png({ palette: true, colors: 4, dither: 0, effort: 10, compressionLevel: 9 })
             .toBuffer(),
     );
     const decoded = await sharp(encoded).ensureAlpha().raw().toBuffer();

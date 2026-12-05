@@ -24,7 +24,7 @@ from `master`. [README.md](README.md) covers running it.
     of its design. Faces any page uses are declared in the root layout, so every page preloads them, and the clapboard
     prefetches its destination.
   - Next.js prefetches nothing under `next dev`, so a navigation there waits on the dev server compiling the page. In
-    development only, `src/lib/devPrefetch.ts` requests the pages production would prefetch (the clapboard's
+    development only, `src/lib/devPrefetch.ts` requests the pages that production would prefetch (the clapboard's
     destination, and pages that links in view point to), and the scripts and stylesheets their HTML loads, so the dev
     server compiles, renders and builds them ahead. It can't fill the router's cache, so a click still makes its
     request, to a server that's ready for it.
@@ -34,24 +34,26 @@ from `master`. [README.md](README.md) covers running it.
 
 ## Conventions
 
+<!-- LTeX: rules-=EN_UNPAIRED_QUOTES -->
 - No `globalThis`, or `window` or `self` globals, unless it's the only way to reach a resource, as reading the viewport's
   size or posting from a worker are. Code gets what it depends on through dependency injection: props, context and refs.
   The particle background hands the tile transition a ref to itself through `useTileBackdrop`, for example, rather than
   the transition finding tsParticles' engine on `globalThis`.
+  <!-- LTeX: rules#=EN_UNPAIRED_QUOTES -->
 
 ## Dark mode
 
 - Dark mode follows the browser's `prefers-color-scheme` media query and nothing else. The site never gets a toggle
   of its own: no switch on the page, no stored preference, no class on `<html>`, no `next-themes`.
 - The root layout's metadata puts `<meta name="darkreader-lock">` in every page's head, which tells Dark Reader, and
-  darkening extensions like it, that the site has a dark mode of its own (darkreader/darkreader's CONTRIBUTING.md,
+  darkening extensions like it, that the site has a dark mode of its own (`darkreader/darkreader`'s CONTRIBUTING.md,
   "Disabling Dark Reader on your site"). Dark Reader checks only that the tag is there, but it carries content, since
   Next.js leaves out a `<meta>` whose content is empty.
-- The work side's colours are shadcn/ui's tokens in `globals.css`: light on `:root`, dark under the media query, which
-  sets `color-scheme` too, so scrollbars and form controls follow. A colour that should change with the mode comes
+- The work side's colors are `shadcn/ui`'s tokens in `globals.css`: light on `:root`, dark under the media query, which
+  sets `color-scheme` too, so scrollbars and form controls follow. A color that should change with the mode comes
   from a token, as the particle background's fade does, rather than being written out.
 - The play side's dark mode is what a browser draws for an unstyled page in its dark `color-scheme`, as its light
-  mode is IE9's defaults. `classic.css` takes its colours from `--classic-*` variables: IE9's, and in dark mode
+  mode is IE9's defaults. `classic.css` takes its colors from `--classic-*` variables: IE9's, and in dark mode
   Chrome's, from Blink's `LayoutTheme::DefaultSystemColor` and Chrome 158's rendering (its header gives the details).
   The work side's dark tokens skip a document with a play page in it (`:root:not(:has(#htmlSurrogate))`), and the
   root `<body>` around a play page takes the play page's background (`classicAddendum.css`). XP's I-beam and
@@ -59,25 +61,25 @@ from `master`. [README.md](README.md) covers running it.
 - An inversion (`filter: invert(1)`, with media inverted back) was tried first and dropped: it turned links yellow
   and green, and inverted text selection too.
 - The OpenGraph cards draw the dark pages (`CARD_COLOR_SCHEME` in `pairCard.ts`), and only `/_github` can be asked
-  for the light ones. Takumi's core can match `prefers-color-scheme: dark`, but takumi-js 2.22.1's render options can't
-  ask it to (kane50613/takumi#2798), so `pageImage.ts` swaps the stylesheets' `prefers-color-scheme` queries instead,
-  which reaches everything here that changes with the mode, since none of it uses `light-dark()` or system colours.
+  for the light ones. Takumi's core can match `prefers-color-scheme: dark`, but `takumi-js` 2.22.1's render options can't
+  ask it to (`kane50613/takumi#2798`), so `pageImage.ts` swaps the stylesheets' `prefers-color-scheme` queries instead,
+  which reaches everything here that changes with the mode, since none of it uses `light-dark()` or system colors.
   Where a page has no background, the card shows a browser's own canvas for the scheme, white or Chrome's dark #121212.
 
-## Licences
+## Licenses
 
-- The code is AGPL-3.0-or-later ([LICENSE.md](LICENSE.md)). What the site shows has its own licences, which the footer
+- The code is AGPL-3.0-or-later ([LICENSE.md](LICENSE.md)). What the site shows has its own licenses, which the footer
   on both sides states, from `footerLines` in `src/constants.ts`: CC BY-NC-SA 4.0 for its content, and Apache-2.0 for
   code blocks on its pages.
 - They mix within files, by choice: a page's prose is CC BY-NC-SA 4.0 though the `.tsx` file it sits in is AGPL, and
-  there's no per-file licence marking. `content/` holds the play side's pages, but it isn't a licence boundary either.
+  there's no per-file license marking. `content/` holds the play side's pages, but it isn't a license boundary either.
 - regulad/brand's assets, the logo among them, are under neither: its README reserves all rights to them.
 - The work side's portrait (`src/app/(work)/page.tsx`) is Noah Varman's photo, taken on
   commission, and its copyright is his, not Parker's, whom the footer's copyright line names. Parker holds the sole
   right to redistribute it, so it's under the site's CC BY-NC-SA 4.0 with the rest of the page (Parker, 2026-11-30).
   Every work-side page's footer credits him, from `workFooterLines` in `src/constants.ts`, and no play-side page's
   does.
-- Microsoft's Windows pointers are under none of these licences: XP's default cursors in
+- Microsoft's Windows pointers are under none of these licenses: XP's default cursors in
   `src/app/(play)/xpCursors.css`, whose generator, `scripts/xpCursors.ts`, gives their source and how they were
   converted.
 
@@ -88,19 +90,19 @@ from `master`. [README.md](README.md) covers running it.
   Dependabot's `gitsubmodule` updates keep it current, without a cooldown, since every commit there is Parker's own
   export, and the auto-merge workflow merges them.
 - The logo (`src/components/ui/logo/`) reads the Logo Vector export's markup at build and puts it in the page, its own
-  stroke attributes set to `currentColor`, so it's drawn in the text's colour, and heavier than the export: they're
+  stroke attributes set to `currentColor`, so it's drawn in the text's color, and heavier than the export: they're
   attributes rather than CSS so that the OpenGraph cards' renderer, which applies no stylesheet inside an SVG, draws
   them too. The stroke is `STROKE_MULTIPLIER` times the export's,
   which Parker tunes by eye, clamped between 1 and the stem width of the text beside it (which each layout passes,
   measured). The full stem width, three to four times the export's stroke, clogged its details into a blot. Figma sizes the export to the mark's outline at its own stroke, so `logo.tsx` grows
-  the viewBox for the heavier one, and the logo's box bounds the whole stroke. It's an atomic inline, so a link doesn't underline it.
+  the `viewBox` for the heavier one, and the logo's box bounds the whole stroke. It's an atomic inline, so a link doesn't underline it.
   Neither Next.js bundler imports an SVG's text without a loader rule, and webpack's would collide with Next.js's own
   SVG image rule.
 
 ## The work side's loading bar
 
 - Navigating between `/` and `/contact` shows a bar at the top that creeps along while the page loads and goes once it
-  commits, as in regulad/doppelganger, from the same library, `react-transition-progress` (with `framer-motion`, its
+  commits, as in `regulad/doppelganger`, from the same library, `react-transition-progress` (with `framer-motion`, its
   peer). The `(work)` layout holds its provider and the bar. The header's two links are the library's `<Link>`, which
   starts the bar inside the navigation's React transition. Other links don't show it.
 - A prefetched page commits in the same render as the click, so the bar paints only when something is loading.
@@ -123,13 +125,15 @@ from `master`. [README.md](README.md) covers running it.
   started its load. React renders the attribute only with the server's snapshot of a `useSyncExternalStore`, which it
   takes only while hydrating, so a page mounting client-side never has it. The rule applies only under
   `(scripting: enabled)` and without reduced motion, so a page no script will load stays shown; Takumi matches neither,
-  so the OpenGraph cards draw the page whole. StrictMode runs a mount's effects twice in development, so `ModemLoad`
+  so the OpenGraph cards draw the page whole. `StrictMode` runs a mount's effects twice in development, so `ModemLoad`
   tells its mount from a navigation by the path it mounted on, not the last path it showed.
+<!-- LTeX: rules-=EN_REPEATEDWORDS -->
 - Images download as Netscape's did, each from the moment its tag arrives, sharing the line evenly with the HTML and with
   each other, so text slows while they come in. There's no connection limit, though Netscape's was 4. Whatever its real
   format, an image's bytes are a baseline JPEG's of its size (`jpegBytes`, whose constants say what they were measured
   from), and it's drawn from the top down in 16-line bands once its header is in. Once the load snaps in,
   the images in view go on downloading, and the rest appear whole.
+  <!-- LTeX: rules#=EN_REPEATEDWORDS -->
 - Nothing React renders is changed to hide it. Pending elements carry `data-modem-pending`, which React doesn't manage,
   and pending text is a CSS Custom Highlight with transparent text, since a text node can't carry an attribute. An image
   is cropped to what's drawn of it by a rule in a stylesheet the load adopts, matched by `data-modem-image`.
@@ -145,12 +149,14 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - `content/index.mdx` is `/play`. Every other file is a page at `/c/` and its path under `content/`:
   `content/nav/gallery.mdx` is `/c/nav/gallery`. A new file anywhere in `content/` is a new page with no new route, from
   the one catch-all, `src/app/(play)/c/[...path]/page.tsx`, which prerenders them all and 404s anything else.
+<!-- LTeX: rules-=THE_SUPERLATIVE -->
 - The files directly in `content/nav/` are the play side's navigation too, after the title and Connect (`/connect` stays
   a page of its own, paired with `/contact` for the clapboard). Each exports
   `export const metadata = { title: "…", order: 1 }`: the title for the tab and the link, the order for the
   navigation, lowest first, then by title.
+  <!-- LTeX: rules#=THE_SUPERLATIVE -->
 - `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws links to the site's
-  own pages as `<Link>`s, so they navigate client-side, prefetched and through the sides' view transitions.
+  own pages as `<Link>` components, so they navigate client-side, prefetched and through the sides' view transitions.
 - A photo is a Markdown image of a photo in the store (below), by the `@/` alias from any MDX file:
   `![alt](@/assets/3f/3f8e….jpg)`, with the whole hash, as `scripts/importPhotos.ts` prints it. They're committed at
   full size; next/image scales them on request. Consecutive image lines, a paragraph of nothing but images, are a photo
@@ -162,6 +168,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   load counts its bytes for, drawing it top-down in bands; at the originals' sizes, a 6000 × 4000 photo would count as
   3.4 MB. `rehype-mdx-import-media` is pinned exactly at 1.4.0: its README makes no SemVer statement (checked
   2026-11-29).
+- An LTeX+ magic comment in MDX is a link reference definition, `[comment]: <> "LTeX: ..."`, which compiles to nothing,
+  so one on its own line beside a photo grid leaves the grid a paragraph of nothing but images (`@mdx-js/mdx` 3.1.1,
+  checked 2026-12-05).
 - `src/lib/content.ts` imports content by relative path: webpack resolves a template literal's import from the folder
   its static part names, which a tsconfig `paths` alias doesn't match. It also references `@types/mdx` itself, since
   TypeScript 6 brings in no `@types` package that nothing names.
@@ -186,14 +195,14 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   neither. The portrait has no tooltip: it's on the work side, and it isn't Parker's photo.
   - `src/lib/rehypePhotoStore.ts` marks each image with its photo's hash before `rehype-mdx-import-media` replaces its
     path with an import. `ContentImage` reads the sidecar as the page renders, at build, since every page that shows one
-    is prerendered. An MDX compile that read it would be cached past a change to the sidecar: neither bundler knows the
-    compile depends on it, and webpack's cache outlives a build on Vercel.
+    is prerendered. An MDX compilation that read it would be cached past a change to the sidecar: neither bundler knows
+    the compilation depends on it, and webpack's cache outlives a build on Vercel.
   - For the same reason, `next dev` doesn't compile MDX again when `rehypePhotoStore.ts` or `photoStore.ts` changes:
     delete `.next/dev/cache` and restart it.
-- ExifTool comes from `exiftool-vendored`, which follows Semver by its CHANGELOG, and its majors agree (checked
+- ExifTool comes from `exiftool-vendored`, which follows SemVer by its CHANGELOG, and its majors agree (checked
   2026-11-30), as `json5`'s CHANGELOG and releases do; `json5` is a dependency rather than a dev one, since
   `ContentImage` parses sidecars. `local-reverse-geocoder` is pinned exactly at 0.17.0: its README makes no SemVer
-  statement (checked 2026-11-30). Its postinstall, which downloads dumps only when environment variables ask it to, is
+  statement (checked 2026-11-30). Its `postinstall`, which downloads dumps only when environment variables ask it to, is
   denied in `pnpm-workspace.yaml`.
 - ExifTool doesn't know AnalogExif's XMP schema, where a scan's film goes, so the scripts give it
   `scripts/analogExif.config`, whose header gives its sources.
@@ -215,7 +224,7 @@ there's nothing for a version to name.
 ## Config files
 
 - The ESLint config is `.config/eslint.config.ts`, as ESLint's maintainers suggest for keeping it out of the root
-  (eslint/eslint#18294). ESLint doesn't look in `.config/` by itself, so `pnpm run lint` passes `--config`, and with
+  (`eslint/eslint#18294`). ESLint doesn't look in `.config/` by itself, so `pnpm run lint` passes `--config`, and with
   `--config` the patterns in `files` and `ignores` resolve against the working directory, the repository root.
   `tsconfig.json` includes `.config/**/*.ts`, since its `**` globs skip dot-directories. Editors need the path too:
   `.vscode/settings.json` gives it to VS Code's ESLint extension through `eslint.options`.
@@ -231,6 +240,10 @@ there's nothing for a version to name.
 
 - `pnpm run type-check` runs `next typegen` before `tsc`. `next-env.d.ts`, which declares image and stylesheet imports
   for TypeScript, is generated by Next.js and gitignored, so a fresh clone, CI's included, has none until then.
+- Two of the pre-commit hooks come from regulad/pre-commit-hooks: `ltex-plus`, LanguageTool through LTeX+ on the
+  Markdown and MDX, and `codebook`, Codebook on the names the code defines. They run the tools and settings
+  regulad/dotfiles installs, and both read this project's words from `.vscode/ltex.dictionary.en-US.txt`, the one file
+  in `.vscode/` that's committed besides `settings.json`. No CI job runs pre-commit, so neither needs skipping there.
 
 ## Scripts
 
@@ -241,7 +254,7 @@ there's nothing for a version to name.
   - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).
   - `importPhotos.ts`, `filmAnnotate.ts` and `checkPhotoStore.ts` keep the photo store (above), and share
     `exiftool.ts`.
-  - Node.js runs them as TypeScript as they are, so their imports of `src/` end in `.ts`, which tsconfig.json allows
+  - Node.js runs them as TypeScript as they are, so their imports of `src/` end in `.ts`, which `tsconfig.json` allows
     (`allowImportingTsExtensions`), and reach only modules that import nothing Node.js can't load by itself, such as
     `src/lib/og/limits.ts`.
 
@@ -254,8 +267,8 @@ the pages, and the clapboard hides on any page without a counterpart.
 - It's a capture held over the page, not a view transition. On the click, the sleight overlay (`sleightOverlay.ts`)
   fades the tile grid's borders in over the live page, as plain DOM, while snapdom captures the page beneath it. The
   final overlay (`finalOverlay.ts`) then takes its place in one frame, holds the capture while the router navigates,
-  and once the new route commits flips it away in tiles. Both overlays take the grid from `tileGrid.ts`, so they agree
-  to the device pixel, and the transition's sizes, colours and timing are tuned there. The provider sits in the root
+  and, once the new route commits, flips it away in tiles. Both overlays take the grid from `tileGrid.ts`, so they agree
+  to the device pixel, and the transition's sizes, colors, and timing are tuned there. The provider sits in the root
   layout, since the layout that starts the transition unmounts during it.
 - Resizing the window aborts the transition, leaving whichever page is beneath.
 - While a transition runs, `<html>` carries `data-tile-transition`, and the whole site shows the busy cursor
@@ -277,25 +290,29 @@ the pages, and the clapboard hides on any page without a counterpart.
   it yields once each slice has used up a 16 ms budget, which snapdom 3.8.3 doesn't let a caller lower; slices overrun
   it to about 28 ms. On a production build at 1035×665, the click's own task took 2 ms, and the 384 ms from the click
   to the final overlay held 130 ms of main-thread work in slices of up to 28 ms, none over 50 ms.
+<!-- LTeX: rules-=EN_A_VS_AN -->
 - The tiles are drawn by a worker, on WebGL2 through an OffscreenCanvas: one instanced draw call a frame, whatever the
   tile count. The new route mounts during the reveal, and tsParticles starts with it on `/`, so a renderer on the main
   thread would drop frames. The DOM version this replaced animated an `outline` and a transform on one `<canvas>` per
   tile, about 1,600 at 2560×1440, and ran at about 10 fps.
+  <!-- LTeX: rules#=EN_A_VS_AN -->
 - React still starts a view transition for the navigation, because the new route group's layout mounts a
   `<ViewTransition>`; the provider's CSS for the `tiles` transition type makes it show the new state at once.
+<!-- LTeX: rules-=EN_UNPAIRED_QUOTES -->
 - A canvas that paints beneath the rest of the page registers with the transition through `useTileBackdrop`, handing
   it the canvas and a way to freeze and thaw it, as the particle background does. The transition freezes it for the
   capture and copies its bitmap under snapdom's capture rather than serializing it, which costs hundreds of
   milliseconds for a full-viewport canvas, and which snapdom 3.8.3 gets blank for tsParticles' canvas.
+  <!-- LTeX: rules#=EN_UNPAIRED_QUOTES -->
 - What should finish before the page is captured registers through `useTileTransitionStart`, handing it a ref to a
   function the transition calls as it starts. The modem load hands it its `end`, so a page still loading snaps in
   before the capture. `MODEM_ATTRIBUTE` is in `modemLine.ts`, not `modemLoad.tsx`, since `modemLoad.tsx` now imports
   from `tileTransition.tsx`, whose `BUSY_CURSOR` reads it as the module loads.
 - Links to this site's pages show as visited from the site's own record (`src/lib/visitedLinks.ts`) as well as from
   `:visited`. Browsers hide `:visited` from scripts, so snapdom, which copies computed styles, drew visited links as
-  unvisited and they changed colour when the capture replaced the page. The record, in `localStorage`, holds only the
+  unvisited, and they changed color when the capture replaced the page. The record, in `localStorage`, holds only the
   paths of this site's pages the visitor has viewed. Links to other sites are never recorded or marked, so a visited one
-  still changes colour at the swap.
+  still changes color at the swap.
 - snapdom ships an agent skill, which `pnpm-workspace.yaml` denies.
 
 ## The OpenGraph cards
@@ -308,8 +325,8 @@ the pages, and the clapboard hides on any page without a counterpart.
   regulad/regulad's README; its folder is `%5Fgithub`, since a folder starting with `_` is private to the App Router.
   Its `?mode=light` or `?mode=dark` draws the pages in that scheme (dark, as every card, without one; 400 for anything
   else), for a `<picture>`'s `prefers-color-scheme` sources. It's the only card whose scheme can be chosen.
-- `/_github`'s card alone has an outline, 1pt as its pages measure it, which is one pixel at a card's density
-  (`OUTLINE_PIXELS`), in the colour opposite its scheme's: white around the dark pages, black around the light (Parker,
+- `/_github`'s card alone has an outline, `1pt` as its pages measure it, which is one pixel at a card's density
+  (`OUTLINE_PIXELS`), in the color opposite its scheme's: white around the dark pages, black around the light (Parker,
   2026-11-29). It's drawn outside the card, which is drawn as every card is (`CARD_SIZE`), so the image is 602 × 317.
   It replaced a nether portal's frame of Minecraft's obsidian, with the portal.
 - **The tile transition in a card** is the site's in a window of the pages' viewport (800 × 420 CSS pixels, a grid of
@@ -320,7 +337,7 @@ the pages, and the clapboard hides on any page without a counterpart.
   driver, Xvfb and Mesa (its README). So they're drawn with `@napi-rs/canvas`, whose Skia takes only affine
   transforms, as the canvas spec's does: a turning tile is drawn as it looks without perspective, squashed across its
   axis by the cosine of the angle it's turned, as Parker suggested over porting the shader to the CPU (2026-11-29).
-  The perspective it leaves out moves a corner by at most about half a pixel of a card. canvaskit-wasm, Skia's
+  The perspective it leaves out moves a corner by at most about half a pixel of a card. `canvaskit-wasm`, Skia's
   WebAssembly build, would draw it. The canvas work comes to under 1 ms a frame.
 - The transition is drawn a frame every `TILE_FRAME_MS`, 50 ms, by Parker's decision (2026-11-29): at `FRAME_MS`, a
   tile's 350 ms turn would be two frames. The page beneath is still drawn a frame every `FRAME_MS`, so the faster
@@ -332,8 +349,8 @@ the pages, and the clapboard hides on any page without a counterpart.
   cards showed it loading that way while they went through the portal; with the tiles, Parker found the card better
   without it, and had the cards' modem load taken out (2026-11-29).
 - Everything the cards fetch goes through one HTTP client with a cache in the server's memory
-  (`src/lib/og/cachingFetch.ts`: undici's `interceptors.cache` with a `MemoryCacheStore`, which follows RFC 9111):
-  the site's own pages and their stylesheets, fonts and images. An instance then doesn't fetch again what it fetched
+  (`src/lib/og/cachingFetch.ts`: `undici`'s `interceptors.cache` with a `MemoryCacheStore`, which follows RFC 9111):
+  the site's own pages and their stylesheets, fonts, and images. An instance then doesn't fetch again what it fetched
   for an earlier card, as far as each response's `Cache-Control` lets it: a deployment's `/_next/static` and
   `/_next/image` files are immutable, and its pages are asked after again with `If-None-Match`. Parker asked for a
   caching client rather than a cache of our own (2026-11-29). The protection bypass is added for the site's own origin
@@ -347,12 +364,13 @@ the pages, and the clapboard hides on any page without a counterpart.
   `srcset` candidate a browser would at the density it's drawn at (`candidateFor`), on a card always the smallest,
   which Parker asked for once `/play` had photos (2026-11-29); and `text-decoration`
   and `border` with `!important` are split into their longhands, since Takumi 2.22.1 drops shorthands that mix value
-  types when they're `!important` (kane50613/takumi#2797). What only a script draws isn't in the card, but for the
+  types when they're `!important` (`kane50613/takumi#2797`). What only a script draws isn't in the card, but for the
   particle background. It also leaves out the `@font-face` rules whose `unicode-range` covers
   nothing the page can draw (`pruneFontFaces`), for speed rather than for Takumi: next/font gives every page every
   face's slices, 209, of which a page needs about 23, and Takumi took a quarter longer over each frame of `/` and
   `/play` with them all (2026-11-29). What's drawn is the same. The site's CSS is otherwise tree-shaken only as
   Tailwind does it, across the whole site.
+<!-- LTeX: rules-=EN_A_VS_AN -->
 - The particle background moves in the card, drawn by tsParticles itself (`src/lib/og/particles.ts`): its browser
   bundle runs in a jsdom window with the page's own options (`particleOptions.ts`), drawing into an `@napi-rs/canvas`,
   given each frame's time on the page's clock, and with a seeded `Math.random`, so every deployment draws the same
@@ -360,6 +378,7 @@ the pages, and the clapboard hides on any page without a counterpart.
   that area carries the size, opacity and gradient, so Takumi measures it and draws each frame in it as an image, placed
   and faded by the page's own CSS. A page with particles holds a frame every `FRAME_MS` rather than one frame, and the first
   page's frames for its return come first, so the loop runs on into frame 0.
+  <!-- LTeX: rules#=EN_A_VS_AN -->
 - **A card comes in a format the request's `Accept` takes** (`acceptedFormat`, which reads it with `negotiator`), by
   preference: an animated WebP, lossless, at the card's size (`CARD_SIZE`); an animated GIF at that size too, for a
   request that takes no WebP; frame 0 alone, drawn without the rest of the card or the page it goes to, as PNG, or
@@ -369,8 +388,9 @@ the pages, and the clapboard hides on any page without a counterpart.
 - Parker chose WebP after pasting test links into Discord and iMessage (2026-11-29): both animated the GIF and the
   WebP, only iMessage the APNG, and the WebP looked best. Discordbot sent no `Accept` for the image, and Apple's
   fetchers `*/*` or a list with `image/webp` first, so both get the WebP.
+<!-- LTeX: rules-=YOUR_YOU_2 rules-=IT_IS_2 -->
 - **Discord animates a preview's image only when its URL's path ends in `.webp`**, whatever its `Content-Type` and
-  `og:image:type` say, which is Discord's bug, reported as discord/discord-api-docs#8756. The test pages of 2026-11-29 had their image at `anim.webp`, but the
+  `og:image:type` say, which is Discord's bug, reported as `discord/discord-api-docs#8756`. The test pages of 2026-11-29 had their image at `anim.webp`, but the
   cards' `opengraph-image.tsx` URLs had no extension, and production's previews came out as a still PNG. Tested on
   2026-11-30 through a Cloudflare quick tunnel: Discordbot fetched the card with no `Accept` and was sent the WebP every
   time; the same bytes animated from a path ending in `.webp` and didn't from one without; lossless WebP at efforts
@@ -382,8 +402,9 @@ the pages, and the clapboard hides on any page without a counterpart.
   promise that URL's shape, only the code does, so an upgrade of Next.js could change it; `scripts/ogTimes.ts` reads
   each page's `og:image`, so it would show. `generateImageMetadata` is given only `params`, and runs for the page's
   metadata at build, so its `id` can't depend on a request; what does belongs in the image's own function.
+  <!-- LTeX: rules#=YOUR_YOU_2 rules#=IT_IS_2 -->
 - `animation.ts` keeps each frame raw as it's drawn and hands sharp them all as one image, a frame to a page
-  (`pageHeight`), which libvips encodes in process, with libwebp or cgif; nothing runs ffmpeg or another process.
+  (`pageHeight`), which libvips encodes in process, with libwebp or cgif; nothing runs `ffmpeg` or another process.
   **Memory isn't a cost yet** (Parker, 2026-11-29): a card's frames raw come to tens of megabytes, 39 MB for `/`'s.
   While cards were 1200 × 630 at 20 frames a second, each frame was kept as a PNG instead, which sharp decoded again
   to encode the animation, a round trip that cost about 80 ms of `/`'s card.
@@ -392,22 +413,26 @@ the pages, and the clapboard hides on any page without a counterpart.
   GIF writer of our own, and bigger (18.7 MB against 13.4 MB). Parker left parallel encoding aside (2026-11-29): it
   gives up the encoders' work across frames, a Vercel function may have few processors to run it on, and at the
   encoders' least effort there's little left to win.
-- sharp runs a libvips thread per processor this process may run on (`SHARP_THREADS_PER_CPU` in `animation.ts`,
+- `sharp` runs a libvips thread per processor this process may run on (`SHARP_THREADS_PER_CPU` in `animation.ts`,
   Parker, 2026-11-29). Its own default is that too, except on glibc-based Linux without jemalloc, where it's one in
   all, to keep glibc's allocator from fragmenting memory, which isn't a cost here yet. The encoders hardly use the
   threads (`animation.ts` gives the measurements), so it's worth little more than a tenth of a second on production.
+<!-- LTeX: rules-=HAVE_NO_VB -->
 - **Parker is unhappy with fetching the pages over HTTP.** Next.js has no supported way for a route to render another
   route in its own process, and reading the build's prerendered files from disk was ruled out. If the fetch ever
   breaks, the replacement is Next.js's internals, not another workaround.
-- The cards are drawn on the first request after each deploy, since the pages they show only exist once the deployment
+  <!-- LTeX: rules#=HAVE_NO_VB -->
+- The cards are drawn on the first request after each deployment, since the pages they show only exist once the deployment
   serves them, and the scraper that asks first waits while one is drawn (the limit on time, below). Reading the
   request's headers (`requestOrigin`) is what makes Next.js render them on request.
   `Vercel-CDN-Cache-Control` keeps each on Vercel's CDN for the rest of the deployment. Preview deployments behind
   Vercel Authentication need the project's Protection Bypass for Automation, whose secret Vercel provides as
   `VERCEL_AUTOMATION_BYPASS_SECRET`, which the fetches send.
+<!-- LTeX: rules-=EN_UNPAIRED_QUOTES -->
 - `takumi-js` and `@napi-rs/canvas` load native addons, so `next.config.ts` keeps them out of the bundle
   (`serverExternalPackages`); jsdom is on Next.js's own list of such packages. `particles.ts` reads tsParticles' bundle
   from disk rather than importing it, so `outputFileTracingIncludes` puts it in the deployment.
+  <!-- LTeX: rules#=EN_UNPAIRED_QUOTES -->
 - `@napi-rs/canvas` replaced node-canvas (`canvas`). It ships a prebuilt package for each platform and has no install
   script, where node-canvas's fetched its binary or compiled it against cairo; it draws with Skia, as Chrome does; and
   jsdom 31 backs its own `<canvas>` with it. jsdom has no `OffscreenCanvas`, which tsParticles 4 draws into, so
@@ -430,9 +455,9 @@ the pages, and the clapboard hides on any page without a counterpart.
   response body that isn't streamed, 4.5 MB, which covers the whole body, so 100,000 bytes are left for the rest of
   the response. `cardResponse` warns in the server's console when a card it returns is over. It's under what the
   scrapers take, by their own docs and code (checked 2026-11-29):
-  - X: under 5 MB, and only an animated GIF's first frame ([its Cards docs, now only on the Wayback Machine](
-    https://web.archive.org/web/20260204074639/https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image)).
-  - LinkedIn: 5 MB ([its help centre](https://www.linkedin.com/help/linkedin/answer/a521928)).
+  - X: under 5 MB, and only an animated GIF's first frame
+    ([its Cards docs, now only on the Wayback Machine](https://web.archive.org/web/20260204074639/https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image)).
+  - LinkedIn: 5 MB ([its help center](https://www.linkedin.com/help/linkedin/answer/a521928)).
   - Facebook: 8 MB ([its sharing docs](https://developers.facebook.com/docs/sharing/webmasters/images)).
   - Mastodon: 8 MB from 4.6, 2 MB before 4.3, and a GIF becomes a still JPEG (`app/models/preview_card.rb`).
   - Apple Messages: 10 MB for all of a preview's images and other resources (TN3156).
@@ -444,14 +469,16 @@ the pages, and the clapboard hides on any page without a counterpart.
   1. Each place a card is shown waits so long for a fetch of it, and gives up after (`FETCH_TIME_LIMITS_MS`):
      - Discord: "The whole fetch, including measuring your images and video, must finish within 10 seconds"
        ([its link preview docs](https://docs.discord.com/developers/link-previews/overview)).
+     <!-- LTeX: rules-=ENGLISH_WORD_REPEAT_BEGINNING_RULE rules-=EN_REPEATEDWORDS -->
      - GitHub's camo, the proxy a README's images come through, which shows `/_github`: about 4 s. GitHub publishes
        no limit, so it was measured (2026-11-29). GitHub's Markdown API (`gh api markdown`) gave camo URLs for links to
        a test server, reached through a Cloudflare quick tunnel, which waited a set time before it answered. Camo
        served one that waited 3.7 s, and answered 504 about 4 s after it was asked for one that waited 3.8 s or longer.
        One that sent its headers and first byte at once and the rest late got the 504 too, so the limit is on the whole
        response, not its first byte. Camo also fetches at most five at once from a host, and the rest wait their turn
-       with their clocks running. Others' reports agree: about 4 s (VMAFx/vmafx#3188) and 4.5 s
-       (thetahealth/mirobody#117).
+       with their clocks running. Others' reports agree: about 4 s (`VMAFx/vmafx#3188`) and 4.5 s
+       (`thetahealth/mirobody#117`).
+       <!-- LTeX: rules#=ENGLISH_WORD_REPEAT_BEGINNING_RULE rules#=EN_REPEATEDWORDS -->
      - A new place a card is shown adds its limit there.
   2. The lowest of them wins, so a card is shown in every place: camo's 4 s.
   3. The network takes its share of that, so the budget for drawing a card is lower, and lower the bigger the card.
@@ -468,7 +495,7 @@ the pages, and the clapboard hides on any page without a counterpart.
   WebP, 2.7–3.0 s on production against 1.03 s, 2026-11-30), but **the scalar stays 4**, by Parker's decision: it's
   better to overestimate the headroom a card needs.
 - **`/_github` through GitHub's camo on production** (2026-11-30, each request a `_cachebuster` the CDN hadn't seen):
-  warm, all six fetches were served, in 3.05–3.50 s, under camo's 4 s. The first two after a deploy got camo's 504,
+  warm, all six fetches were served, in 3.05–3.50 s, under camo's 4 s. The first two after a deployment got camo's 504,
   since the function was cold (a direct request took 6.9 s to its first byte), and Vercel doesn't keep a render the
   client has given up on, so each retry draws the card again until an instance is warm. Parker found that acceptable.
 - **A change to the images is measured with `scripts/ogTimes.ts`**, before it and after, against Parker's `next dev`:
@@ -482,7 +509,7 @@ the pages, and the clapboard hides on any page without a counterpart.
     look at. The tile transition is drawn faster (`TILE_FRAME_MS`, above).
   - Size: half of 1200 × 630 (`RENDER_DIVISOR` 2), 600 × 315, the least Facebook shows as a large preview (above).
 - **A card is drawn on 1 vCPU with 2 GB of memory, the target** (Parker, 2026-11-29). On Hobby, Vercel's functions
-  "will always execute with 2 GB (1 vCPU)", which Hobby can't change; only Pro and Enterprise can choose 4 GB / 2 vCPUs
+  "will always execute with 2 GB (1 vCPU)," which Hobby can't change; only Pro and Enterprise can choose 4 GB / 2 vCPUs
   ([its docs](https://vercel.com/docs/functions/configuring-functions/memory)). So nothing a card does is spread
   across threads to go faster: there's one processor to run them on.
 - **Takumi's prepared renderer doesn't fit the cards.** `Renderer.prepare` (in `@takumi-rs/core` 2.22.1, which
@@ -491,17 +518,19 @@ the pages, and the clapboard hides on any page without a counterpart.
   card draws more than once changes one of those: a particle frame its image. Drawing a prepared page was no faster
   than `render` anyway (2026-11-29): a frame's time goes to styling, layout and drawing, not to reading the page. It
   would fit if a prepared render took new images.
-- **Vercel has no official way to warm the cards after a deploy.** Its CDN cache is per region and keys on `Accept`
-  ([its docs](https://vercel.com/docs/caching/cdn-cache)), so a request sent after a deploy, from a job on the
-  `deployment.succeeded` webhook or a `vercel.deployment.success` repository_dispatch, fills only its own region's
-  entry for its own `Accept`. Runtime Cache is regional too. ISR is the one durable cache every region falls back on,
-  but it would need a card per format at a URL of its own, rather than one chosen by `Accept`, the deployment's origin
-  from its environment rather than the request, and a card drawn on its first request rather than at build.
+- **Vercel has no official way to warm the cards after a deployment.** Its CDN cache is per region and keys on
+  `Accept` ([its docs](https://vercel.com/docs/caching/cdn-cache)), so a request sent after a deployment, from a job on
+  the `deployment.succeeded` webhook or a `vercel.deployment.success` `repository_dispatch`, fills only its own
+  region's entry for its own `Accept`. Runtime Cache is regional too. ISR is the one durable cache every region falls
+  back on, but it would need a card per format at a URL of its own, rather than one chosen by `Accept`. It would also
+  need the deployment's origin from its environment rather than the request, and a card drawn on its first request
+  rather than at build.
 - **How a card gets under its size, by Parker's decision:** every scalar here is tuned at 1200 × 630 (`PAGE_SCALE`, the
   holds' timing). Until the limit on time, the pages were always drawn at that size, and whatever made a card smaller
   happened after they were drawn, on the frames or in encoding them. For the limit on time, Parker had cards drawn at
   half that (`RENDER_DIVISOR`, 2026-11-29), in the same viewport, so the scalars still hold. What follows was chosen
   when only the size counted, before the limit on time did too, and while the cards went through the nether portal.
+<!-- LTeX: rules-=QUESTION_MARK -->
 - **What does it:** a page is drawn a frame every `FRAME_MS`, and every frame drawn is shown, with what moves placed by
   time rather than by counting frames (Parker, 2026-11-29). It replaced drawing a frame every 50 ms and showing only
   every second one in the portal's fades and the portal, which Parker could barely tell from every frame, but whose
@@ -511,11 +540,13 @@ the pages, and the clapboard hides on any page without a counterpart.
   didn't:
   - libvips's lossy GIF settings turned the portal blue, since `interPaletteMaxError` let it reuse a page's palette,
     and left the portal's pixels on the page, since `interFrameMaxError` skips pixels near the last frame's.
-  - Smoothing a card down to a smaller size made it bigger, as GIF and as WebP: resampling the text adds colours, which
-    both compress badly. Nearest-neighbour halving keeps them whole, which the GIF fallback used until cards were drawn
+  - Smoothing a card down to a smaller size made it bigger, as GIF and as WebP: resampling the text adds colors, which
+    both compress badly. Nearest-neighbor halving keeps them whole, which the GIF fallback used until cards were drawn
     at half size.
   - Lossy WebP was bigger than lossless; mixed lossy and lossless frames fit at every frame, but Parker took lossless
     at half rate.
+  <!-- LTeX: rules#=QUESTION_MARK -->
+<!-- LTeX: rules-=EN_A_VS_AN -->
 - A page outside the four pairs, such as a content page under `/c/`, gets a still PNG of itself, as `next/og` makes
   PNGs, or a JPEG for a request that takes no PNG, rather than a card (`src/lib/og/pageStill.ts`). `/og/<path>` serves
   it for any page of the site, a 404 for a path that isn't one, and a page points to it with
@@ -523,22 +554,25 @@ the pages, and the clapboard hides on any page without a counterpart.
   content page; a new static page does the same. It can't be an `opengraph-image.tsx`: a root one can't know which page
   it's for, and Next.js refuses one under a catch-all segment ("Catch-all must be the last part of the URL"), which
   fails the build and takes the dev server down.
+  <!-- LTeX: rules#=EN_A_VS_AN -->
 
 ## Sentry's files
 
 - `sentry.server.config.ts` and `sentry.edge.config.ts` stay at the project root, not in `src/` or a config directory.
   That is where Sentry's setup wizard puts them in a project with `src/`: its `instrumentation.ts` template imports
   `../sentry.server.config` and `../sentry.edge.config` when it writes `src/instrumentation.ts`
-  (`getInstrumentationHookContent` in getsentry/sentry-wizard's `src/nextjs/templates.ts`). Sentry's
+  (`getInstrumentationHookContent` in `getsentry/sentry-wizard`'s `src/nextjs/templates.ts`). Sentry's
   [manual setup guide](https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/) allows the root too, and
-  regulad/doppelganger's web app has the same layout.
-- `sentry.dsn.ts` and `sentry.data-collection.ts` sit beside them, as in doppelganger, since both configs and
+  `regulad/doppelganger`'s web app has the same layout.
+- `sentry.dsn.ts` and `sentry.data-collection.ts` sit beside them, as in `regulad/doppelganger`, since both configs and
   `src/instrumentation-client.ts` import them.
 - `src/instrumentation.ts` and `src/instrumentation-client.ts` stay in `src/`, next to `src/app/`: Next.js production
   builds don't pick up instrumentation from other folders.
 
 ## Commits
 
+<!-- LTeX: rules-=EN_UNPAIRED_QUOTES -->
 - Conventional commits, `<type>(<scope>): <summary>`, which the conventional-commits hook checks. The types are
   git-conventional-commits' defaults and `ci`, for workflow changes (`git-conventional-commits.yaml`). Scopes are
   free-form, such as `deps`, `eslint`, `pnpm`, or `agents` for this file.
+  <!-- LTeX: rules#=EN_UNPAIRED_QUOTES -->
