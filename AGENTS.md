@@ -98,6 +98,9 @@ from `master`. [README.md](README.md) covers running it.
   the `viewBox` for the heavier one, and the logo's box bounds the whole stroke. It's an atomic inline, so a link doesn't underline it.
   Neither Next.js bundler imports an SVG's text without a loader rule, and webpack's would collide with Next.js's own
   SVG image rule.
+- The site's icon (`src/app/icon.ts`) is the Logo with Background export, both modes nested in one SVG whose own
+  stylesheet shows the one for `prefers-color-scheme`, cropped to a square. It replaced a Minecraft `favicon.ico`
+  (2026-12-05), and there's no `/favicon.ico` anymore: Chrome 80, Firefox 41 and Safari 26 take an SVG icon.
 
 ## The work side's loading bar
 
