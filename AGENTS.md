@@ -141,6 +141,22 @@ from `master`. [README.md](README.md) covers running it.
   it never does), or for a visitor who prefers reduced motion. While it runs, `<html>` carries `data-modem`, which
   gives the busy cursor.
 
+## The 404 page
+
+- `src/app/not-found.tsx` is the site's 404, for every URL that matches no page, on either side, and for any
+  `notFound()`: a play-side page, by Parker's choice (2026-12-05). It has to be the root's: a `not-found.tsx` in
+  `(play)` renders only for a `notFound()` thrown inside that segment, and a URL that matches no route reaches only the
+  root's, which renders under the root layout alone. That includes a path under `/c/` that no content file has, since
+  `dynamicParams = false` turns it away before it reaches `(play)`. So it renders the play layout itself, importing
+  `(play)/layout.tsx`'s default export, which takes nothing but `children`; a layout export that the play layout
+  starts to depend on, such as `params` or segment config, doesn't reach the 404 that way.
+- A visitor on the work side who follows a broken link or mistypes an address reaches it without the clapboard, the one
+  way onto the play side that doesn't go through it.
+- It loads over the modem as the document loads. Navigating between it and a play page mounts the play layout afresh,
+  since the root's not-found sits in a different tree from `(play)`'s pages, so `ModemLoad` mounts client-side and skips
+  the load, as it does for the clapboard's arrival. A catch-all in `(play)` that calls `notFound()` would keep the
+  layout mounted, but would render each unmatched URL on request, rather than serving the 404 Next.js prerenders.
+
 ## Content
 
 The play side is written in MDX, in `content/` at the repository's root, beside `src/` rather than in it, since it's
