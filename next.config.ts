@@ -39,14 +39,16 @@ const nextConfig: NextConfig = {
 // import of the file (rehype-mdx-import-media), which src/mdx-components.tsx draws with next/image. The path is imported
 // as written (`resolve: false`), so content names a photo in the store (src/lib/photoStore.ts) by the `@/` alias,
 // `@/assets/3f/3f….jpg`, rather than the plugin putting `./` before it. Before that, src/lib/rehypePhotoStore.ts marks
-// each photo with its hash, which its tooltip is found by. Plugins are named by string, since Turbopack can't take a
-// function from JavaScript (Next.js's MDX guide), and a local one by its absolute path, since @next/mdx resolves a name
-// from the folder of the file it's compiling.
+// each photo with its hash, which its tooltip is found by. After it, src/lib/rehypeHighlight.ts highlights code blocks
+// as GitHub does. Plugins are named by string, since Turbopack can't take a function from JavaScript (Next.js's MDX
+// guide), and a local one by its absolute path, since @next/mdx resolves a name from the folder of the file it's
+// compiling.
 const withMDX = createMDX({
   options: {
     rehypePlugins: [
       join(process.cwd(), "src", "lib", "rehypePhotoStore.ts"),
       ["rehype-mdx-import-media", { resolve: false }],
+      join(process.cwd(), "src", "lib", "rehypeHighlight.ts"),
     ],
   },
 });

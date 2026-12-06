@@ -284,9 +284,13 @@
     font-family: var(--font-tinos) !important;
 }
 
-/* Preformatted text - use classic monospace - only when html has "classic" class */
+/* Preformatted text - use classic monospace - only when html has "classic" class. Everything inside it too, as IE9's
+   inherited it: a highlighted code block's tokens are spans (src/lib/rehypeHighlight.ts), which the span rule above
+   would set in Tinos. */
 #htmlSurrogate pre,
-#htmlSurrogate code {
+#htmlSurrogate pre *,
+#htmlSurrogate code,
+#htmlSurrogate code * {
     font-family: var(--font-cousine) !important;
 }
 

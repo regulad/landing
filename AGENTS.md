@@ -199,6 +199,21 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   load counts its bytes for, drawing it top-down in bands; at the originals' sizes, a 6000 × 4000 photo would count as
   3.4 MB. `rehype-mdx-import-media` is pinned exactly at 1.4.0: its README makes no SemVer statement (checked
   2026-11-29).
+- A code block whose language is named, ```` ```java ````, is highlighted as GitHub highlights it, at build, by
+  `rehype-starry-night` (`src/lib/rehypeHighlight.ts`, which `next.config.ts` runs after `rehype-mdx-import-media`)
+  with every grammar `starry-night` has, rather than its default `common`: the TextMate grammars GitHub's Linguist
+  highlights with, drawn as the classes GitHub's stylesheets color. The play layout imports `starry-night`'s
+  `both.css`, GitHub's colors, light and dark by `prefers-color-scheme`. Only the tokens are colored: the block is
+  still IE9's unstyled `pre`, and everything inside a `pre` or `code` takes Cousine (`classic.css`), since its rule
+  for spans would set the tokens in Tinos. `rehypeHighlight.ts` hands over the grammars, which are objects of
+  functions, since Turbopack takes a plugin's options only as JSON. All 752 take about 1 s longer to load than
+  `common`'s 35, once each build (2026-12-05). Neither `rehype-starry-night`'s README nor `starry-night`'s makes a
+  SemVer statement, nor does `unified`'s contributing guide (checked 2026-12-05), so both are pinned exactly, at 2.2.0
+  and 3.12.0.
+- `next dev` doesn't compile MDX again when a local plugin (`src/lib/rehype*.ts`), something it imports, or a package
+  it imports changes or is installed: neither bundler knows the compilation depends on them. It keeps a compilation
+  that failed, too: one that ran before `rehype-starry-night` was installed failed until the plugins' list changed
+  (2026-12-05). Delete `.next/dev/cache` and restart it.
 - An LTeX+ magic comment in MDX is a link reference definition, `[comment]: <> "LTeX: ..."`, which compiles to nothing,
   so one on its own line beside a photo grid leaves the grid a paragraph of nothing but images (`@mdx-js/mdx` 3.1.1,
   checked 2026-12-05).
@@ -228,8 +243,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
     path with an import. `ContentImage` reads the sidecar as the page renders, at build, since every page that shows one
     is prerendered. An MDX compilation that read it would be cached past a change to the sidecar: neither bundler knows
     the compilation depends on it, and webpack's cache outlives a build on Vercel.
-  - For the same reason, `next dev` doesn't compile MDX again when `rehypePhotoStore.ts` or `photoStore.ts` changes:
-    delete `.next/dev/cache` and restart it.
+  - For the same reason, `next dev` doesn't compile MDX again when `rehypePhotoStore.ts` or `photoStore.ts` changes
+    (Content, above).
 - ExifTool comes from `exiftool-vendored`, which follows SemVer by its CHANGELOG, and its majors agree (checked
   2026-11-30), as `json5`'s CHANGELOG and releases do; `json5` is a dependency rather than a dev one, since
   `ContentImage` parses sidecars. `local-reverse-geocoder` is pinned exactly at 0.17.0: its README makes no SemVer

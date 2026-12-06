@@ -3,6 +3,9 @@ import { Fragment } from "react";
 import { navLinks } from "@/lib/content";
 import "./classic.css";
 import "./classicAddendum.css"
+// GitHub's colors for a highlighted code block's tokens (src/lib/rehypeHighlight.ts), light and dark by
+// prefers-color-scheme, as the rest of the play side's are.
+import "@wooorm/starry-night/style/both";
 // Windows XP's default cursors as --xp-cursor-* custom properties, set only while a play page is showing:
 // classicAddendum.css's rules use them, and so do the clapboard and the busy cursor (tileTransition.tsx), which fall
 // back to the device's cursors on the work side.
