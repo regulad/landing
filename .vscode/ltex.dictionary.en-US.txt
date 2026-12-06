@@ -48,6 +48,7 @@ shadcn
 shader
 snapdom
 srcset
+sRGB
 strikethrough
 subgraph
 Takumi

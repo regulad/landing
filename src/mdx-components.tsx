@@ -33,8 +33,8 @@ function isStaticImport(src: unknown): src is StaticImageData {
  * An image in content. A Markdown image of a photo in the store (src/lib/photoStore.ts), by the `@/`
  * alias, such as `![alt](@/assets/3f/3f….jpg)`, arrives as a static import of it
  * (rehype-mdx-import-media, in next.config.ts), and is drawn through next/image at PHOTO_HEIGHT and
- * its own aspect ratio, blurred until its file loads, as a plain <img> with a srcset, which needs no
- * script. Its width and height attributes are the size it's drawn at, which the play side's load over
+ * its own aspect ratio, blurred until its file loads but for a GIF or an animated picture, as a plain
+ * <img> with a srcset, which needs no script. Its width and height attributes are the size it's drawn at, which the play side's load over
  * the modem counts its bytes for (downloads() in modemLine.ts). An image at a URL, with no size to
  * give next/image, is a plain <img>, and so is a Mermaid diagram, a data URL that comes with its size
  * (src/lib/rehypeMermaid.ts), which the modem counts its bytes for too.
@@ -61,7 +61,9 @@ function ContentImage({ src, alt = "", title, photo, diagram, width, height }: O
     let image: ReactNode;
     if (isStaticImport(src)) {
         const drawnWidth = Math.round((src.width * PHOTO_HEIGHT) / src.height);
-        image = <Image src={src} alt={alt} title={tip} width={drawnWidth} height={PHOTO_HEIGHT} placeholder="blur" className={className} />;
+        // next/image blurs no GIF and no animated picture, whose import has no blurDataURL, and throws if asked to.
+        const placeholder = src.blurDataURL ? "blur" : "empty";
+        image = <Image src={src} alt={alt} title={tip} width={drawnWidth} height={PHOTO_HEIGHT} placeholder={placeholder} className={className} />;
     } else {
         // eslint-disable-next-line @next/next/no-img-element -- a URL, whose size next/image can't know, or a diagram, which needs none of its work
         image = <img src={src} alt={alt} title={tip} width={width} height={height} className={className} />;

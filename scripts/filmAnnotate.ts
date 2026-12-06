@@ -12,11 +12,11 @@
  * already in the store would be filed again under a new name; it warns of that, and the old one is yours to remove.
  */
 import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Tags, WriteTags } from "exiftool-vendored";
-import { photoPath } from "../src/lib/photoStore.ts";
+import { filedPhotoPath } from "../src/lib/photoStore.ts";
 import { exifTool } from "./exiftool.ts";
 
 /** The repository's root, which the store's paths are from. */
@@ -41,9 +41,8 @@ try {
     for (const scan of positionals.map((path) => resolve(path))) {
         const name = relative(ROOT, scan);
         const hash = createHash("sha256").update(await readFile(scan)).digest("hex");
-        if (await stat(join(ROOT, photoPath(hash))).then(() => true, () => false)) {
-            console.warn(`${name} is already in the store as ${photoPath(hash)}: importing it again files it anew`);
-        }
+        const filed = filedPhotoPath(ROOT, hash);
+        if (filed) console.warn(`${name} is already in the store as ${filed}: importing it again files it anew`);
 
         const tags: Tags & { Film?: unknown } = await exiftool.read(scan);
         const current: Record<string, unknown> = { Make: tags.Make, Model: tags.Model, "XMP-AnalogExif:Film": tags.Film };

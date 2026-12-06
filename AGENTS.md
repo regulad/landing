@@ -244,10 +244,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   `rehype-mdx-import-media` (named by string in `next.config.ts`, since Turbopack can't take a function) makes each path
   a static import, as written (`resolve: false`, which keeps it from putting `./` before an alias), which carries the
   file's size and a blurred placeholder, and `mdx-components.tsx` draws it with next/image at `PHOTO_HEIGHT` and its
-  own aspect ratio, blurred until it loads. Its `width` and `height` attributes are that drawn size, which the modem
-  load counts its bytes for, drawing it top-down in bands; at the originals' sizes, a 6000 × 4000 photo would count as
-  3.4 MB. `rehype-mdx-import-media` is pinned exactly at 1.4.0: its README makes no SemVer statement (checked
-  2026-11-29).
+  own aspect ratio, blurred until it loads. Next.js makes no placeholder for a GIF or an animated picture, and
+  next/image throws if it's asked to blur one without, so those are drawn without. Its `width` and `height` attributes
+  are that drawn size, which the modem load counts its bytes for, drawing it top-down in bands; at the originals'
+  sizes, a 6000 × 4000 photo would count as 3.4 MB. `rehype-mdx-import-media` is pinned exactly at 1.4.0: its README
+  makes no SemVer statement (checked 2026-11-29).
 - A code block whose language is named, ```` ```java ````, is highlighted as GitHub highlights it, at build, by
   `rehype-starry-night` (`src/lib/rehypeHighlight.ts`, which `next.config.ts` runs after `rehype-mdx-import-media`)
   with every grammar `starry-night` has, rather than its default `common`: the TextMate grammars GitHub's Linguist
@@ -318,9 +319,14 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 
 - The site's photos, the portrait among them, are a content-addressed store in `src/assets/`
   (`src/lib/photoStore.ts`, whose header gives its layout), by Parker's decision (2026-11-30). Each is named by the
-  SHA-256 of its original's bytes and stripped of all metadata but its ICC profile, which the Xbox photo's Adobe RGB
-  and the portrait's Display P3 need. A JSON5 sidecar beside it holds what its tooltip shows. Nothing else goes in
-  `src/assets/`, which pre-commit checks (`scripts/checkPhotoStore.ts`).
+  SHA-256 of its original's bytes and stripped of all metadata but what says how to draw it (`DRAWING_TAGS` in
+  `scripts/importPhotos.ts`): its ICC profile, which the Xbox photo's Adobe RGB and the portrait's Display P3 need,
+  and a PNG's gamma and sRGB chunks, which ExifTool's `-all=` deletes too. A JSON5 sidecar beside it holds what its
+  tooltip shows. Nothing else goes in `src/assets/`, which pre-commit checks (`scripts/checkPhotoStore.ts`).
+- Each photo is kept in its own format, which has to be one that the store takes (`PHOTO_EXTENSIONS` in `photoStore.ts`):
+  JPEG, PNG, WebP, GIF or AVIF, which next/image re-encodes for the browser that asks, rather than being converted to
+  one (Parker, 2026-12-06). Its extension is ExifTool's for its contents, whatever its original's name. A format
+  next/image can't take, such as HEIC or TIFF, is turned away; convert it first.
 - Originals go in `imports/`, which is gitignored, and `scripts/importPhotos.ts` files them; its header says how.
   `scripts/filmAnnotate.ts` writes a film scan's camera and film into it first, since that changes the original's bytes,
   and so its name. Before 2026-11-30 the originals were committed as they were, metadata and all; Parker left that
@@ -351,7 +357,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   It runs `scripts/importPhotos.ts --json` on the photo, by the project's Node.js, and inserts `![](@/assets/...)`
   with the cursor in its empty alt text; several photos are a photo grid, one to a line. An image's bytes alone, as a
   browser copies one, are imported from a temporary folder of their own. A picture `importPhotos.ts` won't take, such
-  as a PNG, gets its error as a message, and anything that isn't a picture is left to VS Code's own edits.
+  as a HEIC, gets its error as a message, and anything that isn't a picture is left to VS Code's own edits.
 - Nothing on VS Code's Marketplace does this (checked 2026-12-06): VS Code's own image paste takes only Markdown files,
   and none of the extensions that paste images into MDX or write alt text knows a content-addressed store.
 - It's a local workspace extension, which VS Code has had since 1.89: an unpacked extension in `.vscode/extensions/`,
