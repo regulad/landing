@@ -8,8 +8,9 @@ from `master`. [README.md](README.md) covers running it.
 - **Reproducibility.** The site renders identically on any standards-compliant browser, whatever the visitor's device has
   installed. Nothing it draws may depend on which entry of a font stack, or any other fallback list, the device happens
   to have.
-  - Every face is served by the site itself, through next/font. A fallback in a `font-family` only covers the moment
-    before the site's own face loads; it is never what a page is meant to look like.
+  - Every face is served by the site itself, through next/font, or inside an image that draws text with it, as a
+    Mermaid diagram carries its Arimo (Content). A fallback in a `font-family` only covers the moment before the
+    site's own face loads; it is never what a page is meant to look like.
   - A page that imitates a system's look uses an open face with the same metrics in place of the system font. `/play`
     imitates IE9's defaults with Tinos for Times New Roman and Cousine for Courier New.
   - Tailwind's theme families (`--font-sans`, `--font-serif`, `--font-mono` in `globals.css`) point at those faces, so
@@ -21,8 +22,8 @@ from `master`. [README.md](README.md) covers running it.
 - **Speed.** The main thread is never blocked. The target is 240 Hz, which gives each turn of the main thread's loop a
   budget of 1000 ms / 240 = 4.16̅ ms. Work that can't finish well inside that runs in a worker or is split across frames.
   - The site preloads liberally, so a transition never waits on loading: any delay in a transition is intentional, part
-    of its design. Faces any page uses are declared in the root layout, so every page preloads them, and the clapboard
-    prefetches its destination.
+    of its design. Faces any page uses are declared in the root layout, so every page preloads them, but for an
+    image's own, which come inside it, and the clapboard prefetches its destination.
   - Next.js prefetches nothing under `next dev`, so a navigation there waits on the dev server compiling the page. In
     development only, `src/lib/devPrefetch.ts` requests the pages that production would prefetch (the clapboard's
     destination, and pages that links in view point to), and the scripts and stylesheets their HTML loads, so the dev
@@ -210,6 +211,21 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   `common`'s 35, once each build (2026-12-05). Neither `rehype-starry-night`'s README nor `starry-night`'s makes a
   SemVer statement, nor does `unified`'s contributing guide (checked 2026-12-05), so both are pinned exactly, at 2.2.0
   and 3.12.0.
+- A ```` ```mermaid ```` block is drawn as a picture, at build, by `src/lib/rehypeMermaid.ts`, whose header gives the
+  details. Mermaid draws the diagram as SVG in Node.js, and the block becomes a paragraph of nothing but its image, a
+  data URL with its size. `mdx-components.tsx` draws it as it does a photo, in a photo grid, and the modem load draws
+  it in bands. It has no zoom or pan controls, unlike GitHub's. It runs after `rehype-mdx-import-media`, which would
+  make the data URL an import, and before `rehypeHighlight.ts`. Mermaid's `auto` theme colors it, light and dark by
+  `prefers-color-scheme` inside the SVG. It carries the Arimo it draws with, which Mermaid measures as Arial, whose
+  metrics Arimo has, since an image can't use the page's faces. The OpenGraph images' Takumi draws it too, Arimo
+  included, since `pageImage.ts` lets Takumi load data URLs. A diagram Mermaid can't parse fails the build at its line,
+  and its warnings go to the build's log, such as for a Font Awesome icon (`fa:fa-car`), which it draws as written
+  without `@mermaid-js/plugin-icons`, which isn't registered.
+- Mermaid 12, its latest release, needs a browser to lay a diagram out, which a Vercel build would have to install
+  (`rehype-mermaid` drives one through Playwright). Mermaid 13, in beta, doesn't, and its output is deterministic. It's
+  pinned exactly, at `13.0.0-beta.5`, as its beta announcement asks, since any beta may change its APIs and output
+  (2026-12-05). `@fontsource/arimo` is pinned exactly too, at 5.3.0: its README makes no SemVer statement (checked
+  2026-12-05).
 - `next dev` doesn't compile MDX again when a local plugin (`src/lib/rehype*.ts`), something it imports, or a package
   it imports changes or is installed: neither bundler knows the compilation depends on them. It keeps a compilation
   that failed, too: one that ran before `rehype-starry-night` was installed failed until the plugins' list changed

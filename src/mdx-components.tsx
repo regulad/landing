@@ -36,7 +36,8 @@ function isStaticImport(src: unknown): src is StaticImageData {
  * its own aspect ratio, blurred until its file loads, as a plain <img> with a srcset, which needs no
  * script. Its width and height attributes are the size it's drawn at, which the play side's load over
  * the modem counts its bytes for (downloads() in modemLine.ts). An image at a URL, with no size to
- * give next/image, is a plain <img>.
+ * give next/image, is a plain <img>, and so is a Mermaid diagram, a data URL that comes with its size
+ * (src/lib/rehypeMermaid.ts), which the modem counts its bytes for too.
  *
  * A photo's tooltip is its `title`, which the browser draws, from its sidecar, found by the hash that
  * rehypePhotoStore.ts marks it with, as `photo`; a title written in the Markdown,
@@ -44,18 +45,19 @@ function isStaticImport(src: unknown): src is StaticImageData {
  * compiles, since neither bundler would know to compile it again when the sidecar changes. An image
  * with a tooltip is underlined as text with one is (`.tooltip-span`, in classicAddendum.css).
  */
-function ContentImage({ src, alt = "", title, photo }: Omit<ComponentProps<"img">, "src"> & {
+function ContentImage({ src, alt = "", title, photo, width, height }: Omit<ComponentProps<"img">, "src"> & {
     src?: string | StaticImageData,
     photo?: string,
 }) {
     const tip = title ?? (photo === undefined ? undefined : tooltip(readSidecar(photo)));
-    const tipClass = tip ? "tooltip-span" : undefined;
+    // Never wider than the column, as a wide diagram may be.
+    const className = `h-auto max-w-full ${tip ? "tooltip-span" : ""}`.trim();
     if (!isStaticImport(src)) {
-        // eslint-disable-next-line @next/next/no-img-element -- a URL, whose size next/image can't know
-        return <img src={src} alt={alt} title={tip} className={tipClass} />;
+        // eslint-disable-next-line @next/next/no-img-element -- a URL, whose size next/image can't know, or a diagram, which needs none of its work
+        return <img src={src} alt={alt} title={tip} width={width} height={height} className={className} />;
     }
-    const width = Math.round((src.width * PHOTO_HEIGHT) / src.height);
-    return <Image src={src} alt={alt} title={tip} width={width} height={PHOTO_HEIGHT} placeholder="blur" className={`h-auto max-w-full ${tipClass ?? ""}`.trim()} />;
+    const drawnWidth = Math.round((src.width * PHOTO_HEIGHT) / src.height);
+    return <Image src={src} alt={alt} title={tip} width={drawnWidth} height={PHOTO_HEIGHT} placeholder="blur" className={className} />;
 }
 
 /** Whether `children`, a paragraph's, are images and nothing else but the whitespace between them. */

@@ -1,5 +1,6 @@
 addons
 AnalogExif
+Arimo
 cairo
 camo
 carykh

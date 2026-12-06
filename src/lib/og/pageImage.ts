@@ -284,8 +284,13 @@ export async function loadPage(
         const drawable = drawableCodePoints(document, linked);
         const css = linked.map((sheet) => pruneFontFaces(sheet, drawable));
 
-        // Its fonts and images, fetched with the protection bypass, and from the page's origin only.
-        const fetching = { fetch: fetchSite, allowUrl: (url: string) => new URL(url).origin === pageUrl.origin };
+        // Its fonts and images, fetched with the protection bypass, and from the page's origin only, or from a data URL,
+        // which fetches nothing: a Mermaid diagram's SVG carries its faces as data URLs (src/lib/rehypeMermaid.ts), and
+        // Takumi draws its text in a face of its own without them.
+        const fetching = {
+            fetch: fetchSite,
+            allowUrl: (url: string) => /^data:/i.test(url) || new URL(url).origin === pageUrl.origin,
+        };
         /** The page as it stands, with `sources` for its images. */
         const draw = async (sources: { src: string; data: Uint8Array }[]) =>
             overCanvas(
