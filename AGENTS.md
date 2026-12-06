@@ -83,6 +83,9 @@ from `master`. [README.md](README.md) covers running it.
 - Microsoft's Windows pointers are under none of these licenses: XP's default cursors in
   `src/app/(play)/xpCursors.css`, whose generator, `scripts/xpCursors.ts`, gives their source and how they were
   converted.
+- Font Awesome Free's icons, which a Mermaid diagram may draw (Content), are under CC BY 4.0. It asks for credit, so
+  each diagram's SVG names the packs it draws from, with their author and license, in a comment, as Font Awesome's own
+  files do.
 
 ## regulad/brand
 
@@ -219,17 +222,29 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   `prefers-color-scheme` inside the SVG. It carries the Arimo it draws with, which Mermaid measures as Arial, whose
   metrics Arimo has, since an image can't use the page's faces. The OpenGraph images' Takumi draws it too, Arimo
   included, since `pageImage.ts` lets Takumi load data URLs. A diagram Mermaid can't parse fails the build at its line,
-  and its warnings go to the build's log, such as for a Font Awesome icon (`fa:fa-car`), which it draws as written
-  without `@mermaid-js/plugin-icons`, which isn't registered.
+  and its warnings go to the build's log, such as for an icon it can't draw.
+- A diagram's icons, `fa:fa-car` and Mermaid 12's other Font Awesome prefixes, are drawn by Mermaid's icons
+  extension, `@mermaid-js/plugin-icons`, as SVG shapes from Font Awesome Free 7's Iconify packs
+  (`@iconify-json/fa7-*`), so nothing loads Font Awesome's font or stylesheet, and the cards draw them too (Parker,
+  2026-12-05). Mermaid's docs register Font Awesome 6's packs, which Iconify archived once 7 came out. Font Awesome's
+  Pro styles and kits (`fal`, `fad`, `fak`) have no free pack, and are shown as written. Each diagram's SVG credits
+  the packs it draws from (Licenses), which `rehypeMermaid.ts` tells by giving each diagram a Mermaid instance of its
+  own.
 - Mermaid 12, its latest release, needs a browser to lay a diagram out, which a Vercel build would have to install
   (`rehype-mermaid` drives one through Playwright). Mermaid 13, in beta, doesn't, and its output is deterministic. It's
   pinned exactly, at `13.0.0-beta.5`, as its beta announcement asks, since any beta may change its APIs and output
-  (2026-12-05). `@fontsource/arimo` is pinned exactly too, at 5.3.0: its README makes no SemVer statement (checked
+  (2026-12-05), and so is `@mermaid-js/plugin-icons`, at the same version, as its README asks. `@fontsource/arimo` is
+  pinned exactly too, at 5.3.0, and the `@iconify-json` packs: their READMEs make no SemVer statement (checked
   2026-12-05).
 - `next dev` doesn't compile MDX again when a local plugin (`src/lib/rehype*.ts`), something it imports, or a package
   it imports changes or is installed: neither bundler knows the compilation depends on them. It keeps a compilation
   that failed, too: one that ran before `rehype-starry-night` was installed failed until the plugins' list changed
   (2026-12-05). Delete `.next/dev/cache` and restart it.
+- `next build` keeps them too, in webpack's cache, `.next/cache/webpack`: webpack can't follow `@next/mdx`'s
+  `import()` of the plugins, which its log warns of ("Parsing of ... mdx-js-loader.js for build dependencies failed"),
+  so it doesn't know a compilation depends on them. A build after `@mermaid-js/plugin-icons` was installed still drew
+  a diagram's icon as text, until the cache was deleted (2026-12-05). Vercel restores that cache between builds, so a
+  plugin's change reaches an MDX file that didn't change only through a build without it.
 - An LTeX+ magic comment in MDX is a link reference definition, `[comment]: <> "LTeX: ..."`, which compiles to nothing,
   so one on its own line beside a photo grid leaves the grid a paragraph of nothing but images (`@mdx-js/mdx` 3.1.1,
   checked 2026-12-05).

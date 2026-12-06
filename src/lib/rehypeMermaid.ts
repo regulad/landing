@@ -14,16 +14,23 @@
 //   text from tables of a few fonts' advances, and a family it has no table for, as Arimo, by Arial's, which Arimo
 //   matches. The tables cover only ASCII and Latin-1, as the latin file does: other text is measured as an average
 //   letter, and drawn in the device's fonts.
+// - Its icons: `fa:fa-car` and Mermaid 12's other Font Awesome prefixes, which Mermaid's icons extension
+//   (@mermaid-js/plugin-icons) draws as SVG shapes from Font Awesome Free 7's Iconify packs, so nothing loads Font
+//   Awesome's font or stylesheet. Mermaid's docs register Font Awesome 6's packs, which Iconify archived once 7 came out.
+//   Font Awesome's Pro styles and kits (`fal`, `fad`, `fak`) have no free pack, and are shown as written. The icons'
+//   license, CC BY 4.0, asks for credit, so each diagram's SVG credits the packs it draws from, from their own info. A
+//   pack's loader runs once in a Mermaid instance, for the first diagram that names it, so each diagram gets an
+//   instance of its own, whose loaders that run are the packs it draws from.
 // - Its alt text: the diagram's accTitle and accDescr, or its source without them.
-// - A diagram Mermaid can't parse fails the build at its line. Mermaid's warnings, such as for an icon (`fa:fa-car`),
-//   which it draws only with an icons plugin, which this doesn't register, go to the build's log, since @mdx-js/loader
-//   reports a file's errors but not its warnings.
+// - A diagram Mermaid can't parse fails the build at its line. Mermaid's warnings, such as for an icon no pack has
+//   (`fal:fa-car`), go to the build's log, since @mdx-js/loader reports a file's errors but not its warnings.
 //
 // @next/mdx loads this with Node.js's own import(), not through the bundler, so it imports nothing Node.js can't load by
 // itself.
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { icons as iconsExtension } from "@mermaid-js/plugin-icons";
 import { createMermaid } from "mermaid";
 
 /** What this reads and writes of a hast node; hast's own types aren't one of the site's dependencies. */
@@ -57,6 +64,43 @@ const FACES = [
 ] as const;
 const BOLD = /font-weight\s*[=:]\s*"?(?:bold|[6-9]00)/;
 const ITALIC = /font-style\s*[=:]\s*"?(?:italic|oblique)/;
+
+/**
+ * The icon packs a diagram may draw from, by the prefix it names them with: Font Awesome Free's, for Mermaid 12's label
+ * prefixes, `fa` and `fas` its solid style, as Font Awesome 5 and 6's classes were.
+ */
+const ICON_PACKS = {
+    fa: () => import("@iconify-json/fa7-solid"),
+    fas: () => import("@iconify-json/fa7-solid"),
+    far: () => import("@iconify-json/fa7-regular"),
+    fab: () => import("@iconify-json/fa7-brands"),
+};
+
+/** An icon pack's info: its name, author and license, among others. */
+type PackInfo = Awaited<ReturnType<(typeof ICON_PACKS)[keyof typeof ICON_PACKS]>>["info"];
+
+/** A Mermaid instance for one diagram, which adds the info of each icon pack the diagram names to `used`. */
+async function diagramMermaid(used: Set<PackInfo>) {
+    const mermaid = createMermaid();
+    await mermaid.registerExternalDiagrams([iconsExtension]);
+    mermaid.registerIconPacks(
+        Object.entries(ICON_PACKS).map(([name, pack]) => ({
+            name,
+            loader: async () => {
+                const { icons, info } = await pack();
+                used.add(info);
+                return icons;
+            },
+        })),
+    );
+    return mermaid;
+}
+
+/** A comment in the SVG crediting an icon pack, from its own info: its name, author and license. */
+function credit({ name, version, author, license }: PackInfo): string {
+    const parts = [`${name} ${version ?? ""}`.trim(), `by ${author.name}`, author.url, license.title, license.url];
+    return `<!-- ${parts.filter(Boolean).join(", ")} -->`;
+}
 
 const fontFaces = new Map<string, string>();
 
@@ -93,9 +137,10 @@ function mermaidBlocks(node: HastNode, found: { parent: HastNode; index: number;
 }
 
 export default function rehypeMermaid() {
-    const mermaid = createMermaid();
     return async (tree: HastNode, file: File) => {
         for (const { parent, index, code } of mermaidBlocks(tree)) {
+            const packs = new Set<PackInfo>();
+            const mermaid = await diagramMermaid(packs);
             const pre = parent.children![index];
             const source = (code.children ?? []).map((child) => child.value ?? "").join("");
             // The block's first line of source, below its fence.
@@ -118,12 +163,13 @@ export default function rehypeMermaid() {
             }
 
             const faces = FACES.filter((face) => face.needed(drawn.svg)).map((face) => fontFace(face.weight, face.style));
-            // Mermaid's SVG inside one that carries the faces, rather than a stylesheet put into Mermaid's own markup.
+            // Mermaid's SVG inside one that carries the faces and the icons' credits, rather than putting them into
+            // Mermaid's own markup.
             const width = Math.ceil(drawn.width);
             const height = Math.ceil(drawn.height);
             const svg =
                 `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-                `<style>${faces.join("")}</style>${drawn.svg}</svg>`;
+                `${[...packs].map(credit).join("")}<style>${faces.join("")}</style>${drawn.svg}</svg>`;
             const alt = [model.accTitle, model.accDescr].filter(Boolean).join(": ") || source.trim();
             const image: HastNode = {
                 type: "element",

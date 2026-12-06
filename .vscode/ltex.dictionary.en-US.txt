@@ -11,6 +11,7 @@ Discordbot
 dpr
 dsn
 ExifTool
+fas
 fullwidth
 geocoder
 GeoNames
@@ -20,6 +21,7 @@ globals
 glsl
 headless-gl
 hotspot
+Iconify
 idc
 jemalloc
 jsdom
