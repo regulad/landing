@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { COLOR_SCHEME_SWITCH } from "./colorSchemeSwitch";
 
 // The site's icon: regulad/brand's Logo with Background, from the submodule, in both its modes. Each
 // export goes in whole, as a nested <svg>, and a stylesheet inside the icon shows the one for the
-// color scheme, since the site's dark mode follows prefers-color-scheme and nothing else (AGENTS.md,
-// "Dark mode"); a browser draws an SVG icon in its own scheme, and an SVG image in its page's.
+// color scheme (colorSchemeSwitch.ts); a browser draws an SVG icon in its own scheme, and an SVG
+// image in its page's.
 // It's read at build, as logo.tsx reads the mark: src/app/icon.ts, which serves it, uses no
 // request-time API, so it's prerendered, as every page that draws it in an FLink is.
 //
@@ -42,7 +43,7 @@ function withClass(markup: string, className: string): string {
 /** The icon's SVG document. */
 export const SITE_ICON =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_BOX}">` +
-    "<style>.dark{display:none}@media (prefers-color-scheme:dark){.light{display:none}.dark{display:inline}}</style>" +
+    `<style>${COLOR_SCHEME_SWITCH}</style>` +
     withClass(LIGHT, "light") +
     withClass(DARK, "dark") +
     "</svg>";

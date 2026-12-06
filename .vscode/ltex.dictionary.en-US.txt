@@ -43,6 +43,7 @@ shadcn
 shader
 snapdom
 srcset
+subgraph
 Takumi
 Tinos
 tsconfig

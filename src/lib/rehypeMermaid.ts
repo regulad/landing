@@ -6,8 +6,12 @@
 // that isn't http(s) or a path from the root, a data URL's included, and before rehypeHighlight.ts, which would
 // highlight the block's source.
 //
-// - Dark mode: Mermaid's `auto` theme, whose stylesheet inside the SVG colors it for prefers-color-scheme, as the site's
-//   icon's does (AGENTS.md, "Dark mode").
+// - Dark mode: Mermaid draws the diagram twice, in redux-color, its default theme, and in redux-dark-color, that
+//   theme's dark counterpart, and the SVG carries both, with the stylesheet that shows the one for prefers-color-scheme
+//   (colorSchemeSwitch.ts), as the site's icon does. Mermaid 13.0.0-beta.5's own `auto` theme gives only its named
+//   colors a dark value: a palette's colors, such as each subgraph's fill and border, stay the light theme's
+//   (`palette()` in @mermaid-js/core's src/theme/theme.ts), so a subgraph stayed pastel in dark mode, under a title in
+//   the dark theme's near-white. The two themes lay a diagram out alike; the SVG takes the larger of their sizes anyway.
 // - Its face: Arimo, the open face metric-compatible with Arial, beside the play side's Tinos and Cousine. An image can
 //   neither use the page's faces nor fetch any, so the SVG carries each face it draws with, Fontsource's latin file of
 //   it whole, rather than leaving its text to the device's fonts (AGENTS.md, "Goals"). Without a DOM, Mermaid measures
@@ -32,6 +36,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { icons as iconsExtension } from "@mermaid-js/plugin-icons";
 import { createMermaid } from "mermaid";
+import { COLOR_SCHEME_SWITCH } from "./colorSchemeSwitch.ts";
 
 /** What this reads and writes of a hast node; hast's own types aren't one of the site's dependencies. */
 type HastNode = {
@@ -50,10 +55,13 @@ type File = {
 };
 
 /**
- * Mermaid's config for every diagram, under what its own front matter sets: its theme, and the family it draws with, and
- * is measured as, Arimo, alone, since it's always there. The OpenGraph images' Takumi warns of a family no font provides.
+ * Mermaid's config for every diagram, under what its own front matter sets: the family it draws with, and is measured
+ * as, Arimo, alone, since it's always there. The OpenGraph images' Takumi warns of a family no font provides.
  */
-const CONFIG = { theme: "auto", fontFamily: "Arimo" } as const;
+const CONFIG = { fontFamily: "Arimo" } as const;
+
+/** The theme a diagram is drawn in for each color scheme, by the class colorSchemeSwitch.ts shows it by. */
+const THEMES = { light: "redux-color", dark: "redux-dark-color" } as const;
 
 /** Arimo's faces a diagram may draw with: Mermaid marks text only bold or italic, by attribute or in its stylesheet. */
 const FACES = [
@@ -145,12 +153,14 @@ export default function rehypeMermaid() {
             const source = (code.children ?? []).map((child) => child.value ?? "").join("");
             // The block's first line of source, below its fence.
             const firstLine = (pre.position?.start.line ?? 0) + 1;
-            const options = { config: CONFIG };
             let model: { accTitle?: string; accDescr?: string };
-            let drawn: Awaited<ReturnType<typeof mermaid.render>>;
+            const drawings: ({ scheme: string } & Awaited<ReturnType<typeof mermaid.render>>)[] = [];
             try {
-                model = (await mermaid.prepare(source, options)).parse.model as typeof model;
-                drawn = await mermaid.render("diagram", source, options);
+                model = (await mermaid.prepare(source, { config: CONFIG })).parse.model as typeof model;
+                for (const [scheme, theme] of Object.entries(THEMES)) {
+                    // The id prefixes the ids inside the drawing, so the two drawings' don't collide.
+                    drawings.push({ scheme, ...(await mermaid.render(scheme, source, { config: { ...CONFIG, theme } })) });
+                }
             } catch (error) {
                 const { line = 1, column = 1 } = error as { line?: number; column?: number };
                 file.fail(`Mermaid can't draw this diagram: ${(error as Error).message}`, {
@@ -158,18 +168,19 @@ export default function rehypeMermaid() {
                     cause: error,
                 });
             }
-            for (const warning of drawn.warnings) {
-                console.warn(`Mermaid: ${file.path}:${firstLine}: ${warning.message}`);
+            for (const warning of new Set(drawings.flatMap((drawn) => drawn.warnings.map(({ message }) => message)))) {
+                console.warn(`Mermaid: ${file.path}:${firstLine}: ${warning}`);
             }
 
-            const faces = FACES.filter((face) => face.needed(drawn.svg)).map((face) => fontFace(face.weight, face.style));
-            // Mermaid's SVG inside one that carries the faces and the icons' credits, rather than putting them into
-            // Mermaid's own markup.
-            const width = Math.ceil(drawn.width);
-            const height = Math.ceil(drawn.height);
+            // Mermaid's SVGs inside one that carries the faces, the icons' credits and the stylesheet that shows one of
+            // them, rather than putting those into Mermaid's own markup.
+            const drawn = drawings.map(({ scheme, svg }) => `<g class="${scheme}">${svg}</g>`).join("");
+            const faces = FACES.filter((face) => face.needed(drawn)).map((face) => fontFace(face.weight, face.style));
+            const width = Math.ceil(Math.max(...drawings.map((drawing) => drawing.width)));
+            const height = Math.ceil(Math.max(...drawings.map((drawing) => drawing.height)));
             const svg =
                 `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-                `${[...packs].map(credit).join("")}<style>${faces.join("")}</style>${drawn.svg}</svg>`;
+                `${[...packs].map(credit).join("")}<style>${faces.join("")}${COLOR_SCHEME_SWITCH}</style>${drawn}</svg>`;
             const alt = [model.accTitle, model.accDescr].filter(Boolean).join(": ") || source.trim();
             const image: HastNode = {
                 type: "element",

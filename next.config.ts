@@ -44,7 +44,7 @@ const nextConfig: NextConfig = {
 
   // webpack's cache (.next/cache/webpack), which Vercel restores between builds, keeps an MDX file's compilation until
   // the file changes: it can't follow @next/mdx's import() of the rehype plugins, which its log warns of, so it doesn't
-  // know the compilation depends on them. A change to a local plugin, to the module of src/ one imports (webpack can't
+  // know the compilation depends on them. A change to a local plugin, to a module of src/ one imports (webpack can't
   // follow a TypeScript file's imports either), or to the lockfile, for a package, so starts the cache afresh, as a
   // change to this file does.
   webpack: (config) => {
@@ -52,6 +52,7 @@ const nextConfig: NextConfig = {
       config.cache.buildDependencies.mdxPlugins = [
         ...Object.values(REHYPE_PLUGINS),
         localPlugin("photoStore"),
+        localPlugin("colorSchemeSwitch"),
         join(process.cwd(), "pnpm-lock.yaml"),
       ];
     }

@@ -103,7 +103,8 @@ from `master`. [README.md](README.md) covers running it.
   Neither Next.js bundler imports an SVG's text without a loader rule, and webpack's would collide with Next.js's own
   SVG image rule.
 - The site's icon (`src/app/icon.ts`, from `src/lib/siteIcon.ts`) is the Logo with Background export, both modes
-  nested in one SVG whose own stylesheet shows the one for `prefers-color-scheme`, cropped to a square. It replaced a Minecraft `favicon.ico`
+  nested in one SVG whose own stylesheet shows the one for `prefers-color-scheme` (`src/lib/colorSchemeSwitch.ts`, which
+  Mermaid diagrams share), cropped to a square. It replaced a Minecraft `favicon.ico`
   (2026-12-05), and there's no `/favicon.ico` anymore: Chrome 80, Firefox 41 and Safari 26 take an SVG icon.
 
 ## The work side's loading bar
@@ -218,11 +219,15 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   details. Mermaid draws the diagram as SVG in Node.js, and the block becomes a paragraph of nothing but its image, a
   data URL with its size. `mdx-components.tsx` draws it as it does a photo, in a photo grid, and the modem load draws
   it in bands. It has no zoom or pan controls, unlike GitHub's. It runs after `rehype-mdx-import-media`, which would
-  make the data URL an import, and before `rehypeHighlight.ts`. Mermaid's `auto` theme colors it, light and dark by
-  `prefers-color-scheme` inside the SVG. It carries the Arimo it draws with, which Mermaid measures as Arial, whose
-  metrics Arimo has, since an image can't use the page's faces. The OpenGraph images' Takumi draws it too, Arimo
-  included, since `pageImage.ts` lets Takumi load data URLs. A diagram Mermaid can't parse fails the build at its line,
-  and its warnings go to the build's log, such as for an icon it can't draw.
+  make the data URL an import, and before `rehypeHighlight.ts`. Mermaid draws it twice, in its `redux-color` theme
+  and in that theme's dark counterpart, `redux-dark-color`, and the SVG carries both, showing the one for
+  `prefers-color-scheme`, as the site's icon does (`src/lib/colorSchemeSwitch.ts`). Mermaid 13's own `auto` theme was
+  used first, but it left each subgraph's palette colors light in dark mode, under a near-white title (2026-12-05). It
+  carries the Arimo it draws with, which Mermaid measures as Arial, whose metrics Arimo has, since an image can't use
+  the page's faces. The OpenGraph images' Takumi draws it too, Arimo included, since `pageImage.ts` lets Takumi load
+  data URLs, and in its light colors on every card, since Takumi doesn't match `prefers-color-scheme` inside an image.
+  A diagram Mermaid can't parse fails the build at its line, and its warnings go to the build's log, such as for an
+  icon it can't draw.
 - A diagram's icons, `fa:fa-car` and Mermaid 12's other Font Awesome prefixes, are drawn by Mermaid's icons
   extension, `@mermaid-js/plugin-icons`, as SVG shapes from Font Awesome Free 7's Iconify packs
   (`@iconify-json/fa7-*`), so nothing loads Font Awesome's font or stylesheet, and the cards draw them too (Parker,
@@ -244,12 +249,12 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   webpack can't follow `@next/mdx`'s `import()` of the plugins, which its log warns of ("Parsing of ...
   mdx-js-loader.js for build dependencies failed"), so it doesn't know a compilation depends on them. A build after
   `@mermaid-js/plugin-icons` was installed still drew a diagram's icon as text, until the cache was deleted
-  (2026-12-05). So `next.config.ts` makes the local plugins, the module of `src/` one imports (`photoStore.ts`), and
-  `pnpm-lock.yaml` build dependencies of the cache (Parker, 2026-12-05): a change to any of them starts it afresh, as
-  a change to `next.config.ts` does. Since webpack hashes a TypeScript file without following its imports ("Assuming
-  ... has no dependencies"), a module of `src/` that a plugin comes to import joins the list. Measured on 2026-12-05,
-  a change to `rehypeMermaid.ts` or to the lockfile invalidated the cache and reached the page, and a build with
-  neither reused it, compiling in 7.0 s against 21.6 s.
+  (2026-12-05). So `next.config.ts` makes the local plugins, the modules of `src/` they import (`photoStore.ts` and
+  `colorSchemeSwitch.ts`), and `pnpm-lock.yaml` build dependencies of the cache (Parker, 2026-12-05): a change to any
+  of them starts it afresh, as a change to `next.config.ts` does. Since webpack hashes a TypeScript file without
+  following its imports ("Assuming ... has no dependencies"), a module of `src/` that a plugin comes to import joins
+  the list. Measured on 2026-12-05, a change to `rehypeMermaid.ts` or to the lockfile invalidated the cache and reached
+  the page, and a build with neither reused it, compiling in 7.0 s against 21.6 s.
 - An LTeX+ magic comment in MDX is a link reference definition, `[comment]: <> "LTeX: ..."`, which compiles to nothing,
   so one on its own line beside a photo grid leaves the grid a paragraph of nothing but images (`@mdx-js/mdx` 3.1.1,
   checked 2026-12-05).
