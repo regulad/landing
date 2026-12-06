@@ -36,6 +36,8 @@
     --classic-border-dark: #9a9a9a;
     --classic-border-inset: var(--classic-border-dark) var(--classic-border-light) var(--classic-border-light) var(--classic-border-dark);
     --classic-border-outset: var(--classic-border-light) var(--classic-border-dark) var(--classic-border-dark) var(--classic-border-light);
+    /* The indent of a blockquote, a list and a dd: 40px in IE9, as in HTML's rendering section (15.3.3, 15.3.8). */
+    --classic-indent: 40px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -164,7 +166,7 @@
 #htmlSurrogate ul:not(.immune):not(.immune *),
 #htmlSurrogate ol:not(.immune):not(.immune *) {
     margin: 1em 0 !important;
-    padding-left: 40px !important;
+    padding-left: var(--classic-indent) !important;
     font-family: var(--font-tinos) !important;
 }
 
@@ -280,7 +282,7 @@
 
 /* Blockquote - only when html has "classic" class */
 #htmlSurrogate blockquote:not(.immune):not(.immune *) {
-    margin: 1em 40px !important;
+    margin: 1em var(--classic-indent) !important;
     font-family: var(--font-tinos) !important;
 }
 
@@ -317,7 +319,7 @@
 }
 
 #htmlSurrogate dd:not(.immune):not(.immune *) {
-    margin-left: 40px !important;
+    margin-left: var(--classic-indent) !important;
     font-family: var(--font-tinos);
 }
 

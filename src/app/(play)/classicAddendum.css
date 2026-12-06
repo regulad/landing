@@ -60,3 +60,11 @@ body:has(#htmlSurrogate) {
     margin-left: auto !important;
     margin-right: auto !important;
 }
+
+/* A blockquote in the column, whose margins replace its indent, has the indent as padding instead, inside the column's
+   width (preflight's box-sizing: border-box), so its text is indented from the column's edges as IE9's was from the
+   body's (classic.css). A blockquote inside another keeps classic.css's margins. */
+#htmlSurrogate #bodySurrogate > blockquote {
+    padding-left: var(--classic-indent);
+    padding-right: var(--classic-indent);
+}
