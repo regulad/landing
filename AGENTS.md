@@ -173,13 +173,21 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - `content/index.mdx` is `/play`. Every other file is a page at `/c/` and its path under `content/`:
   `content/nav/gallery.mdx` is `/c/nav/gallery`. A new file anywhere in `content/` is a new page with no new route, from
   the one catch-all, `src/app/(play)/c/[...path]/page.tsx`, which prerenders them all and 404s anything else.
-<!-- LTeX: rules-=THE_SUPERLATIVE -->
-- The files directly in `content/nav/` are the play side's navigation too, after the title and Connect (`/connect` stays
-  a page of its own, paired with `/contact` for the clapboard). Each exports
-  `export const metadata = { title: "…", order: 1 }`: the title for the tab and the link, the order for the
-  navigation, lowest first, then by title.
-  <!-- LTeX: rules#=THE_SUPERLATIVE -->
 <!-- LTeX: rules-=EN_A_VS_AN -->
+<!-- LTeX: rules-=THE_SUPERLATIVE -->
+- Every page but `/play` opens with YAML frontmatter giving its `title`, for the tab. The files directly in
+  `content/nav/` are the play side's navigation too, after the title and Connect (`/connect` stays a page of its own,
+  paired with `/contact` for the clapboard): the `title` is also the link's, and an `order`, such as `order: 1`, places
+  it, lowest first, then by title.
+  <!-- LTeX: rules#=THE_SUPERLATIVE -->
+- `remark-frontmatter` parses the frontmatter, and `remark-mdx-frontmatter` makes it the file's `metadata` export
+  (`name: "metadata"`, `next.config.ts`), which `src/lib/content.ts` reads, rather than an `export const metadata` in
+  the file (Parker, 2026-12-06). A file that also exports a `metadata` of its own fails to compile, by the plugin's
+  default (`conflict: 'throw'`). YAML holds only literal values, so anything computed, such as a value from an
+  `import`, would still be an `export`, under another name. YAML types an unquoted value itself: `title: 2026` is a
+  number, which `loadContent` turns away, and a title with a colon in it needs quotes. Neither README makes a SemVer
+  statement (checked 2026-12-06), so both are pinned exactly: `remark-frontmatter` at 5.0.0 and
+  `remark-mdx-frontmatter` at 6.0.0.
 - `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws every Markdown link
   as an `FLink` (`src/components/ui/fLink/`, Parker, 2026-12-05): a `<Link>`, so a link to the site's own pages
   navigates client-side, prefetched and through the sides' view transitions, with the icon of the page it goes to, in a

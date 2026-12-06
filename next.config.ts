@@ -60,7 +60,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike. It's GitHub Flavored Markdown
+// Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike. A file's YAML frontmatter
+// (remark-frontmatter) becomes its `metadata` export (remark-mdx-frontmatter), which src/lib/content.ts reads; a file
+// that also exports a `metadata` of its own fails to compile, by the plugin's default. It's GitHub Flavored Markdown
 // (remark-gfm), so a bare URL is a link, as on GitHub, which MDX alone doesn't make; strikethrough takes two tildes
 // only, since prose writes one for "about" (`~5 ms`). A heading such as "Table of Contents" is filled with a numbered
 // list of links to the headings after it (remark-toc), and rehype-slug gives every heading the id they point to, by the
@@ -75,6 +77,8 @@ const nextConfig: NextConfig = {
 const withMDX = createMDX({
   options: {
     remarkPlugins: [
+      "remark-frontmatter",
+      ["remark-mdx-frontmatter", { name: "metadata" }],
       ["remark-gfm", { singleTilde: false }],
       ["remark-toc", { ordered: true }],
     ],

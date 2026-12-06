@@ -13,7 +13,7 @@ import type { MDXContent } from "mdx/types";
 
 const CONTENT = join(process.cwd(), "content");
 
-/** What a content file exports as `metadata`, beside its body. */
+/** A content file's frontmatter, which it exports as `metadata` (next.config.ts), beside its body. */
 export interface ContentMetadata {
     /** The page's title: in the tab, and on its link in the navigation for a page in content/nav/. */
     title: string;
@@ -52,7 +52,7 @@ export async function loadIndex(): Promise<MDXContent> {
 export async function loadContent(path: readonly string[]): Promise<{ Content: MDXContent; metadata: ContentMetadata }> {
     const file = await importContent(path);
     if (typeof file.metadata?.title !== "string") {
-        throw new Error(`content/${path.join("/")}.mdx needs \`export const metadata = { title: "…" }\``);
+        throw new Error(`content/${path.join("/")}.mdx needs a string \`title\` in its frontmatter`);
     }
     return { Content: file.default, metadata: file.metadata };
 }
