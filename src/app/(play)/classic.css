@@ -38,6 +38,9 @@
     --classic-border-outset: var(--classic-border-light) var(--classic-border-dark) var(--classic-border-dark) var(--classic-border-light);
     /* The indent of a blockquote, a list and a dd: 40px in IE9, as in HTML's rendering section (15.3.3, 15.3.8). */
     --classic-indent: 40px;
+    /* The width of each of a rule's two borders, with nothing between them: the hr's, and a blockquote's bar's, which
+       is the hr on its side (classicAddendum.css). */
+    --classic-rule-border: 1px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -271,13 +274,14 @@
     text-decoration: underline !important;
 }
 
-/* Horizontal rule - only when html has "classic" class. A 1px sunken border (--classic-border-inset). */
+/* Horizontal rule - only when html has "classic" class. A sunken border (--classic-border-inset) and nothing inside it
+   (--classic-rule-border). */
 #htmlSurrogate hr {
-    border-width: 1px !important;
+    border-width: var(--classic-rule-border) !important;
     border-style: solid !important;
     border-color: var(--classic-border-inset) !important;
     margin: 0.5em auto !important;
-    height: 2px !important;
+    height: calc(2 * var(--classic-rule-border)) !important;
 }
 
 /* Blockquote - only when html has "classic" class */

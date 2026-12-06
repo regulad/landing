@@ -61,10 +61,33 @@ body:has(#htmlSurrogate) {
     margin-right: auto !important;
 }
 
-/* A blockquote in the column, whose margins replace its indent, has the indent as padding instead, inside the column's
-   width (preflight's box-sizing: border-box), so its text is indented from the column's edges as IE9's was from the
-   body's (classic.css). A blockquote inside another keeps classic.css's margins. */
-#htmlSurrogate #bodySurrogate > blockquote {
+/* A blockquote's text is indented as IE9's was (classic.css), but by padding rather than margins, so that its box
+   starts at the edge of the text around it, where its bar is drawn (below). In the column, the column's margins take
+   the place of its own; anywhere deeper, such as inside another blockquote, it gives up classic.css's. The padding is
+   inside the column's width (preflight's box-sizing: border-box). */
+#htmlSurrogate #bodySurrogate blockquote {
+    position: relative;
     padding-left: var(--classic-indent);
     padding-right: var(--classic-indent);
+}
+
+#htmlSurrogate #bodySurrogate * blockquote {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+
+/* A blockquote's bar, as GitHub and Discord draw one, at its inline start: on the left of left-to-right text, and on
+   the right of right-to-left. It's the hr on its side (classic.css): as wide as the hr is tall, with the same sunken
+   border, whose colors stay on the same sides rather than turning with it, so it's lit as the hr is, from the top
+   left, on either side. */
+#htmlSurrogate #bodySurrogate blockquote::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: 0;
+    width: calc(2 * var(--classic-rule-border));
+    border-width: var(--classic-rule-border);
+    border-style: solid;
+    border-color: var(--classic-border-inset);
 }
