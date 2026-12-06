@@ -181,8 +181,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   fullwidth character's box, before its text. A link to the site's own pages has the site's icon, a redirect such as
   `/gallery`'s included. `src/lib/favicon.ts` finds another site's icon as a browser would and puts it in the page as a
   data URL, so a visitor's browser asks no other site for it. So a build fetches every linked page and its icon; one
-  that can't be fetched gets a globe, and a warning in the build's log, rather than failing the build. The icon is
-  awaited without a Suspense boundary (Parker, 2026-12-05): React outlines a boundary that resolves after the shell
+  that can't be fetched gets a globe, and a warning in the build's log, rather than failing the build. A link to
+  another scheme gets that scheme's icon from `SCHEME_ICONS` (`fLink.tsx`), such as the Discord social's for a
+  `discord:` deep link, or a globe with a question mark for a scheme it doesn't list (Parker, 2026-12-05). The icon
+  is awaited without a Suspense boundary (Parker, 2026-12-05): React outlines a boundary that resolves after the shell
   even in a prerendered page, so the static HTML held the placeholder, and only a script put the icon in, which
   neither a browser without scripts nor the OpenGraph images' Takumi runs.
   <!-- LTeX: rules#=EN_A_VS_AN -->

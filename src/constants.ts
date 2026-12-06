@@ -3,6 +3,7 @@ import {RiTwitterXLine} from "react-icons/ri";
 import React from "react";
 import {
   TbBrandBluesky,
+  TbBrandDiscord,
   TbBrandInstagram,
   TbBrandLetterboxd,
   TbBrandMatrix,
@@ -36,6 +37,12 @@ export type Social = {
   isPriority: boolean;
 }
 
+/** Discord's icon: its social's, and an FLink's to a `discord:` deep link (fLink.tsx). */
+export const discordIcon = TbBrandDiscord;
+
+/** The mail icon: an FLink's to a `mailto:` address (fLink.tsx). */
+export const mailIcon = FiMail;
+
 export const socials = [
   {
     "name": "LinkedIn",
@@ -53,6 +60,12 @@ export const socials = [
     "name": "X (formerly Twitter)",
     "iconComponent": RiTwitterXLine,
     "url": "https://x.com/regulad02",
+    "isPriority": false
+  },
+  {
+    "name": "Discord",
+    "iconComponent": discordIcon,
+    "url": "discord://-/users/440468612365680650",
     "isPriority": true
   },
   {

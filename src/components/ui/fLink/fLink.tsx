@@ -1,6 +1,8 @@
 import Link from "next/link";
-import type { ComponentProps } from "react";
-import { TbWorld } from "react-icons/tb";
+import type { ComponentProps, ReactElement } from "react";
+import type { IconType } from "react-icons";
+import { TbWorld, TbWorldQuestion } from "react-icons/tb";
+import { discordIcon, mailIcon } from "@/constants";
 import { faviconFor } from "@/lib/favicon";
 import { SITE_ICON } from "@/lib/siteIcon";
 import { isSitePath } from "@/lib/utils";
@@ -9,8 +11,9 @@ import styles from "./fLink.module.css";
 // A link with the icon of the page it goes to before its text, in a fullwidth character's box
 // (fLink.module.css). It's a server component: the icon is found and drawn on the server
 // (src/lib/favicon.ts), into the page as a data URL, and a page of this site's own has the site's
-// icon (src/lib/siteIcon.ts). A link that isn't to a page (`mailto:`, `#…`), or to one without an
-// icon that can be fetched, has a globe in its place.
+// icon (src/lib/siteIcon.ts). A link that isn't to a web page, or to one without an icon that can
+// be fetched, has the icon of its URL's scheme in its place (SCHEME_ICONS), or a globe with a
+// question mark for a scheme without one of its own.
 //
 // The icon is awaited without a Suspense boundary, by Parker's decision (2026-12-05), so a page with
 // an FLink waits for it: at build, for every page it's on, which are prerendered, and for each
@@ -22,10 +25,38 @@ import styles from "./fLink.module.css";
 /** The site's icon, for a link to one of its own pages. */
 const SITE_ICON_URL = `data:image/svg+xml,${encodeURIComponent(SITE_ICON)}`;
 
-/** The icon of the page at `href`, or a globe if it has none. */
+/**
+ * `Icon` drawn as an FLink's icon. An element rather than a component goes in SCHEME_ICONS, since a
+ * component looked up as a page renders is one React can't tell is the same each time
+ * (react-hooks/static-components), and an element can be rendered in any number of places.
+ */
+function schemeIcon(Icon: IconType): ReactElement {
+    return <Icon aria-hidden className={styles.icon} />;
+}
+
+/** The icon in place of a page's own, by its URL's scheme, with the colon `URL` gives it. */
+const SCHEME_ICONS = new Map<string, ReactElement>([
+    ["http:", schemeIcon(TbWorld)],
+    ["https:", schemeIcon(TbWorld)],
+    ["discord:", schemeIcon(discordIcon)],
+    ["mailto:", schemeIcon(mailIcon)],
+]);
+
+/** The icon for a link to a scheme that SCHEME_ICONS doesn't have (Parker, 2026-12-05). */
+const UNKNOWN_SCHEME_ICON = schemeIcon(TbWorldQuestion);
+
+/**
+ * The scheme of `href`, with its colon. A relative URL takes the scheme of the page it's on, which
+ * is the web's.
+ */
+function schemeOf(href: string): string {
+    return URL.parse(href)?.protocol ?? "https:";
+}
+
+/** The icon of the page at `href`, or its scheme's (SCHEME_ICONS) if it has none. */
 async function PageIcon({ href }: Readonly<{ href: string }>) {
     const icon = isSitePath(href) ? SITE_ICON_URL : /^https?:\/\//i.test(href) ? await faviconFor(href) : undefined;
-    if (icon === undefined) return <TbWorld aria-hidden className={styles.icon} />;
+    if (icon === undefined) return SCHEME_ICONS.get(schemeOf(href)) ?? UNKNOWN_SCHEME_ICON;
     // eslint-disable-next-line @next/next/no-img-element -- a data URL, which next/image has nothing to optimize in
     return <img src={icon} alt="" className={styles.icon} />;
 }
