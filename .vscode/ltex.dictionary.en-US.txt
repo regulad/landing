@@ -6,6 +6,7 @@ cairo
 camo
 carykh
 cgif
+CommonJS
 Cousine
 DefinitelyTyped
 Discordbot
@@ -27,6 +28,7 @@ hotspot
 Iconify
 idc
 jemalloc
+JSDoc
 jsdom
 Libre
 libvips

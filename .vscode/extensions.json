@@ -1,0 +1,9 @@
+{
+    // The photo-paste extension is a workspace extension, in .vscode/extensions/photo-paste/ (AGENTS.md, "The
+    // photo-paste extension"), which the Extensions view lists under Workspace Recommendations, to be installed once in
+    // each clone. forceInstall would install it with no click, in a trusted workspace, once for each version of it, but
+    // it's only proposed, in https://github.com/microsoft/vscode/issues/299826, whose shape it takes. VS Code 1.149 reads
+    // only recommendations and unwantedRecommendations from this file, so it ignores forceInstall, though its schema for
+    // the file flags the key as one it doesn't allow.
+    "forceInstall": ["regulad.photo-paste"]
+}

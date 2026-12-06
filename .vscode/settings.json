@@ -1,5 +1,10 @@
 {
     // ESLint's config is .config/eslint.config.ts (AGENTS.md, Config files), which the ESLint extension doesn't find
     // by itself. The lint script passes the same path with --config.
-    "eslint.options": { "overrideConfigFile": ".config/eslint.config.ts" }
+    "eslint.options": { "overrideConfigFile": ".config/eslint.config.ts" },
+    // A photo pasted or dropped into MDX is filed in the photo store and linked by the photo-paste extension's edit,
+    // ahead of VS Code's own for a file, such as its path. The kind is the extension's KIND
+    // (.vscode/extensions/photo-paste/extension.js). VS Code reads both for the document, without language overrides.
+    "editor.pasteAs.preferences": ["markdown.link.image.photoStore"],
+    "editor.dropIntoEditor.preferences": ["markdown.link.image.photoStore"]
 }

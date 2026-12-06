@@ -1,12 +1,15 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # Editor settings stay out of the repository, except the workspace's VS Code
-# settings, which point ESLint at its config, and the LTeX+ dictionary of this
+# settings, which point ESLint at its config, the LTeX+ dictionary of this
 # project's own words, which every client and the ltex-plus and codebook hooks
-# read.
+# read, and the photo-paste extension, with the extensions.json that would
+# install it (AGENTS.md, "The photo-paste extension").
 .vscode/*
 !.vscode/settings.json
 !.vscode/ltex.dictionary.en-US.txt
+!.vscode/extensions.json
+!.vscode/extensions/
 
 # dependencies
 /node_modules

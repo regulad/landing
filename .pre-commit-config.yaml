@@ -22,10 +22,10 @@ repos:
       - id: check-yaml
         args: [--allow-multiple-documents]
       - id: check-toml
-      # Strict JSON only: tsconfig.json and the VS Code settings are JSONC,
-      # which may hold comments.
+      # Strict JSON only: tsconfig.json, the VS Code settings and
+      # extensions.json are JSONC, which may hold comments.
       - id: check-json
-        exclude: '^(tsconfig\.json|\.vscode/settings\.json)$'
+        exclude: '^(tsconfig\.json|\.vscode/(settings|extensions)\.json)$'
       - id: check-merge-conflict
       # The site's photos are committed at full size in src/assets/, by
       # Parker's choice, and next/image scales them on request.

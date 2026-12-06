@@ -1,0 +1,16 @@
+{
+  "name": "photo-paste",
+  "displayName": "Photo store paste",
+  "description": "Files a photo pasted or dropped into MDX in the site's photo store, and links it where it lands.",
+  "publisher": "regulad",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "engines": {
+    "vscode": "^1.97.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:mdx"
+  ]
+}

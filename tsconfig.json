@@ -41,6 +41,8 @@
     "**/*.ts",
     "**/*.tsx",
     ".config/**/*.ts",
+    // VS Code extensions of this workspace, in JavaScript, which each checks with `// @ts-check`.
+    ".vscode/extensions/**/*.js",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],

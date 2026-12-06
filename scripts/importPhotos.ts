@@ -2,9 +2,11 @@
  * Files photos in the store (src/lib/photoStore.ts; AGENTS.md, "Content") from their originals in imports/, which is
  * gitignored, and prints the Markdown that puts each on a page:
  *
- *     node scripts/importPhotos.ts [original ...]
+ *     node scripts/importPhotos.ts [--json] [original ...]
  *
  * With no originals named, it imports every file in imports/. Each has to be a JPEG; convert anything else first.
+ * With --json, it prints a line of JSON for each instead, `{ original, path, filed }`, for the photo-paste extension
+ * (.vscode/extensions/photo-paste/), which runs it on a photo pasted or dropped into MDX.
  * Annotate a film scan with filmAnnotate.ts before importing it, since a photo is named by its original's bytes.
  *
  * For each, it takes the SHA-256 of the original's bytes; reads its camera, lens, film and exposure, and its
@@ -157,7 +159,10 @@ async function importPhoto(exiftool: ExifTool, original: string): Promise<{ path
     return { path: contentPath(hash), filed: true };
 }
 
-const { positionals } = parseArgs({ allowPositionals: true });
+const { values: { json }, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { json: { type: "boolean", default: false } },
+});
 const originals = positionals.length
     ? positionals.map((original) => resolve(original))
     : (await readdir(IMPORTS, { withFileTypes: true }))
@@ -168,7 +173,9 @@ const exiftool = exifTool();
 try {
     for (const original of originals) {
         const { path, filed } = await importPhoto(exiftool, original);
-        console.log(`${relative(ROOT, original)}${filed ? "" : " (already in the store)"}\n    ![](${path})`);
+        console.log(json
+            ? JSON.stringify({ original, path, filed })
+            : `${relative(ROOT, original)}${filed ? "" : " (already in the store)"}\n    ![](${path})`);
     }
 } finally {
     await exiftool.end();
