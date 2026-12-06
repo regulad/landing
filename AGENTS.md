@@ -175,17 +175,37 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   the one catch-all, `src/app/(play)/c/[...path]/page.tsx`, which prerenders them all and 404s anything else.
 <!-- LTeX: rules-=EN_A_VS_AN -->
 <!-- LTeX: rules-=THE_SUPERLATIVE -->
-- Every page but `/play` opens with YAML frontmatter giving its `title`, for the tab. The files directly in
-  `content/nav/` are the play side's navigation too, after the title and Connect (`/connect` stays a page of its own,
-  paired with `/contact` for the clapboard): the `title` is also the link's, and an `order`, such as `order: 1`, places
-  it, lowest first, then by title.
+- Every page but `/play` opens with YAML frontmatter, whose keys are `ContentMetadata`'s (`src/lib/content.ts`), with
+  a `title` at least. `loadContent` checks it, and a key it doesn't take, likelier a typo than not,
+  or a value of the wrong kind fails the build (Parker, 2026-12-06). The files directly in `content/nav/` are the play
+  side's navigation too, after the title and Connect (`/connect` stays a page of its own, paired with `/contact` for
+  the clapboard): the `title` is also the link's, and an `order`, such as `order: 1`, places it, lowest first, then by
+  title.
   <!-- LTeX: rules#=THE_SUPERLATIVE -->
+- The page draws its `title` as its first heading, an `<h1>` before the file's body, so a file doesn't open with one of
+  its own. Its `tags`, a list, each one of `tags` in `src/constants.ts`, which is the list of every tag there is, go
+  in a paragraph under it, between middle dots (`&middot;`). Under them go the days it was written and updated,
+  `written-date` and `updated-date`, written as `2026-12-06`: `Written:` in an `<h5>`, and `Updated:` in an `<h6>`.
+  Both are optional, and a page without one, its key left out or null, doesn't draw its line (Parker, 2026-12-06).
+  Parker's old blog (regulad.github.io/old-blog) drew a post's title so, and its date in an `<h6>` under it; the
+  update is a heading smaller than the writing, which takes an `<h5>` so that it can be. Days are drawn in the old
+  blog's format, `6 December 2026`.
+- A page's metadata is an article's (`generateMetadata` in `src/app/(play)/c/[...path]/page.tsx`), with as much of
+  OpenGraph's data as the frontmatter fills (Parker, 2026-12-06): its `description`, which is optional, and without
+  which the page takes the site's (`siteDescription`); its tags as `keywords` and `article:tag`; its days as
+  `article:published_time` and `article:modified_time`; its `author`, which is Parker's name (`authorName`) unless
+  the frontmatter gives another, as `article:author`; and `webzoneName` and `en_US` as its site name and locale. Next.js copies the title and description into `og:title` and `og:description`, and the
+  OpenGraph data into the Twitter card's, so neither is given twice. Its `og:url` is its address at `siteOrigin`,
+  `https://regulad.net`, on every deployment: without a `metadataBase`, Next.js leaves `og:url` relative, though it
+  resolves an image's URL against the deployment's own address (`resolve-url.js`, Next.js 16.4.6). A `metadataBase`
+  would point a preview deployment's still images at production's.
 - `remark-frontmatter` parses the frontmatter, and `remark-mdx-frontmatter` makes it the file's `metadata` export
   (`name: "metadata"`, `next.config.ts`), which `src/lib/content.ts` reads, rather than an `export const metadata` in
   the file (Parker, 2026-12-06). A file that also exports a `metadata` of its own fails to compile, by the plugin's
   default (`conflict: 'throw'`). YAML holds only literal values, so anything computed, such as a value from an
   `import`, would still be an `export`, under another name. YAML types an unquoted value itself: `title: 2026` is a
-  number, which `loadContent` turns away, and a title with a colon in it needs quotes. Neither README makes a SemVer
+  number, which `loadContent` turns away, and a title with a colon in it needs quotes. A date stays a string, since
+  the plugin parses with `yaml`, which follows YAML 1.2, and YAML 1.2 has no timestamps. Neither README makes a SemVer
   statement (checked 2026-12-06), so both are pinned exactly: `remark-frontmatter` at 5.0.0 and
   `remark-mdx-frontmatter` at 6.0.0.
 - `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws every Markdown link

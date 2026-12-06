@@ -208,6 +208,22 @@ export const socials = [
   },
 ] satisfies Social[];
 
+/** Parker's name, as the site gives it: after each tab's title, and as a content page's author unless its frontmatter names another. */
+export const authorName = "Parker Wahle";
+
+/**
+ * Where the site is served (AGENTS.md, "Domains"): a page's canonical address, which its og:url gives
+ * on every deployment. Next.js would leave og:url relative, without a metadataBase, and one would also
+ * point a preview deployment's OpenGraph images at production's.
+ */
+export const siteOrigin = "https://regulad.net";
+
+/** The site's description, for every page that has none of its own: in its `description` meta tag and its OpenGraph data. */
+export const siteDescription = `Welcome to the homepage of Parker Wahle!`;
+
+/** The play side's name: its navigation's first link, and its pages' OpenGraph site name and images' descriptions. */
+export const webzoneName = "Parker's Webzone";
+
 export const bio = "NC State 2029 Electrical/Computer Engineering student.";
 
 /** The address the contact pages give, which they draw with BogusEmail. */
@@ -225,6 +241,19 @@ export const connectText = {
   beforeEmail: "I'd prefer an email: ",
   socials: "My socials are linked below, if you want to see what I'm up to.",
 };
+
+/** The tags a content page may give in its frontmatter's `tags` (ContentMetadata, src/lib/content.ts). */
+export const tags = [
+  "deadlock",
+  "broadcast-engineering",
+  "hackathon",
+  "media",
+  "network-engineering",
+  "homelabbing",
+  "blog",
+] as const;
+
+export type Tag = (typeof tags)[number];
 
 /** A run of a footer line: plain text, or a link. */
 export type FooterSegment = string | { text: string; url: string };

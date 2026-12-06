@@ -59,6 +59,7 @@ vCPUs
 Vercel
 Wahle
 webring
+webzone
 Xvfb
 NCSU
 restreamer

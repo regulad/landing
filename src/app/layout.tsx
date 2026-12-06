@@ -4,6 +4,7 @@ import { GoogleAnalytics } from "@next/third-parties/google"
 import "./globals.css";
 import { clsx } from "clsx";
 import { TileTransitionProvider } from "@/components/ui/tileTransition/tileTransition";
+import { authorName, siteDescription } from "@/constants";
 
 // The landing property's Google Analytics tag: NEXT_PUBLIC_GA_TAG, which regulad/homelab's
 // tofu/vercel sets from tofu/ga4, read at build time, or the same tag by default.
@@ -33,10 +34,10 @@ const notoSansJp = Noto_Sans_JP({ preload: false, variable: "--font-noto_sans_jp
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | Parker Wahle",
-    default: "Parker Wahle",
+    template: `%s | ${authorName}`,
+    default: authorName,
   },
-  description: "Homepage of Parker Wahle",
+  description: siteDescription,
   // Tells Dark Reader, and darkening extensions like it, that the site has a dark mode of its own (AGENTS.md,
   // "Dark mode"). It checks only that the tag is there; the content is there because Next.js leaves out a <meta>
   // whose content is empty.

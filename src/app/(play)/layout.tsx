@@ -14,7 +14,7 @@ import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
 import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
 import { ModemLoad } from "@/components/ui/modemLoad/modemLoad";
-import { footerLines } from "@/constants";
+import { footerLines, webzoneName } from "@/constants";
 
 export default async function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
     const navigation = await navLinks();
@@ -36,7 +36,7 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                                             pixel. stemWidth: Tinos 700's, a lowercase l drawn at 400px in Chrome measuring
                                             0.1413em. */}
                                         <Logo className="mr-2 align-[-0.4em]" height={1.5} stemWidth={0.141} />
-                                        <b>Parker&apos;s Webzone</b>
+                                        <b>{webzoneName}</b>
                                     </Link>
                                 </span>
                                 &#8203;

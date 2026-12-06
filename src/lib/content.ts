@@ -4,6 +4,7 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { MDXContent } from "mdx/types";
+import { tags, type Tag } from "@/constants";
 
 // The play side's pages, as MDX in content/ at the repository's root (AGENTS.md, "Content").
 // content/index.mdx is /play, and every other file is a page at /c/ and its path under content/:
@@ -15,15 +16,82 @@ const CONTENT = join(process.cwd(), "content");
 
 /** A content file's frontmatter, which it exports as `metadata` (next.config.ts), beside its body. */
 export interface ContentMetadata {
-    /** The page's title: in the tab, and on its link in the navigation for a page in content/nav/. */
+    /**
+     * The page's title: in the tab, as the page's first heading, which it draws before the file's
+     * body, and on its link in the navigation for a page in content/nav/.
+     */
     title: string;
+    /**
+     * What the page is, in a sentence or two, for its `description` meta tag and its OpenGraph and
+     * Twitter cards' text; a page without one takes the site's (`siteDescription`, src/constants.ts).
+     */
+    description?: string;
+    /** Who wrote the page, its OpenGraph data's article:author; Parker (`authorName`, src/constants.ts) if it's left out. */
+    author?: string;
     /** Where a page in content/nav/ sits in the navigation, lowest first; pages without one follow by title. */
     order?: number;
+    /** What the page is about, each one of `tags` (src/constants.ts), drawn under its title. */
+    tags?: Tag[];
+    /** The day the page was written (parseDay), which it draws under its title; left out, or null, if it's not given. */
+    "written-date"?: string | null;
+    /** The day it was last updated (parseDay), drawn under that; left out, or null, if it hasn't been. */
+    "updated-date"?: string | null;
+}
+
+/**
+ * The day a frontmatter date names, written as `2026-12-06`, at midnight UTC; undefined if it isn't
+ * one. YAML leaves such a date a string: `yaml`, which remark-mdx-frontmatter parses it with, follows
+ * YAML 1.2, which has no timestamps.
+ */
+export function parseDay(date: unknown): Date | undefined {
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+    const day = new Date(`${date}T00:00:00Z`);
+    // A day the month doesn't have, such as 2026-02-30, is Invalid Date or the next month's.
+    return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date) ? day : undefined;
+}
+
+/** What each key of a content file's frontmatter takes, as its build error says it, and whether a value is that. */
+const FIELDS = {
+    title: { expected: "a string", valid: (value) => typeof value === "string" },
+    description: { expected: "a string", valid: (value) => value === undefined || typeof value === "string" },
+    author: { expected: "a string", valid: (value) => value === undefined || typeof value === "string" },
+    order: { expected: "a number", valid: (value) => value === undefined || typeof value === "number" },
+    tags: {
+        expected: "a list of tags from `tags` in src/constants.ts",
+        valid: (value) => value === undefined || (Array.isArray(value) && value.every((tag) => tags.includes(tag))),
+    },
+    "written-date": {
+        expected: "a date, such as 2026-12-06, or null",
+        valid: (value) => value == null || parseDay(value) !== undefined,
+    },
+    "updated-date": {
+        expected: "a date, such as 2026-12-06, or null",
+        valid: (value) => value == null || parseDay(value) !== undefined,
+    },
+} satisfies { [Key in keyof ContentMetadata]-?: { expected: string; valid: (value: unknown) => boolean } };
+
+/** `metadata`, the frontmatter of the content file at `path`, checked against ContentMetadata; the build fails if it's wrong. */
+function checkMetadata(path: readonly string[], metadata: unknown): ContentMetadata {
+    const file = `content/${path.join("/")}.mdx`;
+    const fields = typeof metadata === "object" && metadata !== null ? (metadata as Record<string, unknown>) : {};
+    // A key it doesn't know is likelier a typo, such as `updated_date`, than something to leave out unsaid.
+    for (const key of Object.keys(fields)) {
+        if (!Object.hasOwn(FIELDS, key)) throw new Error(`${file}'s frontmatter has the key \`${key}\`, which content doesn't take`);
+    }
+    for (const [key, { expected, valid }] of Object.entries(FIELDS)) {
+        const value = fields[key];
+        if (valid(value)) continue;
+        throw new Error(value === undefined
+            ? `${file} needs a \`${key}\` in its frontmatter: ${expected}`
+            : `${file}'s \`${key}\`, ${JSON.stringify(value)}, isn't ${expected}`);
+    }
+    return fields as unknown as ContentMetadata;
 }
 
 interface ContentFile {
     default: MDXContent;
-    metadata?: ContentMetadata;
+    /** Its frontmatter, unchecked (checkMetadata), if it has any. */
+    metadata?: unknown;
     /** Its Mermaid diagrams, as SVG, by the name each is served at (src/lib/rehypeMermaid.ts), if it has any. */
     diagrams?: Record<string, string>;
 }
@@ -51,10 +119,7 @@ export async function loadIndex(): Promise<MDXContent> {
 /** The content file at `path` (contentPaths), its metadata checked. */
 export async function loadContent(path: readonly string[]): Promise<{ Content: MDXContent; metadata: ContentMetadata }> {
     const file = await importContent(path);
-    if (typeof file.metadata?.title !== "string") {
-        throw new Error(`content/${path.join("/")}.mdx needs a string \`title\` in its frontmatter`);
-    }
-    return { Content: file.default, metadata: file.metadata };
+    return { Content: file.default, metadata: checkMetadata(path, file.metadata) };
 }
 
 /** Every Mermaid diagram in content/, as SVG, by the name it's served at (src/app/(play)/diagram/[file]/route.ts). */
