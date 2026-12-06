@@ -7,7 +7,7 @@ import { COLOR_SCHEME_SWITCH } from "./colorSchemeSwitch";
 // color scheme (colorSchemeSwitch.ts); a browser draws an SVG icon in its own scheme, and an SVG
 // image in its page's.
 // It's read at build, as logo.tsx reads the mark: src/app/icon.ts, which serves it, uses no
-// request-time API, so it's prerendered, as every page that draws it in an FLink is.
+// request-time API, so it's prerendered.
 //
 // Licensed otherwise: the mark isn't under the site's CC BY-NC-SA 4.0 (footerLines in
 // src/constants.ts). regulad/brand's README reserves all rights to it.

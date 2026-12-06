@@ -4,16 +4,17 @@ import type { IconType } from "react-icons";
 import { TbWorld, TbWorldQuestion } from "react-icons/tb";
 import { discordIcon, mailIcon } from "@/constants";
 import { faviconFor } from "@/lib/favicon";
-import { SITE_ICON } from "@/lib/siteIcon";
 import { isSitePath } from "@/lib/utils";
+import { FragmentLink } from "../fragmentLink/fragmentLink";
 import styles from "./fLink.module.css";
 
 // A link with the icon of the page it goes to before its text, in a fullwidth character's box
 // (fLink.module.css). It's a server component: the icon is found and drawn on the server
-// (src/lib/favicon.ts), into the page as a data URL, and a page of this site's own has the site's
-// icon (src/lib/siteIcon.ts). A link that isn't to a web page, or to one without an icon that can
-// be fetched, has the icon of its URL's scheme in its place (SCHEME_ICONS), or a globe with a
-// question mark for a scheme without one of its own.
+// (src/lib/favicon.ts), into the page as a data URL. A link that isn't to a web page, or to one
+// without an icon that can be fetched, has the icon of its URL's scheme in its place
+// (SCHEME_ICONS), or a globe with a question mark for a scheme without one of its own. A link into
+// this site has no icon, so that its lack marks a link as internal (Parker, 2026-12-06), and one to
+// a fragment of its own page scrolls there (FragmentLink).
 //
 // The icon is awaited without a Suspense boundary, by Parker's decision (2026-12-05), so a page with
 // an FLink waits for it: at build, for every page it's on, which are prerendered, and for each
@@ -21,9 +22,6 @@ import styles from "./fLink.module.css";
 // waits on an icon that's in the page, and React outlines a boundary that resolves after the page's
 // shell, even when it prerenders: the static HTML then holds the placeholder, and a script swaps the
 // icon in, which a browser that runs no scripts, and the OpenGraph images' Takumi, never do.
-
-/** The site's icon, for a link to one of its own pages. */
-const SITE_ICON_URL = `data:image/svg+xml,${encodeURIComponent(SITE_ICON)}`;
 
 /**
  * `Icon` drawn as an FLink's icon. An element rather than a component goes in SCHEME_ICONS, since a
@@ -53,9 +51,9 @@ function schemeOf(href: string): string {
     return URL.parse(href)?.protocol ?? "https:";
 }
 
-/** The icon of the page at `href`, or its scheme's (SCHEME_ICONS) if it has none. */
+/** The icon of the page at `href`, elsewhere than this site, or its scheme's (SCHEME_ICONS) if it has none. */
 async function PageIcon({ href }: Readonly<{ href: string }>) {
-    const icon = isSitePath(href) ? SITE_ICON_URL : /^https?:\/\//i.test(href) ? await faviconFor(href) : undefined;
+    const icon = /^https?:\/\//i.test(href) ? await faviconFor(href) : undefined;
     if (icon === undefined) return SCHEME_ICONS.get(schemeOf(href)) ?? UNKNOWN_SCHEME_ICON;
     // eslint-disable-next-line @next/next/no-img-element -- a data URL, which next/image has nothing to optimize in
     return <img src={icon} alt="" className={styles.icon} />;
@@ -63,9 +61,11 @@ async function PageIcon({ href }: Readonly<{ href: string }>) {
 
 /**
  * A link to `href`, through Next.js's <Link>, with the icon of the page it goes to before its
- * text. The icon is decorative, so the text names the link.
+ * text, unless it's on this site. The icon is decorative, so the text names the link.
  */
 export function FLink({ href, children, ...props }: Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {
+    if (href.startsWith("#")) return <FragmentLink {...props} href={href}>{children}</FragmentLink>;
+    if (isSitePath(href)) return <Link {...props} href={href}>{children}</Link>;
     return (
         <Link href={href} {...props}>
             <PageIcon href={href} />

@@ -183,25 +183,32 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws every Markdown link
   as an `FLink` (`src/components/ui/fLink/`, Parker, 2026-12-05): a `<Link>`, so a link to the site's own pages
   navigates client-side, prefetched and through the sides' view transitions, with the icon of the page it goes to, in a
-  fullwidth character's box, before its text. A link to the site's own pages has the site's icon, a redirect such as
-  `/gallery`'s included, and so does one to a heading on its own page (`#…`), as a table of contents has (`isSitePath`
-  in `src/lib/utils.ts`). `src/lib/favicon.ts` finds another site's icon as a browser would and puts it in the page as a
-  data URL, so a visitor's browser asks no other site for it. So a build fetches every linked page and its icon; one
-  that can't be fetched gets a globe, and a warning in the build's log, rather than failing the build. A link to
-  another scheme gets that scheme's icon from `SCHEME_ICONS` (`fLink.tsx`), such as the Discord social's for a
-  `discord:` deep link, or a globe with a question mark for a scheme it doesn't list (Parker, 2026-12-05). The icon
-  is awaited without a Suspense boundary (Parker, 2026-12-05): React outlines a boundary that resolves after the shell
-  even in a prerendered page, so the static HTML held the placeholder, and only a script put the icon in, which
-  neither a browser without scripts nor the OpenGraph images' Takumi runs.
+  fullwidth character's box, before its text. A link into the site, a path such as `/gallery` (a redirect elsewhere
+  included) or a fragment of its own page (`#…`), has no icon, so that its lack marks a link as internal (`isSitePath`
+  in `src/lib/utils.ts`, Parker, 2026-12-06); it had the site's icon before. `src/lib/favicon.ts` finds another site's
+  icon as a browser would and puts it in the page as a data URL, so a visitor's browser asks no other site for it. So
+  a build fetches every linked page and its icon; one that can't be fetched gets a globe, and a warning in the build's
+  log, rather than failing the build. A link to another scheme gets that scheme's icon from `SCHEME_ICONS`
+  (`fLink.tsx`), such as the Discord social's for a `discord:` deep link, or a globe with a question mark for a scheme
+  it doesn't list (Parker, 2026-12-05). The icon is awaited without a Suspense boundary (Parker, 2026-12-05): React
+  outlines a boundary that resolves after the shell even in a prerendered page, so the static HTML held the
+  placeholder, and only a script put the icon in, which neither a browser without scripts nor the OpenGraph images'
+  Takumi runs.
   <!-- LTeX: rules#=EN_A_VS_AN -->
 - Content is GitHub Flavored Markdown, from `remark-gfm` (`next.config.ts`, Parker, 2026-12-06): a bare URL or email
   address is a link, as on GitHub and Discord, which MDX alone never makes (its docs: "Autolinks do not work in MDX"),
   and tables, footnotes, task lists and strikethrough are drawn too. Strikethrough takes two tildes, not one
   (`singleTilde: false`), since prose writes one for "about," as in `~5 ms`. A heading such as `## Table of Contents`
-  is filled with links to the headings after it, up to the next heading of its level or above, by `remark-toc`.
-  `rehype-slug` gives every heading the `id` they point to, by the same slugs, GitHub's (`github-slugger`). None of the
-  three READMEs makes a SemVer statement, only naming a release line (checked 2026-12-06), so they're pinned exactly:
-  `remark-gfm` at 4.0.1, `remark-toc` at 9.0.0 and `rehype-slug` at 6.0.0.
+  is filled with a numbered list of links to the headings after it, up to the next heading of its level or above, by
+  `remark-toc` (`ordered: true`, Parker, 2026-12-06). `rehype-slug` gives every heading the `id` they point to, by the
+  same slugs, GitHub's (`github-slugger`). None of the three READMEs makes a SemVer statement, only naming a release
+  line (checked 2026-12-06), so they're pinned exactly: `remark-gfm` at 4.0.1, `remark-toc` at 9.0.0 and `rehype-slug`
+  at 6.0.0.
+- A click on a link to a fragment of its own page, such as a table of contents' (`FragmentLink`,
+  `src/components/ui/fragmentLink/`), scrolls there in a fast animation rather than a jump (Parker, 2026-12-06). It
+  takes `SCROLL_SECONDS` in every browser, which the browser's own `scroll-behavior: smooth` wouldn't: each chooses
+  how long that takes. It's animated by framer-motion, which the work side's loading bar brings in, and a visitor who
+  prefers reduced motion gets the jump.
 - A photo is a Markdown image of a photo in the store (below), by the `@/` alias from any MDX file:
   `![alt](@/assets/3f/3f8e….jpg)`, with the whole hash, as `scripts/importPhotos.ts` prints it. They're committed at
   full size; next/image scales them on request. Consecutive image lines, a paragraph of nothing but images, are a photo

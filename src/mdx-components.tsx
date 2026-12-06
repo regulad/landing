@@ -16,9 +16,9 @@ const PHOTO_HEIGHT = 180;
 
 /**
  * A link in content: an FLink (src/components/ui/fLink/), with the icon of the page it goes to
- * before its text (Parker, 2026-12-05). It's Next.js's <Link>, so a link to a page of this site
- * navigates client-side, prefetched and through the sides' view transitions, as the site's own
- * links do; one to anywhere else is a plain <a>.
+ * before its text, if that's on another site (Parker, 2026-12-05 and 2026-12-06). It's Next.js's
+ * <Link>, so a link to a page of this site navigates client-side, prefetched and through the sides'
+ * view transitions, as the site's own links do; one to anywhere else is a plain <a>.
  */
 function ContentLink({ href = "", ...props }: ComponentProps<"a">) {
     return <FLink href={href} {...props} />;
