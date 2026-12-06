@@ -320,9 +320,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - The site's photos, the portrait among them, are a content-addressed store in `src/assets/`
   (`src/lib/photoStore.ts`, whose header gives its layout), by Parker's decision (2026-11-30). Each is named by the
   SHA-256 of its original's bytes and stripped of all metadata but what says how to draw it (`DRAWING_TAGS` in
-  `scripts/importPhotos.ts`): its ICC profile, which the Xbox photo's Adobe RGB and the portrait's Display P3 need,
-  and a PNG's gamma and sRGB chunks, which ExifTool's `-all=` deletes too. A JSON5 sidecar beside it holds what its
-  tooltip shows. Nothing else goes in `src/assets/`, which pre-commit checks (`scripts/checkPhotoStore.ts`).
+  `scripts/importPhotos.ts`): its ICC profile, which the Xbox photo's Adobe RGB and the portrait's Display P3 need, a
+  PNG's gamma and sRGB chunks, and its EXIF Orientation (Parker, 2026-12-06), all of which ExifTool's `-all=` deletes
+  too. A JSON5 sidecar beside it holds what its tooltip shows. Nothing else goes in `src/assets/`, which pre-commit
+  checks (`scripts/checkPhotoStore.ts`).
 - Each photo is kept in its own format, which has to be one that the store takes (`PHOTO_EXTENSIONS` in `photoStore.ts`):
   JPEG, PNG, WebP, GIF or AVIF, which next/image re-encodes for the browser that asks, rather than being converted to
   one (Parker, 2026-12-06). Its extension is ExifTool's for its contents, whatever its original's name. A format

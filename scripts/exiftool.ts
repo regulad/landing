@@ -26,12 +26,15 @@ const KEPT_GROUPS = new Set(["ExifTool", "File", "Composite", "JFIF", "Adobe", "
 const STRAY_TAGS = new Set(["File:Comment"]);
 
 /**
- * The tags a photo in the store may carry of the groups that hold a format's own structure, beside metadata a person
- * wrote or a camera recorded: what says how its image data decodes, how it's drawn, and how it plays if it's animated.
- * They're from ExifTool's tables for each (`exiftool -listx -PNG:all`, and so on, ExifTool 13.64), by the chunk or box
- * they're in.
+ * The tags a photo in the store may carry of the groups that also hold metadata a person wrote or a camera recorded:
+ * EXIF's Orientation, and a format's own structure, which says how its image data decodes, how it's drawn, and how it
+ * plays if it's animated. They're from ExifTool's tables for each (`exiftool -listx -PNG:all`, and so on, ExifTool
+ * 13.64), by the chunk or box they're in.
  */
 const KEPT_TAGS: Readonly<Partial<Record<string, ReadonlySet<string>>>> = {
+    // IFD0's Orientation, which says which way up to draw it, and the YCbCrPositioning that ExifTool writes beside it
+    // when it makes IFD0 anew.
+    EXIF: new Set(["Orientation", "YCbCrPositioning"]),
     PNG: new Set([
         // IHDR.
         "ImageWidth", "ImageHeight", "BitDepth", "ColorType", "Compression", "Filter", "Interlace",

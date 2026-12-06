@@ -116,10 +116,11 @@ async function sidecarFrom(tags: OriginalTags): Promise<Sidecar> {
 
 /**
  * The metadata that says how to draw a photo, which stripping keeps: its ICC profile, which a browser needs to draw
- * its colors, and a PNG's gamma (gAMA) and sRGB rendering intent (sRGB), which a browser draws a PNG without a profile
- * by. ExifTool's `-all=` deletes each of them, though it keeps a PNG's cHRM (ExifTool 13.64).
+ * its colors; a PNG's gamma (gAMA) and sRGB rendering intent (sRGB), which a browser draws a PNG without a profile
+ * by; and its EXIF Orientation, which says which way up to draw it, as a browser and next/image do. ExifTool's `-all=`
+ * deletes each of them, though it keeps a PNG's cHRM (ExifTool 13.64).
  */
-const DRAWING_TAGS = ["ICC_Profile", "PNG:Gamma", "PNG:SRGBRendering"];
+const DRAWING_TAGS = ["ICC_Profile", "PNG:Gamma", "PNG:SRGBRendering", "EXIF:Orientation"];
 
 /**
  * What strips a photo for the store: every tag deleted, then DRAWING_TAGS copied back from the file, byte for byte, as
