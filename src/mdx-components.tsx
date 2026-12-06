@@ -1,6 +1,6 @@
 import type { MDXComponents } from "mdx/types";
 import Image, { type StaticImageData } from "next/image";
-import { Children, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { Children, isValidElement, type ComponentProps, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import defaultTheme from "tailwindcss/defaultTheme";
 import { FLink } from "@/components/ui/fLink/fLink";
 import { readSidecar, tooltip } from "@/lib/photoStore";
@@ -52,12 +52,13 @@ type ContentImageProps = Omit<ComponentProps<"img">, "src"> & {
  * ratio, blurred until its file loads but for a GIF or an animated picture, as a plain <img> with a
  * srcset, which needs no script. In a photo grid it's PHOTO_HEIGHT tall; alone in its paragraph,
  * `alone`, it's drawn across the column, as wide as the column is at its widest or as the photo is,
- * whichever is less, and narrower with the column (Parker, 2026-12-06). Its width and height
- * attributes are the size it's drawn at, at most, which the play side's load over the modem counts
- * its bytes for (downloads() in modemLine.ts). An image at a URL, with no size to give next/image,
- * is a plain <img>, and so is a Mermaid diagram, a data URL that comes with its size
- * (src/lib/rehypeMermaid.ts), which the modem counts its bytes for too; either is drawn at its own
- * size, alone or not.
+ * whichever is less, and narrower with the column, but never taller than the window (Parker,
+ * 2026-12-06). Its width and height attributes are the size it's drawn at, at most, which the play
+ * side's load over the modem counts its bytes for (downloads() in modemLine.ts). An image at a URL,
+ * with no size to give next/image, is a plain <img>, and so is a Mermaid diagram, a data URL that
+ * comes with its size (src/lib/rehypeMermaid.ts), which the modem counts its bytes for too; either
+ * is drawn at its own size, alone or not, and a diagram, like prose, can be taller than the window
+ * (Parker, 2026-12-06).
  *
  * A photo's tooltip is its `title`, which the browser draws, from its sidecar, found by the hash that
  * rehypePhotoStore.ts marks it with, as `photo`; a title written in the Markdown,
@@ -75,13 +76,18 @@ function ContentImage({ src, alt = "", title, photo, diagram, alone = false, wid
     // Never wider than the column, as a wide diagram or a photo alone may be.
     const className = `h-auto max-w-full ${tip ? "tooltip-span" : ""}`.trim();
     let image: ReactNode;
+    // For a photo alone, how wide its link may be, and the photo with it.
+    let box: CSSProperties | undefined;
     if (isStaticImport(src)) {
         const drawnWidth = alone ? Math.min(src.width, COLUMN_WIDTH) : Math.round((src.width * PHOTO_HEIGHT) / src.height);
         const drawnHeight = alone ? Math.round((src.height * drawnWidth) / src.width) : PHOTO_HEIGHT;
-        // A photo alone is as wide as the column, which grows with the window up to COLUMN_WIDTH, so the browser
-        // chooses from next/image's widths for that. 100vw makes next/image offer none narrower than its smallest
-        // deviceSize, which the OpenGraph cards' candidateFor (pageImage.ts) takes.
-        const sizes = alone ? `(min-width: ${COLUMN_WIDTH}px) ${COLUMN_WIDTH}px, 100vw` : undefined;
+        // A photo alone is never taller than the window (Parker, 2026-12-06), so it's no wider than the window's height
+        // at its aspect ratio either. Its link takes that width, so as not to be wider than the photo, which fills it.
+        const widthForWindowHeight = `100vh * ${src.width} / ${src.height}`;
+        if (alone) box = { maxWidth: `min(100%, ${widthForWindowHeight})` };
+        // It's as wide as the column, which grows with the window up to COLUMN_WIDTH, or as the window's height lets it
+        // be, whichever is less, so the browser chooses from next/image's widths for that.
+        const sizes = alone ? `min(${COLUMN_WIDTH}px, 100vw, ${widthForWindowHeight})` : undefined;
         // next/image blurs no GIF and no animated picture, whose import has no blurDataURL, and throws if asked to.
         const placeholder = src.blurDataURL ? "blur" : "empty";
         image = <Image src={src} alt={alt} title={tip} width={drawnWidth} height={drawnHeight} sizes={sizes} placeholder={placeholder} className={className} />;
@@ -90,8 +96,8 @@ function ContentImage({ src, alt = "", title, photo, diagram, alone = false, wid
         image = <img src={src} alt={alt} title={tip} width={width} height={height} className={className} />;
     }
     const href = diagram ?? (isStaticImport(src) ? src.src : src);
-    // As wide as the column at most too, in a photo grid, where it's the flex item.
-    return href ? <a href={href} target="_blank" className="max-w-full">{image}</a> : image;
+    // As wide as the column at most too, in a photo grid, where it's the flex item. A static import always has a link.
+    return href ? <a href={href} target="_blank" className="max-w-full" style={box}>{image}</a> : image;
 }
 
 /**
