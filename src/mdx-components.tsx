@@ -1,6 +1,7 @@
 import type { MDXComponents } from "mdx/types";
 import Image, { type StaticImageData } from "next/image";
-import { Children, isValidElement, type ComponentProps, type ReactNode } from "react";
+import { Children, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import defaultTheme from "tailwindcss/defaultTheme";
 import { FLink } from "@/components/ui/fLink/fLink";
 import { readSidecar, tooltip } from "@/lib/photoStore";
 
@@ -9,10 +10,17 @@ import { readSidecar, tooltip } from "@/lib/photoStore";
 // links, images, and paragraphs of nothing but images, which are photo grids.
 
 /**
- * How tall a photo in content is drawn, in CSS pixels: its width follows from its aspect ratio, so
- * landscapes and portraits sit in a row without being cropped. Parker tunes it.
+ * How tall a photo in a photo grid is drawn, in CSS pixels: its width follows from its aspect
+ * ratio, so landscapes and portraits sit in a row without being cropped. Parker tunes it.
  */
 const PHOTO_HEIGHT = 180;
+
+/**
+ * How wide the play side's column is at its widest, in CSS pixels: Tailwind's lg breakpoint
+ * (classicAddendum.css), which the site's theme (globals.css) leaves at Tailwind's default, a length
+ * in rem, of a browser's default 16 px.
+ */
+const COLUMN_WIDTH = Number.parseFloat(defaultTheme.screens.lg) * 16;
 
 /**
  * A link in content: an FLink (src/components/ui/fLink/), with the icon of the page it goes to
@@ -29,15 +37,27 @@ function isStaticImport(src: unknown): src is StaticImageData {
     return typeof src === "object" && src !== null && "src" in src && "width" in src && "height" in src;
 }
 
+/** What an image in content is given: an <img>'s props, and what the MDX plugins and ContentParagraph add. */
+type ContentImageProps = Omit<ComponentProps<"img">, "src"> & {
+    src?: string | StaticImageData,
+    photo?: string,
+    diagram?: string,
+    alone?: boolean,
+};
+
 /**
  * An image in content. A Markdown image of a photo in the store (src/lib/photoStore.ts), by the `@/`
  * alias, such as `![alt](@/assets/3f/3f….jpg)`, arrives as a static import of it
- * (rehype-mdx-import-media, in next.config.ts), and is drawn through next/image at PHOTO_HEIGHT and
- * its own aspect ratio, blurred until its file loads but for a GIF or an animated picture, as a plain
- * <img> with a srcset, which needs no script. Its width and height attributes are the size it's drawn at, which the play side's load over
- * the modem counts its bytes for (downloads() in modemLine.ts). An image at a URL, with no size to
- * give next/image, is a plain <img>, and so is a Mermaid diagram, a data URL that comes with its size
- * (src/lib/rehypeMermaid.ts), which the modem counts its bytes for too.
+ * (rehype-mdx-import-media, in next.config.ts), and is drawn through next/image at its own aspect
+ * ratio, blurred until its file loads but for a GIF or an animated picture, as a plain <img> with a
+ * srcset, which needs no script. In a photo grid it's PHOTO_HEIGHT tall; alone in its paragraph,
+ * `alone`, it's drawn across the column, as wide as the column is at its widest or as the photo is,
+ * whichever is less, and narrower with the column (Parker, 2026-12-06). Its width and height
+ * attributes are the size it's drawn at, at most, which the play side's load over the modem counts
+ * its bytes for (downloads() in modemLine.ts). An image at a URL, with no size to give next/image,
+ * is a plain <img>, and so is a Mermaid diagram, a data URL that comes with its size
+ * (src/lib/rehypeMermaid.ts), which the modem counts its bytes for too; either is drawn at its own
+ * size, alone or not.
  *
  * A photo's tooltip is its `title`, which the browser draws, from its sidecar, found by the hash that
  * rehypePhotoStore.ts marks it with, as `photo`; a title written in the Markdown,
@@ -50,20 +70,21 @@ function isStaticImport(src: unknown): src is StaticImageData {
  * at a URL at that URL; and a diagram at its own URL, its `diagram` prop (rehypeMermaid.ts), since
  * no browser opens its data URL as a page.
  */
-function ContentImage({ src, alt = "", title, photo, diagram, width, height }: Omit<ComponentProps<"img">, "src"> & {
-    src?: string | StaticImageData,
-    photo?: string,
-    diagram?: string,
-}) {
+function ContentImage({ src, alt = "", title, photo, diagram, alone = false, width, height }: ContentImageProps) {
     const tip = title ?? (photo === undefined ? undefined : tooltip(readSidecar(photo)));
-    // Never wider than the column, as a wide diagram may be.
+    // Never wider than the column, as a wide diagram or a photo alone may be.
     const className = `h-auto max-w-full ${tip ? "tooltip-span" : ""}`.trim();
     let image: ReactNode;
     if (isStaticImport(src)) {
-        const drawnWidth = Math.round((src.width * PHOTO_HEIGHT) / src.height);
+        const drawnWidth = alone ? Math.min(src.width, COLUMN_WIDTH) : Math.round((src.width * PHOTO_HEIGHT) / src.height);
+        const drawnHeight = alone ? Math.round((src.height * drawnWidth) / src.width) : PHOTO_HEIGHT;
+        // A photo alone is as wide as the column, which grows with the window up to COLUMN_WIDTH, so the browser
+        // chooses from next/image's widths for that. 100vw makes next/image offer none narrower than its smallest
+        // deviceSize, which the OpenGraph cards' candidateFor (pageImage.ts) takes.
+        const sizes = alone ? `(min-width: ${COLUMN_WIDTH}px) ${COLUMN_WIDTH}px, 100vw` : undefined;
         // next/image blurs no GIF and no animated picture, whose import has no blurDataURL, and throws if asked to.
         const placeholder = src.blurDataURL ? "blur" : "empty";
-        image = <Image src={src} alt={alt} title={tip} width={drawnWidth} height={PHOTO_HEIGHT} placeholder={placeholder} className={className} />;
+        image = <Image src={src} alt={alt} title={tip} width={drawnWidth} height={drawnHeight} sizes={sizes} placeholder={placeholder} className={className} />;
     } else {
         // eslint-disable-next-line @next/next/no-img-element -- a URL, whose size next/image can't know, or a diagram, which needs none of its work
         image = <img src={src} alt={alt} title={tip} width={width} height={height} className={className} />;
@@ -73,19 +94,31 @@ function ContentImage({ src, alt = "", title, photo, diagram, width, height }: O
     return href ? <a href={href} target="_blank" className="max-w-full">{image}</a> : image;
 }
 
-/** Whether `children`, a paragraph's, are images and nothing else but the whitespace between them. */
-function onlyImages(children: ReactNode): boolean {
+/**
+ * The images among `children`, a paragraph's, if they're images and nothing else but the whitespace
+ * between them, or else undefined.
+ */
+function onlyImages(children: ReactNode): ReactElement<ContentImageProps>[] | undefined {
     const nodes = Children.toArray(children);
-    const isImage = (node: ReactNode) => isValidElement(node) && node.type === ContentImage;
-    return nodes.some(isImage) && nodes.every((node) => isImage(node) || (typeof node === "string" && !node.trim()));
+    const isImage = (node: ReactNode): node is ReactElement<ContentImageProps> => isValidElement(node) && node.type === ContentImage;
+    const images = nodes.filter(isImage);
+    return images.length && nodes.every((node) => isImage(node) || (typeof node === "string" && !node.trim())) ? images : undefined;
 }
 
 /**
  * A paragraph in content, or, if it's nothing but images, a photo grid: the images in a row that
- * wraps, with a paragraph's space around it.
+ * wraps, with a paragraph's space around it. Images on consecutive lines are one paragraph, and
+ * share a row; an image between blank lines is a paragraph of its own, and it's drawn alone, across
+ * the column (ContentImage).
  */
 function ContentParagraph({ children, ...props }: ComponentProps<"p">) {
-    return onlyImages(children) ? <div className="my-[1em] flex flex-wrap gap-2">{children}</div> : <p {...props}>{children}</p>;
+    const images = onlyImages(children);
+    if (!images) return <p {...props}>{children}</p>;
+    return (
+        <div className="my-[1em] flex flex-wrap gap-2">
+            {images.length === 1 ? <ContentImage {...images[0].props} alone /> : children}
+        </div>
+    );
 }
 
 const components: MDXComponents = {

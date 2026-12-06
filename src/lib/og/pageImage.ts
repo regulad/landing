@@ -192,16 +192,19 @@ function pruneFontFaces(css: string, points: Set<number>): string {
 }
 
 /**
- * The URL of the candidate in `srcset` that a page drawn at `density` pixels to a CSS pixel takes,
- * or undefined for no srcset or one it can't read: of density descriptors (`1x, 2x`), the smallest
- * that covers `density`, or else the largest, as a browser chooses; of width descriptors
- * (`384w, 640w`), which need the layout's sizes, the smallest. A card draws its pages at under one
- * pixel to a CSS pixel (PAGE_DENSITY in pairCard.ts), so it takes the smallest image either way,
- * which is less for Takumi to fetch and decode on each frame. The site's srcsets are next/image's,
- * whose candidates are a URL without commas or spaces and one descriptor, so that's all this reads:
- * a candidate any other way, or descriptors of both kinds, and it reads none of them.
+ * The URL of the candidate in `srcset` that a page drawn at `density` pixels to a CSS pixel, `width`
+ * pixels wide, takes, or undefined for no srcset or one it can't read: of density descriptors
+ * (`1x, 2x`), the smallest that covers `density`, or else the largest, as a browser chooses; of
+ * width descriptors (`640w, 750w`), the smallest that covers `width`, or else the largest. No image
+ * on the site's pages is wider than the page, so that's at least as wide as a browser would choose
+ * from the image's `sizes`, without reading them: a photo alone in its paragraph is the column's
+ * width (mdx-components.tsx). A card draws its pages at under one pixel to a CSS pixel (PAGE_DENSITY
+ * in pairCard.ts), so it takes the smallest image either way, which is less for Takumi to fetch and
+ * decode on each frame. The site's srcsets are next/image's, whose candidates are a URL without
+ * commas or spaces and one descriptor, so that's all this reads: a candidate any other way, or
+ * descriptors of both kinds, and it reads none of them.
  */
-function candidateFor(srcset: string | null, density: number): string | undefined {
+function candidateFor(srcset: string | null, density: number, width: number): string | undefined {
     if (!srcset) return undefined;
     const candidates = srcset.split(",").map((candidate) => {
         const [url, descriptor = "1x", ...rest] = candidate.trim().split(/\s+/);
@@ -212,8 +215,8 @@ function candidateFor(srcset: string | null, density: number): string | undefine
     const read = candidates as { url: string; size: number; kind: string }[];
     if (new Set(read.map(({ kind }) => kind)).size !== 1) return undefined;
     const ascending = read.toSorted((a, b) => a.size - b.size);
-    if (ascending[0].kind === "w") return ascending[0].url;
-    return (ascending.find(({ size }) => size >= density) ?? ascending.at(-1)!).url;
+    const needed = ascending[0].kind === "w" ? width : density;
+    return (ascending.find(({ size }) => size >= needed) ?? ascending.at(-1)!).url;
 }
 
 /** `pixels`, RGBA, over `canvas`, as a browser's canvas is where nothing on the page has a background. */
@@ -274,7 +277,7 @@ export async function loadPage(
         for (const image of document.querySelectorAll("img")) {
             // The candidate a browser would take at this density, alone: Takumi doesn't choose from
             // a srcset (candidateFor).
-            const src = candidateFor(image.getAttribute("srcset"), scale) ?? image.getAttribute("src");
+            const src = candidateFor(image.getAttribute("srcset"), scale, size.width) ?? image.getAttribute("src");
             if (src) image.setAttribute("src", new URL(src, pageUrl).href);
             image.removeAttribute("srcset");
             image.removeAttribute("sizes");
