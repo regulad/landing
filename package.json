@@ -54,6 +54,7 @@
     "undici": "8.14.0"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/jsdom": "30.0.0",
     "@types/mdx": "^2.0.14",

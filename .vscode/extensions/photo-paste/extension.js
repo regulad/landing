@@ -4,6 +4,8 @@
  * The photo-paste extension (AGENTS.md, "The photo-paste extension"): a photo pasted or dropped into MDX is filed in the
  * photo store (src/lib/photoStore.ts) by scripts/importPhotos.ts, and linked where it lands, as `![](@/assets/...)`,
  * with the cursor in its empty alt text. Several make a photo grid, one to a line, and Tab moves between their alt texts.
+ * Claude then writes each one's alt text (scripts/altText.ts), which goes in a few seconds later, unless one's been
+ * written there by then.
  *
  * It's plain JavaScript, so that VS Code runs it as it's committed, with no build, and `pnpm run type-check` checks it
  * (`// @ts-check`, with @types/vscode). It follows VS Code's own Markdown paste, which takes only .md files:
@@ -78,32 +80,36 @@ async function picturesIn(dataTransfer) {
 }
 
 /**
- * Runs scripts/importPhotos.ts with --json on `originals`, by the project's own Node.js from the repository's root,
- * `root`, and gives how content names each photo (`@/assets/...`), in order. An error is the script's own message.
+ * Runs `script`, one of scripts/, with --json and `args`, by the project's own Node.js from the repository's root,
+ * `root`, with `input` on its stdin, and gives what it prints, a line of JSON for each of `args`, in order. An error is
+ * the script's own message.
  *
  * @param {string} root
- * @param {string[]} originals
- * @returns {Promise<string[]>}
+ * @param {string} script
+ * @param {string[]} args
+ * @param {string} [input]
+ * @returns {Promise<any[]>}
  */
-function importPhotos(root, originals) {
+function runScript(root, script, args, input = "") {
     return new Promise((resolve, reject) => {
         // windowsHide keeps Windows from opening a console window for Node.js, which VS Code, a GUI app, has none of.
-        execFile("node", ["scripts/importPhotos.ts", "--json", ...originals], { cwd: root, windowsHide: true },
+        const child = execFile("node", [`scripts/${script}`, "--json", ...args], { cwd: root, windowsHide: true },
             (error, stdout, stderr) => {
                 if (!error) {
-                    resolve(stdout.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line).path));
+                    resolve(stdout.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line)));
                     return;
                 }
                 // Node.js prints an uncaught error as `Error: <message>` under the line that threw it, then its stack.
                 const message = /^\w*Error: (.+)$/m.exec(stderr)?.[1];
                 reject(new Error(message ?? (stderr.trim() || error.message)));
             });
+        child.stdin?.end(input);
     });
 }
 
 /**
- * Files `pictures` in the store (importPhotos), and gives how content names each. Only bytes are written to a folder of
- * their own in the temporary directory first, under the name VS Code gives them, whose extension importPhotos.ts checks,
+ * Files `pictures` in the store (scripts/importPhotos.ts), and gives how content names each (`@/assets/...`), in order.
+ * Only bytes are written to a folder of their own in the temporary directory first, under the name VS Code gives them,
  * and deleted after: the store has its copy of the photo then.
  *
  * @param {string} root
@@ -121,7 +127,7 @@ async function filePictures(root, pictures) {
             await writeFile(path, picture.bytes);
             return path;
         }));
-        return await importPhotos(root, originals);
+        return (await runScript(root, "importPhotos.ts", originals)).map((result) => result.path);
     } finally {
         await rm(folder, { recursive: true, force: true });
     }
@@ -143,14 +149,50 @@ function links(paths) {
 }
 
 /**
- * Files what's pasted or dropped into `document`, if it's all pictures, and gives the Markdown that links them; or
- * undefined, which leaves the paste or drop to VS Code's own edits.
+ * Has Claude write the alt text of `paths`, which `links` is putting in place of `range` in `document`, with
+ * scripts/altText.ts, from the document as it reads with them in it, and puts each in its link when it comes, as an edit
+ * of its own, which undo takes back alone. The status bar says so while it waits. A link that has alt text by then, or
+ * that's gone, such as when VS Code's widget pasted another way, is left as it is.
+ *
+ * @param {string} root
+ * @param {import("vscode").TextDocument} document
+ * @param {import("vscode").Range} range
+ * @param {string[]} paths
+ */
+async function writeAltTexts(root, document, range, paths) {
+    const text = document.getText();
+    const inserted = paths.map((path) => `![](${path})`);
+    const page = text.slice(0, document.offsetAt(range.start)) + inserted.join("\n")
+        + text.slice(document.offsetAt(range.end));
+    try {
+        /** @type {{ path: string, alt: string }[]} */
+        const alts = await vscode.window.withProgress(
+            { location: vscode.ProgressLocation.Window, title: "Writing alt text" },
+            () => runScript(root, "altText.ts", paths, page));
+        if (document.isClosed) return;
+        const current = document.getText();
+        const edit = new vscode.WorkspaceEdit();
+        alts.forEach(({ alt }, index) => {
+            const at = current.indexOf(inserted[index]);
+            if (at >= 0) edit.insert(document.uri, document.positionAt(at + "![".length), alt);
+        });
+        if (edit.size) await vscode.workspace.applyEdit(edit);
+    } catch (error) {
+        void vscode.window.showWarningMessage(`No alt text was written: ${error instanceof Error ? error.message : error}`);
+    }
+}
+
+/**
+ * Files what's pasted or dropped into `document` in place of `range`, if it's all pictures, and gives the Markdown that
+ * links them, whose alt text Claude then writes (writeAltTexts); or undefined, which leaves the paste or drop to VS
+ * Code's own edits.
  *
  * @param {import("vscode").TextDocument} document
+ * @param {import("vscode").Range} range
  * @param {import("vscode").DataTransfer} dataTransfer
  * @param {import("vscode").CancellationToken} token
  */
-async function linkPictures(document, dataTransfer, token) {
+async function linkPictures(document, range, dataTransfer, token) {
     const root = vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath;
     if (!root) return undefined;
     const pictures = await picturesIn(dataTransfer);
@@ -159,7 +201,9 @@ async function linkPictures(document, dataTransfer, token) {
         // A canceled paste still lets the import finish, rather than killing it: importPhotos.ts stopped partway can
         // leave a photo's copy in the store before it's stripped.
         const paths = await filePictures(root, pictures);
-        return token.isCancellationRequested ? undefined : links(paths);
+        if (token.isCancellationRequested) return undefined;
+        void writeAltTexts(root, document, range, paths);
+        return links(paths);
     } catch (error) {
         void vscode.window.showErrorMessage(`The photo store didn't take it: ${error instanceof Error ? error.message : error}`);
         return undefined;
@@ -171,14 +215,15 @@ function activate(context) {
     const selector = { language: "mdx" };
     context.subscriptions.push(
         vscode.languages.registerDocumentPasteEditProvider(selector, {
-            async provideDocumentPasteEdits(document, _ranges, dataTransfer, _context, token) {
-                const snippet = await linkPictures(document, dataTransfer, token);
+            // With several cursors, the links go in at each, and Claude reads the page as it is with them at the first.
+            async provideDocumentPasteEdits(document, ranges, dataTransfer, _context, token) {
+                const snippet = await linkPictures(document, ranges[0], dataTransfer, token);
                 return snippet && [new vscode.DocumentPasteEdit(snippet, TITLE, KIND)];
             },
         }, { providedPasteEditKinds: [KIND], pasteMimeTypes: MIME_TYPES }),
         vscode.languages.registerDocumentDropEditProvider(selector, {
-            async provideDocumentDropEdits(document, _position, dataTransfer, token) {
-                const snippet = await linkPictures(document, dataTransfer, token);
+            async provideDocumentDropEdits(document, position, dataTransfer, token) {
+                const snippet = await linkPictures(document, new vscode.Range(position, position), dataTransfer, token);
                 return snippet && new vscode.DocumentDropEdit(snippet, TITLE, KIND);
             },
         }, { providedDropEditKinds: [KIND], dropMimeTypes: MIME_TYPES }),

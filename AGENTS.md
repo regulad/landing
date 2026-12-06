@@ -359,6 +359,17 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   with the cursor in its empty alt text; several photos are a photo grid, one to a line. An image's bytes alone, as a
   browser copies one, are imported from a temporary folder of their own. A picture `importPhotos.ts` won't take, such
   as a HEIC, gets its error as a message, and anything that isn't a picture is left to VS Code's own edits.
+- Claude writes each photo's alt text, from the picture and the page it's on, by `scripts/altText.ts`, which the
+  extension runs once the links are in (Parker, 2026-12-06). It goes in a few seconds later, as an edit of its own,
+  which undo takes back alone, unless alt text has been written there by then. The model is Opus 5.5
+  (`claude-opus-5-5`), at `low` effort, since it always thinks, and the alt text came in 2.6 s (2026-12-06). It's
+  sent the page and the photo, at most 1,568 pixels on its long edge as a JPEG that sharp writes without the photo's
+  metadata, so a photo's coordinates still never leave the machine. The Anthropic SDK finds its own credentials: the
+  profile `ant auth login` signs in to, which Parker uses (2026-12-06), or `ANTHROPIC_API_KEY`. Without either, or if
+  the request fails, the extension shows why, and the link stays with its alt text empty. `altText.ts` also works on
+  its own, for a photo linked already.
+- `@anthropic-ai/sdk`, a dev dependency since nothing the site runs uses it, is pinned exactly, at 1.17.0: its README
+  makes no SemVer statement (checked 2026-12-06).
 - Nothing on VS Code's Marketplace does this (checked 2026-12-06): VS Code's own image paste takes only Markdown files,
   and none of the extensions that paste images into MDX or write alt text knows a content-addressed store.
 - It's a local workspace extension, which VS Code has had since 1.89: an unpacked extension in `.vscode/extensions/`,
@@ -423,13 +434,13 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
 ## Scripts
 
 - `scripts/` holds scripts that are run by hand, with no package script, and that neither the build nor CI runs, but
-  for `checkPhotoStore.ts`, which pre-commit runs too, and `importPhotos.ts`, which the photo-paste extension runs too.
-  Each one's header says how to run it.
+  for `checkPhotoStore.ts`, which pre-commit runs too, and `importPhotos.ts` and `altText.ts`, which the photo-paste
+  extension runs too. Each one's header says how to run it.
   - `xpCursors.ts` is a generator, run once: it wrote `src/app/(play)/xpCursors.css`, which `.gitattributes` marks
     `linguist-generated`.
   - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).
   - `importPhotos.ts`, `filmAnnotate.ts` and `checkPhotoStore.ts` keep the photo store (above), and share
-    `exiftool.ts`.
+    `exiftool.ts`. `altText.ts` writes a photo's alt text (The photo-paste extension, above).
   - Node.js runs them as TypeScript as they are, so their imports of `src/` end in `.ts`, which `tsconfig.json` allows
     (`allowImportingTsExtensions`), and reach only modules that import nothing Node.js can't load by itself, such as
     `src/lib/og/limits.ts`.
