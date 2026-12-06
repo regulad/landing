@@ -3,6 +3,14 @@ import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
+/** The local rehype plugins that withMDX (below) runs, by absolute path, and that webpack's cache depends on. */
+const localPlugin = (name: string) => join(process.cwd(), "src", "lib", `${name}.ts`);
+const REHYPE_PLUGINS = {
+  photoStore: localPlugin("rehypePhotoStore"),
+  mermaid: localPlugin("rehypeMermaid"),
+  highlight: localPlugin("rehypeHighlight"),
+};
+
 const nextConfig: NextConfig = {
   // Off, so next dev doesn't add its generic agent instructions to
   // AGENTS.md, which holds only this project's own notes.
@@ -33,6 +41,22 @@ const nextConfig: NextConfig = {
     { source: "/gallery", destination: "https://www.instagram.com/anirregularlad", permanent: false },
     { source: "/portfolio", destination: "https://github.com/regulad", permanent: false },
   ],
+
+  // webpack's cache (.next/cache/webpack), which Vercel restores between builds, keeps an MDX file's compilation until
+  // the file changes: it can't follow @next/mdx's import() of the rehype plugins, which its log warns of, so it doesn't
+  // know the compilation depends on them. A change to a local plugin, to the module of src/ one imports (webpack can't
+  // follow a TypeScript file's imports either), or to the lockfile, for a package, so starts the cache afresh, as a
+  // change to this file does.
+  webpack: (config) => {
+    if (config.cache?.type === "filesystem") {
+      config.cache.buildDependencies.mdxPlugins = [
+        ...Object.values(REHYPE_PLUGINS),
+        localPlugin("photoStore"),
+        join(process.cwd(), "pnpm-lock.yaml"),
+      ];
+    }
+    return config;
+  },
 };
 
 // Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike. A Markdown image's path becomes an
@@ -47,10 +71,10 @@ const nextConfig: NextConfig = {
 const withMDX = createMDX({
   options: {
     rehypePlugins: [
-      join(process.cwd(), "src", "lib", "rehypePhotoStore.ts"),
+      REHYPE_PLUGINS.photoStore,
       ["rehype-mdx-import-media", { resolve: false }],
-      join(process.cwd(), "src", "lib", "rehypeMermaid.ts"),
-      join(process.cwd(), "src", "lib", "rehypeHighlight.ts"),
+      REHYPE_PLUGINS.mermaid,
+      REHYPE_PLUGINS.highlight,
     ],
   },
 });

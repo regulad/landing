@@ -240,11 +240,16 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   it imports changes or is installed: neither bundler knows the compilation depends on them. It keeps a compilation
   that failed, too: one that ran before `rehype-starry-night` was installed failed until the plugins' list changed
   (2026-12-05). Delete `.next/dev/cache` and restart it.
-- `next build` keeps them too, in webpack's cache, `.next/cache/webpack`: webpack can't follow `@next/mdx`'s
-  `import()` of the plugins, which its log warns of ("Parsing of ... mdx-js-loader.js for build dependencies failed"),
-  so it doesn't know a compilation depends on them. A build after `@mermaid-js/plugin-icons` was installed still drew
-  a diagram's icon as text, until the cache was deleted (2026-12-05). Vercel restores that cache between builds, so a
-  plugin's change reaches an MDX file that didn't change only through a build without it.
+- `next build` would keep them too, in webpack's cache, `.next/cache/webpack`, which Vercel restores between builds:
+  webpack can't follow `@next/mdx`'s `import()` of the plugins, which its log warns of ("Parsing of ...
+  mdx-js-loader.js for build dependencies failed"), so it doesn't know a compilation depends on them. A build after
+  `@mermaid-js/plugin-icons` was installed still drew a diagram's icon as text, until the cache was deleted
+  (2026-12-05). So `next.config.ts` makes the local plugins, the module of `src/` one imports (`photoStore.ts`), and
+  `pnpm-lock.yaml` build dependencies of the cache (Parker, 2026-12-05): a change to any of them starts it afresh, as
+  a change to `next.config.ts` does. Since webpack hashes a TypeScript file without following its imports ("Assuming
+  ... has no dependencies"), a module of `src/` that a plugin comes to import joins the list. Measured on 2026-12-05,
+  a change to `rehypeMermaid.ts` or to the lockfile invalidated the cache and reached the page, and a build with
+  neither reused it, compiling in 7.0 s against 21.6 s.
 - An LTeX+ magic comment in MDX is a link reference definition, `[comment]: <> "LTeX: ..."`, which compiles to nothing,
   so one on its own line beside a photo grid leaves the grid a paragraph of nothing but images (`@mdx-js/mdx` 3.1.1,
   checked 2026-12-05).
