@@ -98,8 +98,8 @@ from `master`. [README.md](README.md) covers running it.
   the `viewBox` for the heavier one, and the logo's box bounds the whole stroke. It's an atomic inline, so a link doesn't underline it.
   Neither Next.js bundler imports an SVG's text without a loader rule, and webpack's would collide with Next.js's own
   SVG image rule.
-- The site's icon (`src/app/icon.ts`) is the Logo with Background export, both modes nested in one SVG whose own
-  stylesheet shows the one for `prefers-color-scheme`, cropped to a square. It replaced a Minecraft `favicon.ico`
+- The site's icon (`src/app/icon.ts`, from `src/lib/siteIcon.ts`) is the Logo with Background export, both modes
+  nested in one SVG whose own stylesheet shows the one for `prefers-color-scheme`, cropped to a square. It replaced a Minecraft `favicon.ico`
   (2026-12-05), and there's no `/favicon.ico` anymore: Chrome 80, Firefox 41 and Safari 26 take an SVG icon.
 
 ## The work side's loading bar
@@ -176,6 +176,13 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   <!-- LTeX: rules#=THE_SUPERLATIVE -->
 - `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws links to the site's
   own pages as `<Link>` components, so they navigate client-side, prefetched and through the sides' view transitions.
+- Content may write `<FLink href="…">text</FLink>` (`src/components/ui/fLink/`): a `<Link>` with the icon of the page it
+  goes to, in a fullwidth character's box, before its text. `src/lib/favicon.ts` finds the icon as a browser would and
+  puts it in the page as a data URL, so a visitor's browser asks no other site for it. So a build fetches every
+  `FLink`'s page and icon; one that can't be fetched gets a globe, and a warning in the build's log, rather than failing
+  the build. The icon is awaited without a Suspense boundary (Parker, 2026-12-05): React outlines a boundary that
+  resolves after the shell even in a prerendered page, so the static HTML held the placeholder, and only a script put
+  the icon in, which neither a browser without scripts nor the OpenGraph images' Takumi runs.
 - A photo is a Markdown image of a photo in the store (below), by the `@/` alias from any MDX file:
   `![alt](@/assets/3f/3f8e….jpg)`, with the whole hash, as `scripts/importPhotos.ts` prints it. They're committed at
   full size; next/image scales them on request. Consecutive image lines, a paragraph of nothing but images, are a photo

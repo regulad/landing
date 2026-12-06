@@ -8,20 +8,24 @@ import { Agent, cacheStores, fetch, interceptors, type RequestInit as UndiciRequ
 // /_next/image) are `public,max-age=31536000,immutable` and come from memory; its pages are
 // `public, max-age=0, must-revalidate`, and are asked after again with If-None-Match.
 //
+// FLink fetches other sites' pages and icons through it too, as the pages it's on are built
+// (src/lib/favicon.ts), so an icon that links on several pages share is fetched once, as far as
+// its Cache-Control lets it.
+//
 // It's undici's own fetch, which its dispatchers are made for, rather than Node.js's, which bundles
 // a copy of undici of its own (undici's docs, "Undici vs. built-in fetch").
 
 /** The client: an Agent whose responses go through an in-memory cache. */
 const cachingAgent = new Agent().compose(interceptors.cache({ store: new cacheStores.MemoryCacheStore() }));
 
-/** A fetch for an OpenGraph image that was answered with an error status. */
+/** A fetch that was answered with an error status. */
 export class FetchError extends Error {
     constructor(
         readonly url: string,
         readonly status: number,
         statusText: string,
     ) {
-        super(`Fetching ${url} for an OpenGraph image: ${status} ${statusText}`);
+        super(`Fetching ${url}: ${status} ${statusText}`);
     }
 }
 

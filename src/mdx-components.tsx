@@ -2,11 +2,15 @@ import type { MDXComponents } from "mdx/types";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { Children, isValidElement, type ComponentProps, type ReactNode } from "react";
+import { FLink } from "@/components/ui/fLink/fLink";
 import { readSidecar, tooltip } from "@/lib/photoStore";
+import { isSitePath } from "@/lib/utils";
 
 // The components @next/mdx draws content/'s MDX with, which Next.js requires of the App Router
 // (its "mdx-components.tsx" convention). Everything is plain HTML, which each side styles, but
-// links, images, and paragraphs of nothing but images, which are photo grids.
+// links, images, and paragraphs of nothing but images, which are photo grids. Content may also
+// write <FLink href="…">, a link with the icon of the page it goes to (src/components/ui/fLink/),
+// without importing it.
 
 /**
  * How tall a photo in content is drawn, in CSS pixels: its width follows from its aspect ratio, so
@@ -20,7 +24,7 @@ const PHOTO_HEIGHT = 180;
  * as a plain <a>.
  */
 function ContentLink({ href = "", ...props }: ComponentProps<"a">) {
-    return href.startsWith("/") && !href.startsWith("//") ? <Link href={href} {...props} /> : <a href={href} {...props} />;
+    return isSitePath(href) ? <Link href={href} {...props} /> : <a href={href} {...props} />;
 }
 
 /** Whether `src` is a static import of an image, which carries its size and a blurred placeholder. */
@@ -73,6 +77,7 @@ function ContentParagraph({ children, ...props }: ComponentProps<"p">) {
 }
 
 const components: MDXComponents = {
+    FLink,
     a: ContentLink,
     img: ContentImage,
     p: ContentParagraph,

@@ -1,0 +1,17 @@
+/* An FLink's icon (fLink.tsx), in a fullwidth character's box: a 1em square whose bottom is the
+   ideographic em box's, 0.12em below the baseline in Noto Sans JP (--font-fullwidth), as in every
+   Adobe-Japan1 face, whose em box runs from -120 to 880 of 1000 units. A space's width, which is
+   Tinos's and nearly Libre Franklin's, keeps it from the text after it. */
+.icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.25em;
+    vertical-align: -0.12em;
+}
+
+/* On the play side, classic.css's #htmlSurrogate img sets every image's vertical-align to top with
+   !important, which only a more specific !important rule outweighs. */
+:global(#htmlSurrogate) img.icon {
+    vertical-align: -0.12em !important;
+}
