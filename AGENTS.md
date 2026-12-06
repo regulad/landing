@@ -174,15 +174,18 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   `export const metadata = { title: "…", order: 1 }`: the title for the tab and the link, the order for the
   navigation, lowest first, then by title.
   <!-- LTeX: rules#=THE_SUPERLATIVE -->
-- `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws links to the site's
-  own pages as `<Link>` components, so they navigate client-side, prefetched and through the sides' view transitions.
-- Content may write `<FLink href="…">text</FLink>` (`src/components/ui/fLink/`): a `<Link>` with the icon of the page it
-  goes to, in a fullwidth character's box, before its text. `src/lib/favicon.ts` finds the icon as a browser would and
-  puts it in the page as a data URL, so a visitor's browser asks no other site for it. So a build fetches every
-  `FLink`'s page and icon; one that can't be fetched gets a globe, and a warning in the build's log, rather than failing
-  the build. The icon is awaited without a Suspense boundary (Parker, 2026-12-05): React outlines a boundary that
-  resolves after the shell even in a prerendered page, so the static HTML held the placeholder, and only a script put
-  the icon in, which neither a browser without scripts nor the OpenGraph images' Takumi runs.
+<!-- LTeX: rules-=EN_A_VS_AN -->
+- `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws every Markdown link
+  as an `FLink` (`src/components/ui/fLink/`, Parker, 2026-12-05): a `<Link>`, so a link to the site's own pages
+  navigates client-side, prefetched and through the sides' view transitions, with the icon of the page it goes to, in a
+  fullwidth character's box, before its text. A link to the site's own pages has the site's icon, a redirect such as
+  `/gallery`'s included. `src/lib/favicon.ts` finds another site's icon as a browser would and puts it in the page as a
+  data URL, so a visitor's browser asks no other site for it. So a build fetches every linked page and its icon; one
+  that can't be fetched gets a globe, and a warning in the build's log, rather than failing the build. The icon is
+  awaited without a Suspense boundary (Parker, 2026-12-05): React outlines a boundary that resolves after the shell
+  even in a prerendered page, so the static HTML held the placeholder, and only a script put the icon in, which
+  neither a browser without scripts nor the OpenGraph images' Takumi runs.
+  <!-- LTeX: rules#=EN_A_VS_AN -->
 - A photo is a Markdown image of a photo in the store (below), by the `@/` alias from any MDX file:
   `![alt](@/assets/3f/3f8e….jpg)`, with the whole hash, as `scripts/importPhotos.ts` prints it. They're committed at
   full size; next/image scales them on request. Consecutive image lines, a paragraph of nothing but images, are a photo

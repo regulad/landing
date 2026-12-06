@@ -1,16 +1,12 @@
 import type { MDXComponents } from "mdx/types";
 import Image, { type StaticImageData } from "next/image";
-import Link from "next/link";
 import { Children, isValidElement, type ComponentProps, type ReactNode } from "react";
 import { FLink } from "@/components/ui/fLink/fLink";
 import { readSidecar, tooltip } from "@/lib/photoStore";
-import { isSitePath } from "@/lib/utils";
 
 // The components @next/mdx draws content/'s MDX with, which Next.js requires of the App Router
 // (its "mdx-components.tsx" convention). Everything is plain HTML, which each side styles, but
-// links, images, and paragraphs of nothing but images, which are photo grids. Content may also
-// write <FLink href="…">, a link with the icon of the page it goes to (src/components/ui/fLink/),
-// without importing it.
+// links, images, and paragraphs of nothing but images, which are photo grids.
 
 /**
  * How tall a photo in content is drawn, in CSS pixels: its width follows from its aspect ratio, so
@@ -19,12 +15,13 @@ import { isSitePath } from "@/lib/utils";
 const PHOTO_HEIGHT = 180;
 
 /**
- * A link in content: to a page of this site through Next.js's <Link>, so it navigates client-side,
- * prefetched and through the sides' view transitions, as the site's own links do; to anywhere else
- * as a plain <a>.
+ * A link in content: an FLink (src/components/ui/fLink/), with the icon of the page it goes to
+ * before its text (Parker, 2026-12-05). It's Next.js's <Link>, so a link to a page of this site
+ * navigates client-side, prefetched and through the sides' view transitions, as the site's own
+ * links do; one to anywhere else is a plain <a>.
  */
 function ContentLink({ href = "", ...props }: ComponentProps<"a">) {
-    return isSitePath(href) ? <Link href={href} {...props} /> : <a href={href} {...props} />;
+    return <FLink href={href} {...props} />;
 }
 
 /** Whether `src` is a static import of an image, which carries its size and a blurred placeholder. */
@@ -77,7 +74,6 @@ function ContentParagraph({ children, ...props }: ComponentProps<"p">) {
 }
 
 const components: MDXComponents = {
-    FLink,
     a: ContentLink,
     img: ContentImage,
     p: ContentParagraph,
