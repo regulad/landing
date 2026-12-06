@@ -24,6 +24,15 @@ export interface ContentMetadata {
 interface ContentFile {
     default: MDXContent;
     metadata?: ContentMetadata;
+    /** Its Mermaid diagrams, as SVG, by the name each is served at (src/lib/rehypeMermaid.ts), if it has any. */
+    diagrams?: Record<string, string>;
+}
+
+/** The content file at `path` (contentPaths), or content/index.mdx's at ["index"]. */
+function importContent(path: readonly string[]): Promise<ContentFile> {
+    // Relative paths, here and in loadIndex: webpack resolves a template literal's import from the
+    // folder its static part names, which a tsconfig paths alias such as @content/* doesn't match.
+    return import(`../../content/${path.join("/")}.mdx`);
 }
 
 /** Every page's path under content/, without its .mdx, such as ["nav", "gallery"]. content/index.mdx is /play's. */
@@ -36,18 +45,22 @@ export function contentPaths(): string[][] {
 
 /** content/index.mdx, /play's. */
 export async function loadIndex(): Promise<MDXContent> {
-    // Relative paths, here and in loadContent: webpack resolves a template literal's import from the
-    // folder its static part names, which a tsconfig paths alias such as @content/* doesn't match.
     return (await import("../../content/index.mdx")).default;
 }
 
 /** The content file at `path` (contentPaths), its metadata checked. */
 export async function loadContent(path: readonly string[]): Promise<{ Content: MDXContent; metadata: ContentMetadata }> {
-    const file = (await import(`../../content/${path.join("/")}.mdx`)) as ContentFile;
+    const file = await importContent(path);
     if (typeof file.metadata?.title !== "string") {
         throw new Error(`content/${path.join("/")}.mdx needs \`export const metadata = { title: "…" }\``);
     }
     return { Content: file.default, metadata: file.metadata };
+}
+
+/** Every Mermaid diagram in content/, as SVG, by the name it's served at (src/app/(play)/diagram/[file]/route.ts). */
+export async function contentDiagrams(): Promise<Map<string, string>> {
+    const files = await Promise.all([["index"], ...contentPaths()].map(importContent));
+    return new Map(files.flatMap((file) => Object.entries(file.diagrams ?? {})));
 }
 
 /** The play side's navigation: a link to each page directly in content/nav/, in order. */

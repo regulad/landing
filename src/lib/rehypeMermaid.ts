@@ -26,12 +26,17 @@
 //   pack's loader runs once in a Mermaid instance, for the first diagram that names it, so each diagram gets an
 //   instance of its own, whose loaders that run are the packs it draws from.
 // - Its alt text: the diagram's accTitle and accDescr, or its source without them.
+// - Its own URL, which src/mdx-components.tsx links the image to, so that a click opens the diagram in a new tab, where it
+//   can be zoomed: no browser opens a data URL as a page of its own (MDN's "data: URLs", "Security issues"). Each diagram
+//   is named by its SVG's SHA-256, as `<hash>.svg`, and the file exports them all, by name, as `diagrams`, which
+//   src/app/(play)/diagram/[file]/route.ts serves at /diagram/<name>. The image carries that path as a `diagram` prop.
 // - A diagram Mermaid can't parse fails the build at its line. Mermaid's warnings, such as for an icon no pack has
 //   (`fal:fa-car`), go to the build's log, since @mdx-js/loader reports a file's errors but not its warnings.
 //
 // @next/mdx loads this with Node.js's own import(), not through the bundler, so it imports nothing Node.js can't load by
 // itself.
 
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { icons as iconsExtension } from "@mermaid-js/plugin-icons";
@@ -46,6 +51,7 @@ type HastNode = {
     properties?: Record<string, unknown>;
     children?: HastNode[];
     position?: { start: { line: number } };
+    data?: unknown;
 };
 
 /** What this uses of a VFile; vfile's own types aren't one of the site's dependencies either. */
@@ -134,6 +140,30 @@ function mermaidCode(node: HastNode): HastNode | undefined {
     return isMermaid && rest.length === 0 ? code : undefined;
 }
 
+/**
+ * An ESM export of `diagrams`, an object of each diagram's SVG by its name, for MDX to compile into the file: as estree,
+ * which an mdxjsEsm node carries, as rehype-mdx-import-media builds its imports.
+ */
+function diagramsExport(diagrams: Map<string, string>): HastNode {
+    const literal = (value: string) => ({ type: "Literal", value });
+    const properties = [...diagrams].map(([name, svg]) => ({
+        type: "Property",
+        kind: "init",
+        method: false,
+        shorthand: false,
+        computed: false,
+        key: literal(name),
+        value: literal(svg),
+    }));
+    const declaration = {
+        type: "VariableDeclaration",
+        kind: "const",
+        declarations: [{ type: "VariableDeclarator", id: { type: "Identifier", name: "diagrams" }, init: { type: "ObjectExpression", properties } }],
+    };
+    const body = [{ type: "ExportNamedDeclaration", declaration, specifiers: [], source: null, attributes: [] }];
+    return { type: "mdxjsEsm", value: "", data: { estree: { type: "Program", sourceType: "module", body } } };
+}
+
 /** Every ```mermaid block in `node`, with its parent and where it sits there. */
 function mermaidBlocks(node: HastNode, found: { parent: HastNode; index: number; code: HastNode }[] = []) {
     node.children?.forEach((child, index) => {
@@ -146,6 +176,7 @@ function mermaidBlocks(node: HastNode, found: { parent: HastNode; index: number;
 
 export default function rehypeMermaid() {
     return async (tree: HastNode, file: File) => {
+        const diagrams = new Map<string, string>();
         for (const { parent, index, code } of mermaidBlocks(tree)) {
             const packs = new Set<PackInfo>();
             const mermaid = await diagramMermaid(packs);
@@ -182,13 +213,16 @@ export default function rehypeMermaid() {
                 `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
                 `${[...packs].map(credit).join("")}<style>${faces.join("")}${COLOR_SCHEME_SWITCH}</style>${drawn}</svg>`;
             const alt = [model.accTitle, model.accDescr].filter(Boolean).join(": ") || source.trim();
+            const name = `${createHash("sha256").update(svg).digest("hex")}.svg`;
+            diagrams.set(name, svg);
             const image: HastNode = {
                 type: "element",
                 tagName: "img",
-                properties: { src: `data:image/svg+xml,${encodeURIComponent(svg)}`, alt, width, height },
+                properties: { src: `data:image/svg+xml,${encodeURIComponent(svg)}`, alt, width, height, diagram: `/diagram/${name}` },
                 children: [],
             };
             parent.children![index] = { type: "element", tagName: "p", properties: {}, children: [image], position: pre.position };
         }
+        if (diagrams.size > 0) tree.children?.unshift(diagramsExport(diagrams));
     };
 }

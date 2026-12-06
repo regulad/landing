@@ -10,6 +10,7 @@ DefinitelyTyped
 Discordbot
 dpr
 dsn
+estree
 ExifTool
 fas
 fullwidth

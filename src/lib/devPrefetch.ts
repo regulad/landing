@@ -47,8 +47,14 @@ export function devPrefetch(path: string, document: Document): void {
 
     // The whole page, so it's rendered through, not only compiled.
     void request(path)
-        .then((response) => response.text())
-        .then((html) => {
+        .then(async (response) => {
+            // A file rather than a page, such as a photo's original, which a photo in content links
+            // to (src/mdx-components.tsx): it loads nothing, so it isn't read any further.
+            if (!response.headers.get("Content-Type")?.startsWith("text/html")) {
+                await response.body?.cancel();
+                return;
+            }
+            const html = await response.text();
             // Parsing runs none of the page's scripts.
             const page = new DOMParser().parseFromString(html, "text/html");
             const loaded = new Set([...document.querySelectorAll(PAGE_FILES)].map((e) => fileUrl(e, document.baseURI).href));

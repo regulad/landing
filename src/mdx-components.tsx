@@ -44,20 +44,31 @@ function isStaticImport(src: unknown): src is StaticImageData {
  * `![alt](path "title")`, takes its place. The sidecar is read as the page renders, not as the MDX
  * compiles, since neither bundler would know to compile it again when the sidecar changes. An image
  * with a tooltip is underlined as text with one is (`.tooltip-span`, in classicAddendum.css).
+ *
+ * A click on any of them opens the picture whole in a new tab, where it can be zoomed, as a diagram
+ * drawn at its size may need on a screen of low density: a photo's original, as committed; an image
+ * at a URL at that URL; and a diagram at its own URL, its `diagram` prop (rehypeMermaid.ts), since
+ * no browser opens its data URL as a page.
  */
-function ContentImage({ src, alt = "", title, photo, width, height }: Omit<ComponentProps<"img">, "src"> & {
+function ContentImage({ src, alt = "", title, photo, diagram, width, height }: Omit<ComponentProps<"img">, "src"> & {
     src?: string | StaticImageData,
     photo?: string,
+    diagram?: string,
 }) {
     const tip = title ?? (photo === undefined ? undefined : tooltip(readSidecar(photo)));
     // Never wider than the column, as a wide diagram may be.
     const className = `h-auto max-w-full ${tip ? "tooltip-span" : ""}`.trim();
-    if (!isStaticImport(src)) {
+    let image: ReactNode;
+    if (isStaticImport(src)) {
+        const drawnWidth = Math.round((src.width * PHOTO_HEIGHT) / src.height);
+        image = <Image src={src} alt={alt} title={tip} width={drawnWidth} height={PHOTO_HEIGHT} placeholder="blur" className={className} />;
+    } else {
         // eslint-disable-next-line @next/next/no-img-element -- a URL, whose size next/image can't know, or a diagram, which needs none of its work
-        return <img src={src} alt={alt} title={tip} width={width} height={height} className={className} />;
+        image = <img src={src} alt={alt} title={tip} width={width} height={height} className={className} />;
     }
-    const drawnWidth = Math.round((src.width * PHOTO_HEIGHT) / src.height);
-    return <Image src={src} alt={alt} title={tip} width={drawnWidth} height={PHOTO_HEIGHT} placeholder="blur" className={className} />;
+    const href = diagram ?? (isStaticImport(src) ? src.src : src);
+    // As wide as the column at most too, in a photo grid, where it's the flex item.
+    return href ? <a href={href} target="_blank" className="max-w-full">{image}</a> : image;
 }
 
 /** Whether `children`, a paragraph's, are images and nothing else but the whitespace between them. */

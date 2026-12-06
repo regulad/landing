@@ -218,16 +218,16 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - A ```` ```mermaid ```` block is drawn as a picture, at build, by `src/lib/rehypeMermaid.ts`, whose header gives the
   details. Mermaid draws the diagram as SVG in Node.js, and the block becomes a paragraph of nothing but its image, a
   data URL with its size. `mdx-components.tsx` draws it as it does a photo, in a photo grid, and the modem load draws
-  it in bands. It has no zoom or pan controls, unlike GitHub's. It runs after `rehype-mdx-import-media`, which would
-  make the data URL an import, and before `rehypeHighlight.ts`. Mermaid draws it twice, in its `redux-color` theme
-  and in that theme's dark counterpart, `redux-dark-color`, and the SVG carries both, showing the one for
-  `prefers-color-scheme`, as the site's icon does (`src/lib/colorSchemeSwitch.ts`). Mermaid 13's own `auto` theme was
-  used first, but it left each subgraph's palette colors light in dark mode, under a near-white title (2026-12-05). It
-  carries the Arimo it draws with, which Mermaid measures as Arial, whose metrics Arimo has, since an image can't use
-  the page's faces. The OpenGraph images' Takumi draws it too, Arimo included, since `pageImage.ts` lets Takumi load
-  data URLs, and in its light colors on every card, since Takumi doesn't match `prefers-color-scheme` inside an image.
-  A diagram Mermaid can't parse fails the build at its line, and its warnings go to the build's log, such as for an
-  icon it can't draw.
+  it in bands. It has no zoom or pan controls, unlike GitHub's, but a click opens it in a new tab (below). It runs
+  after `rehype-mdx-import-media`, which would make the data URL an import, and before `rehypeHighlight.ts`. Mermaid
+  draws it twice, in its `redux-color` theme and in that theme's dark counterpart, `redux-dark-color`, and the SVG
+  carries both, showing the one for `prefers-color-scheme`, as the site's icon does (`src/lib/colorSchemeSwitch.ts`).
+  Mermaid 13's own `auto` theme was used first, but it left each subgraph's palette colors light in dark mode, under a
+  near-white title (2026-12-05). It carries the Arimo it draws with, which Mermaid measures as Arial, whose metrics
+  Arimo has, since an image can't use the page's faces. The OpenGraph images' Takumi draws it too, Arimo included,
+  since `pageImage.ts` lets Takumi load data URLs, and in its light colors on every card, since Takumi doesn't match
+  `prefers-color-scheme` inside an image. A diagram Mermaid can't parse fails the build at its line, and its warnings
+  go to the build's log, such as for an icon it can't draw.
 - A diagram's icons, `fa:fa-car` and Mermaid 12's other Font Awesome prefixes, are drawn by Mermaid's icons
   extension, `@mermaid-js/plugin-icons`, as SVG shapes from Font Awesome Free 7's Iconify packs
   (`@iconify-json/fa7-*`), so nothing loads Font Awesome's font or stylesheet, and the cards draw them too (Parker,
@@ -235,6 +235,12 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   Pro styles and kits (`fal`, `fad`, `fak`) have no free pack, and are shown as written. Each diagram's SVG credits
   the packs it draws from (Licenses), which `rehypeMermaid.ts` tells by giving each diagram a Mermaid instance of its
   own.
+- A click on a photo or a diagram in content opens the picture whole in a new tab, where it can be zoomed (Parker,
+  2026-12-06), as a diagram drawn at its size may have to be on a screen of low density: a photo's original, as
+  committed, and a diagram at `/diagram/<hash>.svg`, by its SVG's SHA-256. Navigating to a data URL from a page is
+  blocked everywhere (MDN's `data:` URLs, "Security issues"), so `rehypeMermaid.ts` also exports a file's diagrams, as
+  `diagrams`, which `src/app/(play)/diagram/[file]/route.ts` prerenders, and gives each image its path. In
+  development, `devPrefetch.ts` reads only the headers of a link to a file, such as a photo's original.
 - Mermaid 12, its latest release, needs a browser to lay a diagram out, which a Vercel build would have to install
   (`rehype-mermaid` drives one through Playwright). Mermaid 13, in beta, doesn't, and its output is deterministic. It's
   pinned exactly, at `13.0.0-beta.5`, as its beta announcement asks, since any beta may change its APIs and output
