@@ -1,6 +1,7 @@
 addons
 AnalogExif
 Arimo
+autolinks
 cairo
 camo
 carykh
@@ -44,6 +45,7 @@ shadcn
 shader
 snapdom
 srcset
+strikethrough
 subgraph
 Takumi
 Tinos
@@ -57,3 +59,5 @@ Vercel
 Wahle
 webring
 Xvfb
+NCSU
+restreamer

@@ -43,10 +43,10 @@ const nextConfig: NextConfig = {
   ],
 
   // webpack's cache (.next/cache/webpack), which Vercel restores between builds, keeps an MDX file's compilation until
-  // the file changes: it can't follow @next/mdx's import() of the rehype plugins, which its log warns of, so it doesn't
-  // know the compilation depends on them. A change to a local plugin, to a module of src/ one imports (webpack can't
-  // follow a TypeScript file's imports either), or to the lockfile, for a package, so starts the cache afresh, as a
-  // change to this file does.
+  // the file changes: it can't follow @next/mdx's import() of the remark and rehype plugins, which its log warns of, so
+  // it doesn't know the compilation depends on them. A change to a local plugin, to a module of src/ one imports
+  // (webpack can't follow a TypeScript file's imports either), or to the lockfile, for a package, so starts the cache
+  // afresh, as a change to this file does.
   webpack: (config) => {
     if (config.cache?.type === "filesystem") {
       config.cache.buildDependencies.mdxPlugins = [
@@ -60,18 +60,23 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike. A Markdown image's path becomes an
-// import of the file (rehype-mdx-import-media), which src/mdx-components.tsx draws with next/image. The path is imported
-// as written (`resolve: false`), so content names a photo in the store (src/lib/photoStore.ts) by the `@/` alias,
-// `@/assets/3f/3f….jpg`, rather than the plugin putting `./` before it. Before that, src/lib/rehypePhotoStore.ts marks
-// each photo with its hash, which its tooltip is found by. After it, src/lib/rehypeMermaid.ts draws each Mermaid block
-// as a picture, a data URL that rehype-mdx-import-media would otherwise make an import, and then
-// src/lib/rehypeHighlight.ts highlights the other code blocks as GitHub does. Plugins are named by string, since
-// Turbopack can't take a function from JavaScript (Next.js's MDX guide), and a local one by its absolute path, since
-// @next/mdx resolves a name from the folder of the file it's compiling.
+// Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike. It's GitHub Flavored Markdown
+// (remark-gfm), so a bare URL is a link, as on GitHub, which MDX alone doesn't make; strikethrough takes two tildes
+// only, since prose writes one for "about" (`~5 ms`). A heading such as "Table of Contents" is filled with links to the
+// headings after it (remark-toc), and rehype-slug gives every heading the id they point to, by the same slugs. A
+// Markdown image's path becomes an import of the file (rehype-mdx-import-media), which src/mdx-components.tsx draws
+// with next/image. The path is imported as written (`resolve: false`), so content names a photo in the store
+// (src/lib/photoStore.ts) by the `@/` alias, `@/assets/3f/3f….jpg`, rather than the plugin putting `./` before it.
+// Before that, src/lib/rehypePhotoStore.ts marks each photo with its hash, which its tooltip is found by. After it,
+// src/lib/rehypeMermaid.ts draws each Mermaid block as a picture, a data URL that rehype-mdx-import-media would
+// otherwise make an import, and then src/lib/rehypeHighlight.ts highlights the other code blocks as GitHub does.
+// Plugins are named by string, since Turbopack can't take a function from JavaScript (Next.js's MDX guide), and a local
+// one by its absolute path, since @next/mdx resolves a name from the folder of the file it's compiling.
 const withMDX = createMDX({
   options: {
+    remarkPlugins: [["remark-gfm", { singleTilde: false }], "remark-toc"],
     rehypePlugins: [
+      "rehype-slug",
       REHYPE_PLUGINS.photoStore,
       ["rehype-mdx-import-media", { resolve: false }],
       REHYPE_PLUGINS.mermaid,
