@@ -237,6 +237,13 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   takes `SCROLL_SECONDS` in every browser, which the browser's own `scroll-behavior: smooth` wouldn't: each chooses
   how long that takes. It's animated by framer-motion, which the work side's loading bar brings in, and a visitor who
   prefers reduced motion gets the jump.
+- Every heading in content is a link to itself: `rehype-autolink-headings`, after `rehype-slug`, wraps its text in a
+  link to its `id` (`behavior: "wrap"`, `next.config.ts`), which is a `FragmentLink` like a table of contents' (Parker,
+  2026-12-07). It's drawn in the heading's own color whatever its state, rather than a link's, but underlined and with
+  the hand, as every link is, so it shows as one (`heading-link` in `classicAddendum.css`). The plugin doesn't look
+  inside a heading, so one with a link of its own would put a link inside another, which HTML doesn't allow: a heading
+  in content has none. A page's title isn't a link, since the page draws it (above), not the file. The README makes no
+  SemVer statement, only naming a release line (checked 2026-12-07), so it's pinned exactly, at 7.1.0.
 - A photo is a Markdown image of a photo in the store (below), by the `@/` alias from any MDX file:
   `![alt](@/assets/3f/3f8e….jpg)`, with the whole hash, as `scripts/importPhotos.ts` prints it. They're committed at
   full size; next/image scales them on request. A photo is drawn across the column, but never taller than the window,

@@ -18,6 +18,13 @@
     cursor: var(--xp-cursor-text);
 }
 
+/* A heading in content, whose text is a link to itself (rehype-autolink-headings, next.config.ts): drawn in the heading's
+   own color, whatever the link's state, rather than in a link's, but still underlined and with the hand, as every link
+   is (classic.css, and the rule above), so it shows as one. Two IDs, to outrank classic.css's !important link colors. */
+#htmlSurrogate #bodySurrogate a.heading-link {
+    color: inherit !important;
+}
+
 /* Around the body (#bodySurrogate), the root layout's <body> shows: in the body's own colour, light or dark
    (classic.css). */
 body:has(#htmlSurrogate) {

@@ -66,7 +66,8 @@ const nextConfig: NextConfig = {
 // (remark-gfm), so a bare URL is a link, as on GitHub, which MDX alone doesn't make; strikethrough takes two tildes
 // only, since prose writes one for "about" (`~5 ms`). A heading such as "Table of Contents" is filled with a numbered
 // list of links to the headings after it (remark-toc), and rehype-slug gives every heading the id they point to, by the
-// same slugs. A Markdown image's path becomes an import of the file (rehype-mdx-import-media), which
+// same slugs. rehype-autolink-headings then makes each heading's text a link to itself (`wrap`), classed `heading-link`
+// for classicAddendum.css, which draws it in the heading's color. A Markdown image's path becomes an import of the file (rehype-mdx-import-media), which
 // src/mdx-components.tsx draws with next/image. The path is imported as written (`resolve: false`), so content names a
 // photo in the store (src/lib/photoStore.ts) by the `@/` alias, `@/assets/3f/3f….jpg`, rather than the plugin putting
 // `./` before it. Before that, src/lib/rehypePhotoStore.ts marks each photo with its hash, which its tooltip is found
@@ -84,6 +85,7 @@ const withMDX = createMDX({
     ],
     rehypePlugins: [
       "rehype-slug",
+      ["rehype-autolink-headings", { behavior: "wrap", properties: { className: ["heading-link"] } }],
       REHYPE_PLUGINS.photoStore,
       ["rehype-mdx-import-media", { resolve: false }],
       REHYPE_PLUGINS.mermaid,
