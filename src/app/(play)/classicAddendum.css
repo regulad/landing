@@ -25,6 +25,15 @@
     color: inherit !important;
 }
 
+/* Marked text, as in a search result's excerpt (SearchResults): black on yellow, IE9's, and what HTML's rendering
+   section suggests (15.3.4). Chrome draws it in the system colors Mark and MarkText, the same yellow and black in
+   both schemes (Blink's LayoutTheme::DefaultSystemColor), but a system color may be the device's, so they're spelled
+   out (AGENTS.md, "Goals"). */
+#htmlSurrogate mark {
+    background-color: yellow;
+    color: black;
+}
+
 /* Around the body (#bodySurrogate), the root layout's <body> shows: in the body's own colour, light or dark
    (classic.css). */
 body:has(#htmlSurrogate) {

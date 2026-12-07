@@ -14,13 +14,15 @@ import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
 import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
 import { ModemLoad } from "@/components/ui/modemLoad/modemLoad";
+import { SearchBox, SearchQueryProvider } from "@/components/ui/searchBox/searchBox";
 import { footerLines, webzoneName } from "@/constants";
 
 export default async function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
     const navigation = await navLinks();
     // we treat htmlSurrogate the same as an html for the purpose of applying the IE9 style after the style reset
     return (
-        <>
+        // The query /search shows, for the search box above it in the nav.
+        <SearchQueryProvider>
             <VTClapboardWrapper classic>
                 <main lang="en" className="mb-32">
                     <div id="htmlSurrogate">
@@ -28,40 +30,53 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                             text is a centred column, the rules spanning the page (classicAddendum.css). */}
                         <ModemLoad id="bodySurrogate">
                             <nav>
-                                {/* One line: a line may otherwise break after the logo, an inline-block, or between the
-                                    words. The links after it wrap as they like. */}
-                                <span className="whitespace-nowrap text-2xl">
-                                    <Link href="/play">
-                                        {/* Its centre on the text's, measured against Tinos at this size to within half a
-                                            pixel. stemWidth: Tinos 700's, a lowercase l drawn at 400px in Chrome measuring
-                                            0.1413em. */}
-                                        <Logo className="mr-2 align-[-0.4em]" height={1.5} stemWidth={0.141} />
-                                        <b>{webzoneName}</b>
-                                    </Link>
-                                </span>
-                                &#8203;
-                                <span className="ml-2">
-                                    <Link href="/connect">
-                                        Connect
-                                    </Link>
-                                </span>
-                                {/* The pages in content/nav/, found at build (src/lib/content.ts) */}
-                                {navigation.map(({ href, title }) => (
-                                    <Fragment key={href}>
-                                        &#8203;
-                                        <span className="ml-2">
-                                            <Link href={href}>
-                                                {title}
+                                {/* The links on the left and the search box on the right, where Windows' hourglass
+                                    once was (ac71870), and the work side's header once had its Linktree button. A
+                                    flex row inside the nav, which classic.css makes a block; the box goes under the
+                                    links, still on the right, once they leave it no room beside them. */}
+                                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                                    <div>
+                                        {/* One line: a line may otherwise break after the logo, an inline-block, or
+                                            between the words. The links after it wrap as they like. */}
+                                        <span className="whitespace-nowrap text-2xl">
+                                            <Link href="/play">
+                                                {/* Its centre on the text's, measured against Tinos at this size to within
+                                                    half a pixel. stemWidth: Tinos 700's, a lowercase l drawn at 400px in
+                                                    Chrome measuring 0.1413em. */}
+                                                <Logo className="mr-2 align-[-0.4em]" height={1.5} stemWidth={0.141} />
+                                                <b>{webzoneName}</b>
                                             </Link>
                                         </span>
-                                    </Fragment>
-                                ))}
+                                        &#8203;
+                                        <span className="ml-2">
+                                            <Link href="/connect">
+                                                Connect
+                                            </Link>
+                                        </span>
+                                        {/* The pages in content/nav/, found at build (src/lib/content.ts) */}
+                                        {navigation.map(({ href, title }) => (
+                                            <Fragment key={href}>
+                                                &#8203;
+                                                <span className="ml-2">
+                                                    <Link href={href}>
+                                                        {title}
+                                                    </Link>
+                                                </span>
+                                            </Fragment>
+                                        ))}
+                                    </div>
+                                    <div className="ml-auto">
+                                        <SearchBox />
+                                    </div>
+                                </div>
                             </nav>
                             <hr />
                             {children}
                             <hr />
+                            {/* Left out of the search index, which takes a page's own text (scripts/searchIndex.ts):
+                                Pagefind leaves out a <nav> or <footer> by itself, but these lines are neither. */}
                             {footerLines.map((line, index) => (
-                                <p key={index}>
+                                <p key={index} data-pagefind-ignore>
                                     <FooterLine segments={line} />
                                 </p>
                             ))}
@@ -69,6 +84,6 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                     </div>
                 </main>
             </VTClapboardWrapper>
-        </>
+        </SearchQueryProvider>
     )
 }

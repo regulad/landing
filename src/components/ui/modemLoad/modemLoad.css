@@ -16,3 +16,9 @@
         visibility: hidden !important;
     }
 }
+
+/* The body while its page holds its load until what it shows is in (HELD_ATTRIBUTE in modemLine.ts), as
+   /search does for its results. Only a load that will run sets it, so it needs no media query. */
+[data-modem-held] {
+    visibility: hidden !important;
+}

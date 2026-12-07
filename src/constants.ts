@@ -242,6 +242,22 @@ export const connectText = {
   socials: "My socials are linked below, if you want to see what I'm up to.",
 };
 
+/**
+ * The search's words: the play side's search box's (SearchBox) and /search's (SearchResults), in the 404 page's voice
+ * (src/app/not-found.tsx), which Claude wrote at Parker's direction (2026-12-07). [COUNT] and [SEARCH_TERM], which
+ * Pagefind's own strings write so, are filled in with how many pages a search found and what it was for.
+ */
+export const searchText = {
+  /** The search's name: /search's title and heading, the box's button, and its text box's name for assistive technology. */
+  name: "Search",
+  /** The line above /search's results, by how many there are. */
+  zeroResults: `I don't have a page with "[SEARCH_TERM]" on it.`,
+  oneResult: `I have [COUNT] page with "[SEARCH_TERM]" on it:`,
+  manyResults: `I have [COUNT] pages with "[SEARCH_TERM]" on them:`,
+  /** The line /search draws in place of its results when it can't search. */
+  failed: "I can't search my pages right now.",
+};
+
 /** The tags a content page may give in its frontmatter's `tags` (ContentMetadata, src/lib/content.ts). */
 export const tags = [
   "deadlock",

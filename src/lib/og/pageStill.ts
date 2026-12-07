@@ -1,5 +1,6 @@
 import { performance } from "node:perf_hooks";
 import sharp from "sharp";
+import { webzoneName } from "@/constants";
 import { encodeStill } from "./animation";
 import { CARD_TYPES, type StillFormat } from "./formats";
 import type { ColorScheme } from "./colorScheme";
@@ -43,9 +44,16 @@ export async function stillResponse(path: string): Promise<Response> {
 }
 
 /**
- * The OpenGraph image of the page at `path`, a still of it, for its metadata's `openGraph.images`.
- * Its size and type are given, so a scraper such as Discord's needn't fetch it to measure it.
+ * The OpenGraph image of the play side's page at `path`, titled `title`, a still of it, for its
+ * metadata's `openGraph.images`. Its size and type are given, so a scraper such as Discord's
+ * needn't fetch it to measure it.
  */
-export function stillImage(path: string) {
-    return { url: `/og${path}`, width: OG_SIZE.width, height: OG_SIZE.height, type: CARD_TYPES.png };
+export function stillImage(path: string, title: string) {
+    return {
+        url: `/og${path}`,
+        width: OG_SIZE.width,
+        height: OG_SIZE.height,
+        type: CARD_TYPES.png,
+        alt: `${title}, a page of ${webzoneName}`,
+    };
 }

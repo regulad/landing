@@ -26,7 +26,7 @@ from `master`. [README.md](README.md) covers running it.
     image's own, which come inside it, and the clapboard prefetches its destination.
   - Next.js prefetches nothing under `next dev`, so a navigation there waits on the dev server compiling the page. In
     development only, `src/lib/devPrefetch.ts` requests the pages that production would prefetch (the clapboard's
-    destination, and pages that links in view point to), and the scripts and stylesheets their HTML loads, so the dev
+    destination, and pages that links and forms in view go to), and the scripts and stylesheets their HTML loads, so the dev
     server compiles, renders and builds them ahead. It can't fill the router's cache, so a click still makes its
     request, to a server that's ready for it.
   - Noto Sans JP, which draws the U+FF20 that `BogusEmail` puts in place of an address's `@`, is the one face that isn't
@@ -123,7 +123,8 @@ from `master`. [README.md](README.md) covers running it.
   reload (Parker, 2026-11-29). The clapboard is the only way between the sides. `ModemLoad` renders `#bodySurrogate`;
   the page is blanked in a layout effect, before it's painted, and its nodes appear in document order as their bytes
   arrive at `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`): an element once its start tag
-  has, text once all of it has. The head counts from the link's click, or from the start of the document's request,
+  has, text once all of it has. The head counts from the link's click or the form's submission, such as the search box's,
+  or from the start of the document's request,
   so the time the load really takes is spent within it, rather than added: it's a minimum. A load that takes longer
   than the head (`HEAD_MS`) starts on the body at once, from its start, so a slow hydration doesn't swallow it. Once
   the next node is below the viewport, the rest snaps in; a resize, a scroll the visitor makes, its having played for
@@ -145,6 +146,14 @@ from `master`. [README.md](README.md) covers running it.
 - Nothing React renders is changed to hide it. Pending elements carry `data-modem-pending`, which React doesn't manage,
   and pending text is a CSS Custom Highlight with transparent text, since a text node can't carry an attribute. An image
   is cropped to what's drawn of it by a rule in a stylesheet the load adopts, matched by `data-modem-image`.
+- A page whose content comes in after it mounts holds its load until it's in (`useModemHold`), as `/search` does for
+  its results, which come from Pagefind's worker, so they arrive over the modem with the rest of the page rather than
+  at once over its blank, as a page the server worked out did. The body is hidden meanwhile (`data-modem-held`), with
+  the busy cursor, and the time it's held is spent within the head, which counts from the click or the submission all
+  the same. A page held for `LONGEST_LOAD_MS` starts its load anyway. A hold is taken in a layout effect, which runs
+  before `ModemLoad`'s own, its parent's. So a component that mounts only after the page hydrates would hold too late,
+  such as one in a Suspense boundary the build rendered as its fallback, and the hold goes outside the boundary
+  (`SearchHold`).
 - It doesn't run on arriving through the clapboard (`ModemLoad` mounts client-side then, which as the document loads
   it never does), or for a visitor who prefers reduced motion. While it runs, `<html>` carries `data-modem`, which
   gives the busy cursor.
@@ -447,6 +456,45 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   deployment, and a production deployment at its own URL, with `X-Robots-Tag: noindex`, so they need no rules of their
   own.
 
+## Search
+
+- The site's search is Pagefind's (Parker, 2026-12-07). `scripts/searchIndex.ts`, which `pnpm run build` runs after
+  `next build`, indexes the sitemap's pages from the HTML Next.js prerendered for them in `.next/server/app/`, each at
+  its path, and writes the index to `public/pagefind/`, which is gitignored. In the browser, Pagefind searches it with
+  WebAssembly in a Web Worker of its own, fetching only the parts of the index a query needs, and nothing third-party
+  is involved. `next dev` has no index until a build writes one.
+- Searching is the play side's (Parker, 2026-12-07): a search box in its navigation's right-hand block, where Windows'
+  hourglass once was (`src/components/ui/searchBox/`), which goes to `/search?q=...`, a page of its own
+  (`src/app/(play)/search/`). The box is Next.js's `<Form>`, so it navigates client-side, prefetching `/search` once
+  in view, and without a script, it's a plain HTML form. It starts Pagefind as the visitor heads for it, and loads
+  each term's parts of the index as it's typed (`src/lib/pagefind.ts`), so `/search` doesn't wait on them.
+- `/search` finds its results in the browser, through Pagefind's JavaScript API, `pagefind.js`, which it loads from the
+  site as it runs rather than bundling it, and draws them as plain HTML, which `classic.css` draws as IE9 would: a
+  numbered list of the pages' titles, each a link, over the excerpt Pagefind marks the terms in. Pagefind's own UIs were
+  passed over, since they bring styles of their own. Pagefind publishes types only for its Node.js API, so
+  `pagefind.ts` types the parts of the browser's the site uses.
+- `/search` is prerendered without results: they read the URL's query (`useSearchParams`), so they're in a Suspense
+  boundary, which the build renders as its fallback. The page holds its load over the modem until they're in
+  (`useModemHold`, "The play side's 56k loads"). The box shows `/search`'s query through a context
+  (`SearchQueryProvider`) rather than reading the URL, which would take it out of every page's prerendered HTML.
+- Its words are `searchText` in `src/constants.ts`, in the 404 page's voice, which Claude wrote at Parker's direction
+  (2026-12-07), an exception to "Prose and the `drafting` branch."
+- `/search` isn't in the sitemap, and it's `noindex`, since a page of search results isn't one to find through a
+  search engine. Its OpenGraph image is a still of itself, without results.
+- Google's Programmable Search Engine, the embeddable search it still offers for a site, was passed over: it's free
+  only with Google's ads, it draws in Google's own styles and scripts, and it finds only what Google has crawled
+  (checked 2026-12-07).
+- `.next/server/app/` is the layout of Next.js's build, not an interface of it. A Deployment Adapter's
+  `onBuildComplete` would be handed the prerendered pages, but a project has one adapter, and on Vercel it's
+  Vercel's. A page whose file isn't where the script looks fails the build.
+- Pagefind leaves a page's `<nav>` and `<footer>`, and its scripts and forms, out of the index by itself. Anything else
+  that isn't the page's own text carries `data-pagefind-ignore`: the play side's footer lines, which aren't in a
+  `<footer>`, and the clapboard. A result's title is the page's first `<h1>`, or its `<title>` if it has none. `/play`
+  has none, and its `<title>` carries the template's `| Parker Wahle`, so it gives Pagefind the play side's name alone
+  in a `<meta data-pagefind-meta="title[content]">` (Parker, 2026-12-07).
+- `pagefind` is pinned exactly, at 1.6.0: neither its README nor its releases make a SemVer statement (checked
+  2026-12-07). Its binary comes in a package for each platform, with no install script.
+
 ## Version
 
 `package.json`'s version stays `0.1.0` for good, rather than taking a release date as its version, and so does the
@@ -480,9 +528,10 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
 
 ## Scripts
 
-- `scripts/` holds scripts that are run by hand, with no package script, and that neither the build nor CI runs, but
-  for `checkPhotoStore.ts`, which pre-commit runs too, and `importPhotos.ts` and `altText.ts`, which the photo-paste
-  extension runs too. Each one's header says how to run it.
+- `scripts/` holds scripts that are run by hand, with no package script, and that neither the build nor CI runs. Four
+  are run by something else too: `checkPhotoStore.ts` by pre-commit, `importPhotos.ts` and `altText.ts` by the
+  photo-paste extension, and `searchIndex.ts` by the build, after `next build` (Search). Each one's header says how to
+  run it.
   - `xpCursors.ts` is a generator, run once: it wrote `src/app/(play)/xpCursors.css`, which `.gitattributes` marks
     `linguist-generated`.
   - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).

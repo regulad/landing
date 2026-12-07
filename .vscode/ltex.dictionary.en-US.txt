@@ -66,3 +66,4 @@ webzone
 Xvfb
 NCSU
 restreamer
+Pagefind

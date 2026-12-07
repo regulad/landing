@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
             authors: author,
             tags,
             // A still of itself, since it has no counterpart on the other side.
-            images: [{ ...stillImage(url), alt: `${title}, a page of ${webzoneName}` }],
+            images: [stillImage(url, title)],
         },
     };
 }

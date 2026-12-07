@@ -82,6 +82,11 @@ export const PENDING_ATTRIBUTE = "data-modem-pending";
  * over the modem starts (modemLoad.tsx).
  */
 export const WAITING_ATTRIBUTE = "data-modem-waiting";
+/**
+ * Set on the play side's body while a page holds its load until what it shows is in
+ * (useModemHold, modemLoad.tsx), which modemLoad.css hides it by.
+ */
+export const HELD_ATTRIBUTE = "data-modem-held";
 /** Set on each image downloading, numbering its crop to what's drawn of it. */
 export const IMAGE_ATTRIBUTE = "data-modem-image";
 

@@ -70,8 +70,8 @@ export function devPrefetch(path: string, document: Document): void {
 }
 
 /**
- * In development, prefetches (devPrefetch) the pages of this site that links in `root` point to,
- * each as it first comes into view, as <Link> does in production.
+ * In development, prefetches (devPrefetch) the pages of this site that links and forms in `root`
+ * go to, each as it first comes into view, as <Link> and next/form's <Form> do in production.
  */
 export function useDevPrefetchLinksInView(root: RefObject<HTMLElement | null>): void {
     useEffect(() => {
@@ -84,12 +84,13 @@ export function useDevPrefetchLinksInView(root: RefObject<HTMLElement | null>): 
             for (const { isIntersecting, target } of entries) {
                 if (!isIntersecting) continue;
                 visibility.unobserve(target);
-                const link = target as HTMLAnchorElement;
-                if (link.origin === ownerDocument.location.origin) devPrefetch(link.pathname, ownerDocument);
+                // A link, or a form's action, both resolved against the page.
+                const url = target.localName === "form" ? new URL((target as HTMLFormElement).action) : (target as HTMLAnchorElement);
+                if (url.origin === ownerDocument.location.origin) devPrefetch(url.pathname, ownerDocument);
             }
         });
         const observeLinks = () => {
-            for (const link of element.querySelectorAll<HTMLAnchorElement>("a[href]")) visibility.observe(link);
+            for (const link of element.querySelectorAll("a[href], form[action]")) visibility.observe(link);
         };
         // Links that mount later, as a page's do on a client navigation.
         const mutations = new MutationObserver(observeLinks);

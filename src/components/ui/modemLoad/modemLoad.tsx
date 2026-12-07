@@ -21,14 +21,19 @@
 // hydrates.
 //
 // It doesn't run at all for a visitor who prefers reduced motion.
+//
+// A page whose content comes in after it mounts, as /search's results do from Pagefind's worker,
+// holds its load until it's in (useModemHold), so that it arrives over the modem with the rest, as
+// a page the server had to work out did in 2000.
 
 import { usePathname } from "next/navigation";
-import React, { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import {
     arrivals,
     clipToDrawn,
     downloads as downloadsOf,
     HEAD_MS,
+    HELD_ATTRIBUTE,
     IMAGE_ATTRIBUTE,
     MODEM_ATTRIBUTE,
     ModemLine,
@@ -47,9 +52,27 @@ const PENDING_HIGHLIGHT = "modem-pending";
 
 /**
  * How long a load plays at most, from its first frame, in milliseconds: then it ends at once, as a
- * scroll or a resize ends it. Parker's choice (2026-11-29).
+ * scroll or a resize ends it. Parker's choice (2026-11-29). A page holds its load for at most as
+ * long (useModemHold).
  */
 const LONGEST_LOAD_MS = 4000;
+
+/** Holds the load of the page it's in, returning a function that lets it go (useModemHold). */
+const ModemHoldContext = createContext<() => () => void>(() => () => {});
+
+/**
+ * Holds the load over the modem of the page it's in while `holding`, from its layout effect, so
+ * the load starts once what the page shows is in place rather than without it. The time it's held
+ * is spent within the head, which counts from the click or the submission all the same. The body
+ * stays hidden meanwhile (HELD_ATTRIBUTE), and a page held for LONGEST_LOAD_MS starts its load
+ * anyway, so a request that never answers doesn't leave it blank. It holds only a load that hasn't
+ * started: a load under way plays on, and a page with none, such as one the clapboard arrives at,
+ * shows as it is.
+ */
+export function useModemHold(holding: boolean): void {
+    const hold = useContext(ModemHoldContext);
+    useLayoutEffect(() => (holding ? hold() : undefined), [hold, holding]);
+}
 
 /**
  * Loads the page in `root` over the modem, returning a function that ends the load at once. The
@@ -172,12 +195,30 @@ export function ModemLoad({ id, children }: Readonly<{ id?: string; children: Re
      */
     const mountedOn = useRef(pathname);
     const navigated = useRef(false);
-    /** The last plain click on one of this site's links in the page: where to, and when. */
+    /**
+     * The last plain click on one of this site's links in the page, or submission of a form to one of
+     * its pages: where to, and when.
+     */
     const clicked = useRef<{ path: string; at: number } | null>(null);
-    /** Ends the load under way at once, as a scroll does; null while there's none. */
+    /** Ends the load under way at once, as a scroll does, or shows a held page as it is; null while there's neither. */
     const ending = useRef<(() => void) | null>(null);
     // The clapboard's tile transition captures the page as it starts, so a load under way snaps in first.
     useTileTransitionStart(ending);
+
+    /** How many holds the page has (useModemHold). */
+    const holds = useRef(0);
+    /** Starts the load the page's holds are holding; null while they hold none. */
+    const held = useRef<(() => void) | null>(null);
+    const hold = useCallback(() => {
+        holds.current += 1;
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            holds.current -= 1;
+            if (holds.current === 0) held.current?.();
+        };
+    }, []);
 
     // A layout effect, so the new page is blanked before it's painted. It runs as it mounts, and
     // after that only when the path changes.
@@ -195,11 +236,44 @@ export function ModemLoad({ id, children }: Readonly<{ id?: string; children: Re
         if (element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         // The document's request starts at 0 on animation frames' clock (performance.now()'s), and
         // a navigation within the play side at its click.
-        const end = load(element, mounting ? 0 : click?.at);
-        ending.current = end;
+        const since = mounting ? 0 : click?.at;
+        const document = element.ownerDocument;
+        const view = document.defaultView!;
+        let end: (() => void) | null = null;
+        let cap = 0;
+        const letGo = () => {
+            held.current = null;
+            view.clearTimeout(cap);
+            element.removeAttribute(HELD_ATTRIBUTE);
+        };
+        const start = () => {
+            // Blanked before it's shown.
+            end = load(element, since);
+            letGo();
+            ending.current = end;
+        };
+        // A hold the page took in its own layout effects, which run before this one, its parent's.
+        if (holds.current > 0) {
+            element.setAttribute(HELD_ATTRIBUTE, "");
+            // The busy cursor, as for the load it's holding.
+            document.documentElement.setAttribute(MODEM_ATTRIBUTE, "");
+            held.current = start;
+            cap = view.setTimeout(start, LONGEST_LOAD_MS);
+            ending.current = () => {
+                letGo();
+                document.documentElement.removeAttribute(MODEM_ATTRIBUTE);
+            };
+        } else {
+            start();
+        }
         return () => {
             ending.current = null;
-            end();
+            if (end) {
+                end();
+            } else {
+                letGo();
+                document.documentElement.removeAttribute(MODEM_ATTRIBUTE);
+            }
         };
     }, [pathname]);
 
@@ -212,10 +286,25 @@ export function ModemLoad({ id, children }: Readonly<{ id?: string; children: Re
         if (!link || link.origin !== link.ownerDocument.location.origin) return;
         clicked.current = { path: link.pathname, at: event.timeStamp };
     };
+    // A form's submission begins a navigation to its action, as the search box's does (SearchBox).
+    const onSubmitCapture = (event: React.FormEvent) => {
+        const form = event.target as HTMLFormElement;
+        const action = new URL(form.action);
+        if (action.origin !== form.ownerDocument.location.origin) return;
+        clicked.current = { path: action.pathname, at: event.timeStamp };
+    };
 
     return (
-        <div id={id} ref={root} onClickCapture={onClickCapture} {...(hydrating ? { [WAITING_ATTRIBUTE]: "" } : {})}>
-            {children}
-        </div>
+        <ModemHoldContext value={hold}>
+            <div
+                id={id}
+                ref={root}
+                onClickCapture={onClickCapture}
+                onSubmitCapture={onSubmitCapture}
+                {...(hydrating ? { [WAITING_ATTRIBUTE]: "" } : {})}
+            >
+                {children}
+            </div>
+        </ModemHoldContext>
     );
 }
