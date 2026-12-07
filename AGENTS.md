@@ -469,6 +469,17 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   (`src/app/(play)/search/`). The box is Next.js's `<Form>`, so it navigates client-side, prefetching `/search` once
   in view, and without a script, it's a plain HTML form. It starts Pagefind as the visitor heads for it, and loads
   each term's parts of the index as it's typed (`src/lib/pagefind.ts`), so `/search` doesn't wait on them.
+- On a device that types through an on-screen keyboard, an IME, the box is a link like Connect, which asks for the
+  query in the browser's own prompt, `window.prompt` (Parker, 2026-12-07). It blocks the main thread while it's open,
+  by Parker's choice, the one exception to the Speed goal. No media query tells whether a device has an IME, so it's
+  one whose primary pointer is coarse, a touchscreen (`pointer-coarse:`). The answer goes in the box, hidden but still
+  the form's, which it submits, so the navigation is the form's own, and the modem load's head counts from the
+  submission rather than from the click that opened the prompt.
+- A convertible is where the media query is wrong: with its keyboard detached, Windows reports it in slate mode, and
+  Chrome then reports a coarse pointer and no mouse at all, even with one plugged in, as on Parker's ROG Flow Z13
+  (`GetAvailablePointerAndHoverTypesImpl` in Chromium's `ui/base/pointer/pointer_device_win.cc`). So once the visitor
+  moves or clicks a mouse, it's the box, until the document is reloaded, and on a convertible the link shows after
+  each load until the mouse first moves, a tradeoff Parker accepted (2026-12-07).
 - `/search` finds its results in the browser, through Pagefind's JavaScript API, `pagefind.js`, which it loads from the
   site as it runs rather than bundling it, and draws them as plain HTML, which `classic.css` draws as IE9 would: a
   numbered list of the pages' titles, each a link, over the excerpt Pagefind marks the terms in. Pagefind's own UIs were
