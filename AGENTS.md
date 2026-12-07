@@ -239,27 +239,30 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   prefers reduced motion gets the jump.
 - A photo is a Markdown image of a photo in the store (below), by the `@/` alias from any MDX file:
   `![alt](@/assets/3f/3f8e….jpg)`, with the whole hash, as `scripts/importPhotos.ts` prints it. They're committed at
-  full size; next/image scales them on request. Consecutive image lines, a paragraph of nothing but images, are a photo
-  grid: a row that wraps. A photo between blank lines, a paragraph of its own, is drawn across the column instead,
-  but never taller than the window, `100vh` (Parker, 2026-12-06).
-- An image takes classes from tags in its alt text, which are lifted out of it before what's left, trimmed, becomes
-  its `alt` (`liftClasses` in `mdx-components.tsx`, Parker, 2026-12-06). `class:gridSize` keeps a photo alone in its
-  paragraph at a photo grid's size, as for a screenshot: ``![`class:gridSize` The installer's first step](@/...)``.
-  The tag goes in backticks, which leave only its text in the `alt`, and which LTeX+ skips, since it would take the
-  tag for a misspelling and for a sentence that doesn't start with a capital. A class that isn't one of
-  `IMAGE_CLASSES`, likelier a typo than not, fails the build.
+  full size; next/image scales them on request. A photo is drawn across the column, but never taller than the window,
+  `100vh`, unless its alt text gives it a size (below). A paragraph of nothing but images, such as consecutive image
+  lines, is a photo grid: a row that wraps, which photos share when their sizes leave room.
   `rehype-mdx-import-media` (named by string in `next.config.ts`, since Turbopack can't take a function) makes each path
   a static import, as written (`resolve: false`, which keeps it from putting `./` before an alias), which carries the
   file's size and a blurred placeholder, and `mdx-components.tsx` draws it with next/image at its own aspect ratio,
-  blurred until it loads: `PHOTO_HEIGHT` tall in a photo grid, and alone, as wide as the column at its widest
-  (`COLUMN_WIDTH`, Tailwind's `lg` breakpoint, as `classicAddendum.css` has it) or as the photo, whichever is less,
-  and narrower with the column or with the window's height at the photo's aspect ratio, whichever is less again,
-  with a `sizes` that has the browser choose by that width. Its link is as wide as the photo, rather than the column.
-  Takumi draws the OpenGraph images with the same limit, in their viewport. Next.js makes no placeholder for a GIF or
-  an animated picture, and next/image throws if it's asked to blur one without, so those are drawn without. Its
-  `width` and `height` attributes are that drawn size, at most, which the modem load counts its bytes for, drawing it
-  top-down in bands; at the originals' sizes, a 6000 × 4000 photo would count as 3.4 MB.
-  `rehype-mdx-import-media` is pinned exactly at 1.4.0: its README makes no SemVer statement (checked 2026-11-29).
+  blurred until it loads: as wide as the column at its widest (`COLUMN_WIDTH`, Tailwind's `lg` breakpoint, as
+  `classicAddendum.css` has it) or as the photo, whichever is less, and narrower with the column or with the window's
+  height at the photo's aspect ratio, whichever is less again, with a `sizes` that has the browser choose by that
+  width. Its link is as wide as the photo, rather than the column. Takumi draws the OpenGraph images with the same
+  limit, in their viewport. Next.js makes no placeholder for a GIF or an animated picture, and next/image throws if
+  it's asked to blur one without, so those are drawn without. Its `width` and `height` attributes are that drawn size,
+  at most, which the modem load counts its bytes for, drawing it top-down in bands; at the originals' sizes, a
+  6000 × 4000 photo would count as 3.4 MB. `rehype-mdx-import-media` is pinned exactly at 1.4.0: its README makes no
+  SemVer statement (checked 2026-11-29).
+- An image takes classes from tags in its alt text, which are lifted out of it before what's left, trimmed, becomes
+  its `alt` (`liftClasses` in `mdx-components.tsx`, Parker, 2026-12-06). Each class is a size, which sets how tall a
+  photo is drawn (`SIZE_HEIGHTS`): `class:sizeSmall`, 180 px, for a row of photos or a screenshot, and
+  `class:sizeMedium`, 360 px. A size decides alone whether a photo is drawn across the column, which a photo's place
+  on its own line or among others decided before (Parker, 2026-12-06). The tag goes in backticks:
+  ``![`class:sizeSmall` The installer's first step](@/...)``. They leave only its text in the `alt`, and LTeX+ skips
+  them, since it would take the tag for a misspelling and for a sentence that doesn't start with a capital. A class
+  that isn't a size, likelier a typo than not, fails the build, as do two sizes. A size changes nothing for an image at
+  a URL or a diagram, which are drawn at their own size.
 - A code block whose language is named, ```` ```java ````, is highlighted as GitHub highlights it, at build, by
   `rehype-starry-night` (`src/lib/rehypeHighlight.ts`, which `next.config.ts` runs after `rehype-mdx-import-media`)
   with every grammar `starry-night` has, rather than its default `common`: the TextMate grammars GitHub's Linguist
@@ -273,8 +276,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   and 3.12.0.
 - A ```` ```mermaid ```` block is drawn as a picture, at build, by `src/lib/rehypeMermaid.ts`, whose header gives the
   details. Mermaid draws the diagram as SVG in Node.js, and the block becomes a paragraph of nothing but its image, a
-  data URL with its size. `mdx-components.tsx` draws it in a photo grid of its own, at its own size, though it's alone
-  in its paragraph, and like prose, it can be taller than the window (Parker, 2026-12-06). The modem load draws it in
+  data URL with its size. `mdx-components.tsx` draws it in a photo grid of its own, at its own size, and like prose,
+  it can be taller than the window (Parker, 2026-12-06). The modem load draws it in
   bands. It has no zoom or pan controls, unlike GitHub's, but a click opens it in a new tab (below). It runs after
   `rehype-mdx-import-media`, which would make the data URL an import, and before `rehypeHighlight.ts`. Mermaid
   draws it twice, in its `redux-color` theme and in that theme's dark counterpart, `redux-dark-color`, and the SVG
@@ -368,7 +371,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - A photo pasted or dropped into an MDX file in VS Code is filed in the photo store and linked where it lands, by a VS
   Code extension of this workspace's own, in `.vscode/extensions/photo-paste/` (`extension.js`, whose header says how).
   It runs `scripts/importPhotos.ts --json` on the photo, by the project's Node.js, and inserts `![](@/assets/...)`
-  with the cursor in its empty alt text; several photos are a photo grid, one to a line. An image's bytes alone, as a
+  with the cursor in its empty alt text; several photos are a photo grid, one to a line, each drawn across the column
+  until its alt text gives it a size (Content). An image's bytes alone, as a
   browser copies one, are imported from a temporary folder of their own. A picture `importPhotos.ts` won't take, such
   as a HEIC, gets its error as a message, and anything that isn't a picture is left to VS Code's own edits.
 - Claude writes each photo's alt text, from the picture and the page it's on, by `scripts/altText.ts`, which the
@@ -561,8 +565,8 @@ the pages, and the clapboard hides on any page without a counterpart.
   It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
   `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; an image takes the
   `srcset` candidate a browser would at the density it's drawn at (`candidateFor`), on a card always the smallest,
-  which Parker asked for once `/play` had photos (2026-11-29), or of a `srcset` of widths, a photo alone in its
-  paragraph's, the narrowest as wide as the image it's drawn in, which no photo is wider than; and `text-decoration`
+  which Parker asked for once `/play` had photos (2026-11-29), or of a `srcset` of widths, a photo's drawn across the
+  column, the narrowest as wide as the image it's drawn in, which no photo is wider than; and `text-decoration`
   and `border` with `!important` are split into their longhands, since Takumi 2.22.1 drops shorthands that mix value
   types when they're `!important` (`kane50613/takumi#2797`). What only a script draws isn't in the card, but for the
   particle background. It also leaves out the `@font-face` rules whose `unicode-range` covers

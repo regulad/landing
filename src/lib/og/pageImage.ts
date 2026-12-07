@@ -197,7 +197,7 @@ function pruneFontFaces(css: string, points: Set<number>): string {
  * (`1x, 2x`), the smallest that covers `density`, or else the largest, as a browser chooses; of
  * width descriptors (`640w, 750w`), the smallest that covers `width`, or else the largest. No image
  * on the site's pages is wider than the page, so that's at least as wide as a browser would choose
- * from the image's `sizes`, without reading them: a photo alone in its paragraph is the column's
+ * from the image's `sizes`, without reading them: a photo drawn across the column is the column's
  * width (mdx-components.tsx). A card draws its pages at under one pixel to a CSS pixel (PAGE_DENSITY
  * in pairCard.ts), so it takes the smallest image either way, which is less for Takumi to fetch and
  * decode on each frame. The site's srcsets are next/image's, whose candidates are a URL without
