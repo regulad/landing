@@ -242,6 +242,12 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   full size; next/image scales them on request. Consecutive image lines, a paragraph of nothing but images, are a photo
   grid: a row that wraps. A photo between blank lines, a paragraph of its own, is drawn across the column instead,
   but never taller than the window, `100vh` (Parker, 2026-12-06).
+- An image takes classes from tags in its alt text, which are lifted out of it before what's left, trimmed, becomes
+  its `alt` (`liftClasses` in `mdx-components.tsx`, Parker, 2026-12-06). `class:gridSize` keeps a photo alone in its
+  paragraph at a photo grid's size, as for a screenshot: ``![`class:gridSize` The installer's first step](@/...)``.
+  The tag goes in backticks, which leave only its text in the `alt`, and which LTeX+ skips, since it would take the
+  tag for a misspelling and for a sentence that doesn't start with a capital. A class that isn't one of
+  `IMAGE_CLASSES`, likelier a typo than not, fails the build.
   `rehype-mdx-import-media` (named by string in `next.config.ts`, since Turbopack can't take a function) makes each path
   a static import, as written (`resolve: false`, which keeps it from putting `./` before an alias), which carries the
   file's size and a blurred placeholder, and `mdx-components.tsx` draws it with next/image at its own aspect ratio,

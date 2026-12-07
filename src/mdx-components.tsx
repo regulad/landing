@@ -37,6 +37,33 @@ function isStaticImport(src: unknown): src is StaticImageData {
     return typeof src === "object" && src !== null && "src" in src && "width" in src && "height" in src;
 }
 
+/**
+ * The classes an image in content may be given, each by a tag in its alt text, such as
+ * `![class:gridSize The installer's first step](@/assets/...)`, which is lifted out of it (Parker,
+ * 2026-12-06): `gridSize` draws a photo alone in its paragraph at a photo grid's size, PHOTO_HEIGHT
+ * tall, rather than across the column, as for a screenshot.
+ */
+const IMAGE_CLASSES: ReadonlySet<string> = new Set(["gridSize"]);
+
+/** A `class:` tag in alt text, and the whitespace around it, which goes with it. */
+const CLASS_TAG = /\s*(?<!\S)class:(\S*)\s*/g;
+
+/**
+ * `written`, an image's alt text, without its classes' tags and trimmed, and the classes. A class
+ * that isn't one of IMAGE_CLASSES, likelier a typo than not, throws, which fails the build.
+ */
+function liftClasses(written: string): { alt: string, classes: ReadonlySet<string> } {
+    const classes = new Set<string>();
+    const alt = written.replace(CLASS_TAG, (_tag, name: string) => {
+        if (!IMAGE_CLASSES.has(name)) {
+            throw new Error(`The alt text "${written}" gives the image a class there isn't, "${name}": ${[...IMAGE_CLASSES].join(", ")} are`);
+        }
+        classes.add(name);
+        return " ";
+    });
+    return { alt: alt.trim(), classes };
+}
+
 /** What an image in content is given: an <img>'s props, and what the MDX plugins and ContentParagraph add. */
 type ContentImageProps = Omit<ComponentProps<"img">, "src"> & {
     src?: string | StaticImageData,
@@ -53,7 +80,7 @@ type ContentImageProps = Omit<ComponentProps<"img">, "src"> & {
  * srcset, which needs no script. In a photo grid it's PHOTO_HEIGHT tall; alone in its paragraph,
  * `alone`, it's drawn across the column, as wide as the column is at its widest or as the photo is,
  * whichever is less, and narrower with the column, but never taller than the window (Parker,
- * 2026-12-06). Its width and height attributes are the size it's drawn at, at most, which the play
+ * 2026-12-06), unless its alt text gives it the class `gridSize` (IMAGE_CLASSES). Its width and height attributes are the size it's drawn at, at most, which the play
  * side's load over the modem counts its bytes for (downloads() in modemLine.ts). An image at a URL,
  * with no size to give next/image, is a plain <img>, and so is a Mermaid diagram, a data URL that
  * comes with its size (src/lib/rehypeMermaid.ts), which the modem counts its bytes for too; either
@@ -71,7 +98,9 @@ type ContentImageProps = Omit<ComponentProps<"img">, "src"> & {
  * at a URL at that URL; and a diagram at its own URL, its `diagram` prop (rehypeMermaid.ts), since
  * no browser opens its data URL as a page.
  */
-function ContentImage({ src, alt = "", title, photo, diagram, alone = false, width, height }: ContentImageProps) {
+function ContentImage({ src, alt: written = "", title, photo, diagram, alone: inParagraph = false, width, height }: ContentImageProps) {
+    const { alt, classes } = liftClasses(written);
+    const alone = inParagraph && !classes.has("gridSize");
     const tip = title ?? (photo === undefined ? undefined : tooltip(readSidecar(photo)));
     // Never wider than the column, as a wide diagram or a photo alone may be.
     const className = `h-auto max-w-full ${tip ? "tooltip-span" : ""}`.trim();
