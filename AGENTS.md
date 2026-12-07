@@ -115,6 +115,46 @@ from `master`. [README.md](README.md) covers running it.
   starts the bar inside the navigation's React transition. Other links don't show it.
 - A prefetched page commits in the same render as the click, so the bar paints only when something is loading.
 
+## The play side's mosaic
+
+- A navigation from one play page to another goes through a mosaic, as a Super Nintendo game's does between scenes
+  (`src/components/ui/mosaic/`, whose header gives the details; Parker, 2026-12-07): the page below its header (the
+  navigation and the rule under it) breaks into blocks that grow for `IN_SECONDS`, the navigation happens, and the new
+  page's blocks shrink for `OUT_SECONDS`, while the header stays as it is. Each block takes the color of its top-left
+  pixel, as the console's mosaic does, with no blur, so text and rules drop out as the blocks grow. It replaced a circle that grew from the cursor to uncover a blurred mosaic, which replaced the 56k modem
+  load, which Parker found too slow, and feared would read as the site being slow.
+- Only a navigation that changes the play page's address, its path or its query, goes through it. A document's load or
+  reload, an arrival through the clapboard, and the 404 (above) mount the play layout afresh and show the page at
+  once, and a fragment link keeps the address. A visitor who prefers reduced motion gets every page at once.
+<!-- LTeX: rules-=EN_A_VS_AN -->
+- A link's click or a form's submission that would navigate is held while the blocks grow: a listener on the document,
+  in the capture phase, cancels it and stops it before it reaches Next.js's `<Link>` or `<Form>`, and replays it once
+  they're grown, by `click()` or `requestSubmit()`, so that each navigates as it would have. Canceling it alone
+  doesn't stop a `<Form>`, which checks `defaultPrevented` only when it's given an `onSubmit` of its own (`form.js`,
+  Next.js 16.4.6). The replay is on a timer rather than at the animation's end, since a hidden tab draws no frames: a
+  click and a switch to another tab left the navigation held (Firefox 160, 2026-12-07). The blocks stay grown until
+  the new address commits, so a page that's still loading waits behind them, and a navigation that isn't held, such
+  as Back, starts at the grown blocks.
+  <!-- LTeX: rules#=EN_A_VS_AN -->
+- The page is drawn through an SVG filter (`filter: url()`), one for each of the `LEVELS` block sizes, and each frame
+  switches to its level's: changing one filter's attributes each frame took 11 ms a frame in Chrome. A view
+  transition's snapshots would have held the page without holding the navigation, but Chrome 158 doesn't apply an SVG
+  filter to a view transition's pseudo-elements, though it applies `blur()`.
+- At a density such as 1.75, a block isn't a whole number of device pixels, and browsers round its sizes differently. A
+  dot a CSS pixel wide, which picks each block's pixel, left the blocks overlapping by a hairline in Chrome 158 and
+  Firefox 160, and one half as wide (`DOT`) left Firefox's short of each other by a device pixel. So each filter
+  draws its blocks over themselves moved a pixel down and right, which fills a gap from the block before it. On
+  `/play`, 1,307 CSS pixels tall, at 1.75 in Chrome 158 (2026-12-07), switching filters each frame without that filler
+  took no longer than the page without a filter, and with it, a median of 2.9 ms more a frame: 14.9 ms against 12.0,
+  and at the 95th percentile 31.4 against 23.1, on a machine loaded enough that the page without a filter took about
+  twice the display's 5.6 ms.
+- Chrome 158 and Firefox 160 draw it. Safari's drawing of it is unverified, since Safari can't run on Parker's machine.
+- What's filtered is a wrapper in `#bodySurrogate`, after the header. `classicAddendum.css` makes the body's children
+  but its rules the page's column, and the wrapper's children instead of the wrapper, so that the rule after the page
+  still spans it, in the browser and in the OpenGraph cards alike. While the mosaic runs, its filter makes the wrapper
+  the containing block of a `position: fixed` element inside it, which no play page has. The clapboard is outside it,
+  so it's never filtered.
+
 ## The 404 page
 
 - `src/app/not-found.tsx` is the site's 404, for every URL that matches no page, on either side, and for any

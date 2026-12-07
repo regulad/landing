@@ -13,6 +13,7 @@ import "./xpCursors.css";
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
 import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
+import { Mosaic } from "@/components/ui/mosaic/mosaic";
 import { SearchBox, SearchQueryProvider } from "@/components/ui/searchBox/searchBox";
 import { footerLines, webzoneName } from "@/constants";
 
@@ -70,15 +71,18 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                                 </div>
                             </nav>
                             <hr />
-                            {children}
-                            <hr />
-                            {/* Left out of the search index, which takes a page's own text (src/lib/searchAdapter.ts):
-                                Pagefind leaves out a <nav> or <footer> by itself, but these lines are neither. */}
-                            {footerLines.map((line, index) => (
-                                <p key={index} data-pagefind-ignore>
-                                    <FooterLine segments={line} />
-                                </p>
-                            ))}
+                            {/* Below the header, navigating between play pages goes through a mosaic (mosaic.tsx). */}
+                            <Mosaic>
+                                {children}
+                                <hr />
+                                {/* Left out of the search index, which takes a page's own text (src/lib/searchAdapter.ts):
+                                    Pagefind leaves out a <nav> or <footer> by itself, but these lines are neither. */}
+                                {footerLines.map((line, index) => (
+                                    <p key={index} data-pagefind-ignore>
+                                        <FooterLine segments={line} />
+                                    </p>
+                                ))}
+                            </Mosaic>
                         </div>
                     </div>
                 </main>

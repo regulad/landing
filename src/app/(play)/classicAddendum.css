@@ -65,8 +65,11 @@ body:has(#htmlSurrogate) {
    to lg's in a window of xl's, and stays lg's width beyond. The slope, (lg − sm) / (xl − sm), divides a length by a
    length, which CSS's typed arithmetic allows (Chrome 140, Safari 26, Firefox 158), and so does Takumi, which draws
    the OpenGraph cards; a browser without it leaves the column filling the window. Two IDs, to outrank classic.css's
-   !important margins on p, h1, ul and the rest, whose left and right this replaces. */
-#htmlSurrogate #bodySurrogate > :not(hr) {
+   !important margins on p, h1, ul and the rest, whose left and right this replaces. The body's part below its header
+   is in the mosaic's wrapper (mosaic.tsx), whose children take the column in its place, so that the rule after the
+   page spans it still. */
+#htmlSurrogate #bodySurrogate > :not(hr):not([data-mosaic]),
+#htmlSurrogate #bodySurrogate > [data-mosaic] > :not(hr) {
     max-width: clamp(
         --theme(--breakpoint-sm),
         --theme(--breakpoint-sm) + (100vw - --theme(--breakpoint-sm)) *
