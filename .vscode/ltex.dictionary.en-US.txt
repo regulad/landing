@@ -40,6 +40,7 @@ mcp
 mozjpeg
 NCSU
 OffscreenCanvas
+OpenClockInject
 Pagefind
 postcss
 prerendered
@@ -69,6 +70,7 @@ vCPU
 vCPUs
 Vercel
 VMAF
+vMix
 Wahle
 webring
 webzone
