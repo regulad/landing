@@ -118,24 +118,21 @@ from `master`. [README.md](README.md) covers running it.
 ## The play side's 56k loads
 
 - A play-side page loads like a page over a 56k modem did (`src/components/ui/modemLoad/`: `modemLine.ts` models the
-  load, and its header comment gives the details; `modemLoad.tsx` shows it in the browser), however it loads but
-  through the clapboard: navigating between the play side's pages, and the document's own load, a first visit or a
-  reload (Parker, 2026-11-29). The clapboard is the only way between the sides. `ModemLoad` renders `#bodySurrogate`;
-  the page is blanked in a layout effect, before it's painted, and its nodes appear in document order as their bytes
-  arrive at `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`): an element once its start tag
-  has, text once all of it has. The head counts from the link's click or the form's submission, such as the search box's,
-  or from the start of the document's request,
-  so the time the load really takes is spent within it, rather than added: it's a minimum. A load that takes longer
-  than the head (`HEAD_MS`) starts on the body at once, from its start, so a slow hydration doesn't swallow it. Once
-  the next node is below the viewport, the rest snaps in; a resize, a scroll the visitor makes, its having played for
-  4 s (`LONGEST_LOAD_MS`, Parker, 2026-11-29), or the clapboard's tile transition starting ends it at once.
-- The browser paints the server's page before any script runs, so as the document loads, `#bodySurrogate` carries
-  `data-modem-waiting` (`WAITING_ATTRIBUTE`), which `modemLoad.css` hides it by, until React has hydrated it and
-  started its load. React renders the attribute only with the server's snapshot of a `useSyncExternalStore`, which it
-  takes only while hydrating, so a page mounting client-side never has it. The rule applies only under
-  `(scripting: enabled)` and without reduced motion, so a page no script will load stays shown; Takumi matches neither,
-  so the OpenGraph cards draw the page whole. `StrictMode` runs a mount's effects twice in development, so `ModemLoad`
-  tells its mount from a navigation by the path it mounted on, not the last path it showed.
+  load, and its header comment gives the details; `modemLoad.tsx` shows it in the browser) when the visitor navigates
+  to it from another of the play side's pages, as a flourish between them (Parker, 2026-12-07). `ModemLoad` renders
+  `#bodySurrogate`; the page is blanked in a layout effect, before it's painted, and its nodes appear in document order
+  as their bytes arrive at `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`): an element once
+  its start tag has, text once all of it has. The head counts from the link's click or the form's submission, such as
+  the search box's, so the time the navigation really takes is spent within it, rather than added: it's a minimum. A
+  navigation that takes longer than the head (`HEAD_MS`) starts on the body at once, from its start. Once the next node
+  is below the viewport, the rest snaps in; a resize, a scroll the visitor makes, its having played for 4 s
+  (`LONGEST_LOAD_MS`, Parker, 2026-11-29), or the clapboard's tile transition starting ends it at once.
+- It never runs as `ModemLoad` mounts, only when the path changes under it. The document's own load, a first visit or
+  a reload, shows the page as the server sent it (Parker, 2026-12-07). An arrival through the clapboard, the only way
+  between the sides, has its tile transition reveal the page instead. Until 2026-12-07 the document's
+  load ran it too, from the start of the document's request, with the server's page hidden until React had hydrated
+  it. `StrictMode` runs a mount's effects twice in development, so `ModemLoad` tells its mount from a navigation by the
+  path it mounted on, not the last path it showed.
 <!-- LTeX: rules-=EN_REPEATEDWORDS -->
 - Images download as Netscape's did, each from the moment its tag arrives, sharing the line evenly with the HTML and with
   each other, so text slows while they come in. There's no connection limit, though Netscape's was 4. Whatever its real
@@ -151,12 +148,11 @@ from `master`. [README.md](README.md) covers running it.
   at once over its blank, as a page the server worked out did. The body is hidden meanwhile (`data-modem-held`), with
   the busy cursor, and the time it's held is spent within the head, which counts from the click or the submission all
   the same. A page held for `LONGEST_LOAD_MS` starts its load anyway. A hold is taken in a layout effect, which runs
-  before `ModemLoad`'s own, its parent's. So a component that mounts only after the page hydrates would hold too late,
-  such as one in a Suspense boundary the build rendered as its fallback, and the hold goes outside the boundary
-  (`SearchHold`).
-- It doesn't run on arriving through the clapboard (`ModemLoad` mounts client-side then, which as the document loads
-  it never does), or for a visitor who prefers reduced motion. While it runs, `<html>` carries `data-modem`, which
-  gives the busy cursor.
+  before `ModemLoad`'s own, its parent's. So a component that mounts after the page does, such as one in a Suspense
+  boundary showing its fallback, would hold too late, and the hold goes outside the boundary (`SearchHold`). A page the
+  load doesn't run for, as the document loads, shows as it is, its holds ignored.
+- It doesn't run for a visitor who prefers reduced motion. While it runs, `<html>` carries `data-modem`, which gives
+  the busy cursor.
 
 ## The 404 page
 
@@ -169,10 +165,10 @@ from `master`. [README.md](README.md) covers running it.
   starts to depend on, such as `params` or segment config, doesn't reach the 404 that way.
 - A visitor on the work side who follows a broken link or mistypes an address reaches it without the clapboard, the one
   way onto the play side that doesn't go through it.
-- It loads over the modem as the document loads. Navigating between it and a play page mounts the play layout afresh,
-  since the root's not-found sits in a different tree from `(play)`'s pages, so `ModemLoad` mounts client-side and skips
-  the load, as it does for the clapboard's arrival. A catch-all in `(play)` that calls `notFound()` would keep the
-  layout mounted, but would render each unmatched URL on request, rather than serving the 404 Next.js prerenders.
+- Navigating between it and a play page doesn't load over the modem: the root's not-found sits in a different tree
+  from `(play)`'s pages, so the play layout mounts afresh, and `ModemLoad` loads nothing as it mounts, as for the
+  document's load and the clapboard's arrival. A catch-all in `(play)` that calls `notFound()` would keep the layout
+  mounted, but would render each unmatched URL on request, rather than serving the 404 Next.js prerenders.
 
 ## Content
 

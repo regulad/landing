@@ -18,9 +18,9 @@ const SettledContext = createContext<() => void>(() => {});
 
 /**
  * Holds /search's load over the modem (useModemHold, modemLoad.tsx) until its results are in, which
- * SearchResults tells it. It's apart from them, outside their Suspense boundary: they read the URL's
- * query, so the build prerenders the boundary's fallback, and a browser loading the document renders
- * them only once the page has hydrated, by when the load would have started without them.
+ * SearchResults tells it. It's apart from them, outside their Suspense boundary, which they're in
+ * since they read the URL's query: a hold taken inside the boundary while it shows its fallback
+ * would come after the load had started without them.
  */
 export function SearchHold({ children }: Readonly<{ children: ReactNode }>) {
     const [settled, setSettled] = useState(false);

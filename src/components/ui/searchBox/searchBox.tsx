@@ -50,8 +50,7 @@ export function SearchQueryProvider({ children }: Readonly<{ children: ReactNode
 /**
  * Shows `query` in the search box while the component calling it is mounted, as /search does its
  * own, which the box can't read from the URL: reading it would take its every page's box out of the
- * prerendered HTML, rendering it in the browser only after the page's load over the modem has
- * started (useModemHold, modemLoad.tsx).
+ * prerendered HTML, rendering it in the browser only once the page has hydrated.
  */
 export function useShowSearchQuery(query: string): void {
     const { show } = useContext(SearchQueryContext);

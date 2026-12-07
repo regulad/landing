@@ -77,12 +77,6 @@ export const MODEM_ATTRIBUTE = "data-modem";
 /** Set on each element yet to arrive, which modemLoad.css hides it by. */
 export const PENDING_ATTRIBUTE = "data-modem-pending";
 /**
- * Set on the play side's body as the server sends it, until React has hydrated it, which
- * modemLoad.css hides it by, so that the page doesn't show whole before the document's own load
- * over the modem starts (modemLoad.tsx).
- */
-export const WAITING_ATTRIBUTE = "data-modem-waiting";
-/**
  * Set on the play side's body while a page holds its load until what it shows is in
  * (useModemHold, modemLoad.tsx), which modemLoad.css hides it by.
  */
