@@ -190,6 +190,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   Parker's old blog (regulad.github.io/old-blog) drew a post's title so, and its date in an `<h6>` under it; the
   update is a heading smaller than the writing, which takes an `<h5>` so that it can be. Days are drawn in the old
   blog's format, `6 December 2026`.
+- A page tagged `placeholder` doesn't exist when `NODE_ENV` is `production`, as under `next build`, a preview
+  deployment's included, and `next start`: `contentPaths` leaves it out, so it has no route, navigation link, sitemap
+  entry or diagram, and its address is a 404 (Parker, 2026-12-07). Under `next dev` it's a page like any other. Its
+  file is still compiled, so its photos are still emitted with the build's other media.
 - A page's metadata is an article's (`generateMetadata` in `src/app/(play)/c/[...path]/page.tsx`), with as much of
   OpenGraph's data as the frontmatter fills (Parker, 2026-12-06): its `description`, which is optional, and without
   which the page takes the site's (`siteDescription`); its tags as `keywords` and `article:tag`; its days as

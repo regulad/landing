@@ -16,7 +16,7 @@ import { PAIRS } from "@/lib/pairs";
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const content = await Promise.all(
-        contentPaths().map(async (path) => {
+        (await contentPaths()).map(async (path) => {
             const metadata = (await loadContent(path)).metadata;
             const lastModified = metadata["updated-date"] ?? metadata["written-date"];
             return { href: contentHref(path), ...(lastModified != null && { lastModified }) };

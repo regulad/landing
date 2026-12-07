@@ -11,8 +11,8 @@ type Props = Readonly<{ params: Promise<{ path: string[] }> }>;
 // Every page is prerendered; any other path under /c/ is a 404.
 export const dynamicParams = false;
 
-export function generateStaticParams(): { path: string[] }[] {
-    return contentPaths().map((path) => ({ path }));
+export async function generateStaticParams(): Promise<{ path: string[] }[]> {
+    return (await contentPaths()).map((path) => ({ path }));
 }
 
 /**

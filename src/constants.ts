@@ -251,6 +251,7 @@ export const tags = [
   "network-engineering",
   "homelabbing",
   "blog",
+  // A page with it doesn't exist when NODE_ENV is production (contentPaths, src/lib/content.ts).
   "placeholder",
 ] as const;
 

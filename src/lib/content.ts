@@ -103,12 +103,24 @@ function importContent(path: readonly string[]): Promise<ContentFile> {
     return import(`../../content/${path.join("/")}.mdx`);
 }
 
-/** Every page's path under content/, without its .mdx, such as ["nav", "gallery"]. content/index.mdx is /play's. */
-export function contentPaths(): string[][] {
-    return readdirSync(CONTENT, { recursive: true, withFileTypes: true })
+/**
+ * Whether the pages tagged `placeholder` exist: not when NODE_ENV is production, as under `next build` and
+ * `next start`, a preview deployment's included, but otherwise, as under `next dev` (Parker, 2026-12-07).
+ */
+const PLACEHOLDERS_EXIST = process.env.NODE_ENV !== "production";
+
+/**
+ * Every page's path under content/, without its .mdx, such as ["nav", "gallery"], but for the pages tagged
+ * `placeholder` when NODE_ENV is production (PLACEHOLDERS_EXIST). content/index.mdx is /play's, and isn't one.
+ */
+export async function contentPaths(): Promise<string[][]> {
+    const paths = readdirSync(CONTENT, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile() && entry.name.endsWith(".mdx"))
         .map((entry) => relative(CONTENT, join(entry.parentPath, entry.name)).slice(0, -".mdx".length).split(sep))
         .filter((path) => path.join("/") !== "index");
+    if (PLACEHOLDERS_EXIST) return paths;
+    const placeholder = await Promise.all(paths.map(async (path) => (await loadContent(path)).metadata.tags?.includes("placeholder")));
+    return paths.filter((_, index) => !placeholder[index]);
 }
 
 /** The address of the page at `path` (contentPaths): /c/ and its path under content/. */
@@ -129,14 +141,14 @@ export async function loadContent(path: readonly string[]): Promise<{ Content: M
 
 /** Every Mermaid diagram in content/, as SVG, by the name it's served at (src/app/(play)/diagram/[file]/route.ts). */
 export async function contentDiagrams(): Promise<Map<string, string>> {
-    const files = await Promise.all([["index"], ...contentPaths()].map(importContent));
+    const files = await Promise.all([["index"], ...(await contentPaths())].map(importContent));
     return new Map(files.flatMap((file) => Object.entries(file.diagrams ?? {})));
 }
 
 /** The play side's navigation: a link to each page directly in content/nav/, in order. */
 export async function navLinks(): Promise<{ href: string; title: string }[]> {
     const links = await Promise.all(
-        contentPaths()
+        (await contentPaths())
             .filter((path) => path.length === 2 && path[0] === "nav")
             .map(async (path) => ({ href: contentHref(path), ...(await loadContent(path)).metadata })),
     );
