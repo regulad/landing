@@ -1,0 +1,329 @@
+---
+title: dl30rock
+tags:
+  - deadlock
+  - broadcast-engineering
+  - hackathon
+  - media
+  - network-engineering
+  - homelabbing
+  - blog
+written-date: 2026-12-06
+description: Solving a broadcast engineering problem for the esports broadcaster Deadlock Night Shift
+---
+
+Much like our very own *Big Apple*, the [*Cursed Apple*](https://www.playdeadlock.com/cityneversleeps) too has a burgeoning television scene. And, just like the networks of yore, the broadcaster [*Deadlock Night Shift*](https://dlns.gg/) has encountered friction in its pipeline. In circumstances like these, it's time for some good old-fashioned broadcast engineering.
+
+This blog entry documents my experience and work as a solo participant in the DLNS Hackathon.
+
+## Table of Contents
+
+## Introduction
+
+When I heard that [*Deadlock Night Shift* was holding a hackathon with a $2,500 prize pool](https://hackathon.dlns.gg/), I dropped almost everything to participate! (I couldn't drop my PQ crypto adoption on my homelab, though... I'll be writing an article about my experience with that affair soon)
+
+This hackathon didn't have a particular prompt besides "Deadlock Night Shift"; indeed, all direction for projects was given in the summary of the event, which read
+
+> We're looking for projects that can enhance our show & tournaments. Whether on-stream or off, a stat tracker, Discord bot or game mod, building solo or with a group, anything that might make Night Shift more fun to watch and engage with.
+
+It's been a while since I've held a broadcast engineering position, so it shouldn't be surprising that I've been itching to do some real-time media programming work. I quickly joined their [Discord server](https://discordapp.com/invite/dlns) and began asking about their media pipeline, and any issues therein.
+
+After talking to [`@lotu`](discord://-/users/188918216008007680) and [`@person839`](discord://-/users/511703206796197890) (replay operator) on the DLNS server, I was able to piece together a working mental model of their workflow. Here's what it looks like:
+
+```mermaid
+flowchart TD
+    Valve[(fab:fa-steam Valve's Match Servers)] dlLinkA@-.-> DeadlockA
+    Valve dlLinkB@-.-> DeadlockB
+    Valve dlLinkC@-.-> DeadlockC
+
+    subgraph ComputerA[fas:fa-computer Observer A's PC]
+        DeadlockA(fab:fa-square-steam Observer A's Deadlock) capA@==>|Display Capture\n1080p60| ObserverA[fab:fa-obs-studio Observer A's OBS]
+        DeadlockA -->|Memory Reading\nSteam HTTP Cache Walking| DeadlockCompanionA>Deadlock API Ingest]
+    end
+
+    subgraph ComputerB[fas:fa-computer Observer B's PC]
+        DeadlockB(fab:fa-square-steam Observer B's Deadlock) capB@==>|Display Capture\n1080p60| ObserverB[fab:fa-obs-studio Observer B's OBS]
+        DeadlockB -->|Memory Reading\nSteam HTTP Cache Walking| DeadlockCompanionB>Deadlock API Ingest]
+    end
+
+    subgraph ComputerC[fas:fa-computer Observer C's PC]
+        DeadlockC(fab:fa-square-steam Observer C's Deadlock) capC@==>|Display Capture\n1080p60| ObserverC[fab:fa-obs-studio Observer C's OBS]
+        DeadlockC -->|Memory Reading\nSteam HTTP Cache Walking|DeadlockCompanionC>Deadlock API Ingest]
+    end
+
+    ObserverA srtIngestA@-.->|#quot;observerA#quot;\nUnencrypted SRT| srtrelay
+    ObserverB srtIngestB@-..->|#quot;observerB#quot;\nUnencrypted SRT| srtrelay
+    ObserverC srtIngestC@-...->|#quot;observerC#quot;\nUnencrypted SRT| srtrelay
+
+    DeadlockCompanionA -.->|HTTP| dataagg
+    DeadlockCompanionB -.->|HTTP| dataagg
+    DeadlockCompanionC -.->|HTTP| dataagg
+
+    subgraph Backend[fas:fa-server DLNS Backend]
+        srtrelay{{c3voc srtrelay}}
+    end
+
+    dataagg{{deadlock-api.com}}
+
+    subgraph ReplayOperator[fas:fa-computer Replay Operator's PC]
+        ReplayOp(fa:fa-table-cells Replay Operator's vMix)
+    end
+
+    srtrelay -.->|#quot;observerA#quot;\nUnencrypted SRT| ReplayOp
+    srtrelay -.->|#quot;observerB#quot;\nUnencrypted SRT| ReplayOp
+    srtrelay -.->|#quot;observerC#quot;\nUnencrypted SRT| ReplayOp
+    ReplayOp -.-> TD
+
+    srtrelay -.->|#quot;observerA#quot;\nUnencrypted SRT| TD
+    srtrelay -.->|#quot;observerB#quot;\nUnencrypted SRT| TD
+    srtrelay -.->|#quot;observerC#quot;\nUnencrypted SRT| TD
+
+    dataagg -.->|HTTP| BrowserSources
+
+    subgraph TDgraph[fas:fa-computer Technical Director's PC]
+        TD(fab:fa-obs-studio Technical Director's OBS)
+        BrowserSources>HTML5 Graphics]
+        BrowserSources ==>|fab:fa-obs-studio OBS Browser Source| TD
+    end
+
+    TD --> restream[/Restreamer\]
+    restream -.->|RTMP, RTMPS, HLS, or DASH| youtube([fab:fa-youtube YouTube's CDN])
+    restream -.->|RTMP, RTMPS, or WHIP| twitch([fab:fa-twitch Twitch's CDN])
+```
+
+> The [`srtrelay`](https://github.com/voc/srtrelay) is a one-to-many hub: media comes in with a given `streamid`, and can then be pulled down by any number of clients provided they request the same `streamid`.
+
+> All dashed lines are links over the network. Thick links are dedicated serial interfaces, while thin links are shared mediums (like a LAN).
+
+> I didn't include things like crew intercom on this flowchart. While tools like those are important for a production, they don't directly affect the product the viewer sees, and are more-or-less interchangeable between equivalent products.
+
+> I also didn't include audio nor talent, but those are also definitely critical to a production.
+
+> I didn't inquire about the link between the Replay Operator and the TD. It could be a direct RTMP or SRT stream, or it could go back through the relay. I've depicted it here as a direct link for simplicity's sake.
+
+> Similarly, I didn't inquire about their uplink downstream of the TD's switching. They broadcast on both YouTube and Twitch, so I have a generic restreamer node on the graph that could represent one of many options for getting a stream to multiple platforms.
+
+> Finally, I was also told that some live match data was collected beyond that which is available on https://deadlock-api.com, but was not told anything more. Fortunately, my plan didn't need it.
+
+Complicated, right? No, not *too* complicated. Most of the large logical blocks of the workflow match what I've encountered on other productions. For comparison, I previously had worked on ESPN+ productions at NCSU's OIT as a camera operator and director-in-training. There, our workflow looked like this:
+
+```mermaid
+flowchart LR
+    DeadlockA(fa:fa-video Cam 1) ==>|SDI\n1080p59.97| TD
+    DeadlockB(fa:fa-video Cam 2) ==>|SDI\n1080p59.97| TD
+    DeadlockC(fa:fa-video Cam 3) ==>|SDI\n1080p59.97| TD
+    DeadlockD(fa:fa-video Cam 4) ==>|SDI\n1080p59.97| TD
+    DeadlockE(fa:fa-video Cam 5) ==>|SDI\n1080p59.97| TD
+    PTZ(fa:fa-video fa:fa-robot PTZ) <-->|NDI via 1GBaseT\n1080p59.97| TD
+
+    subgraph Effects[fas:fa-computer Effects PC]
+        OCR(Scoreboard OCR Laptop)
+    end
+
+    subgraph TDgraph[fas:fa-computer Primary PC]
+        OCR ==>|Thunderbolt SDI Capture Card| TD
+        TD(fa:fa-table-cells vMix)
+    end
+
+    TD ==>|SDI| restream[/Haivision Makito\]
+
+    restream -.->|Encrypted SRT| espn([fa:fa-football ESPN's CDN])
+```
+
+> vMix drove two monitors: one for the TD, one for the Replay Op. Both had their own set of control planes; they were effectively two completely separate stations.
+
+A workflow like that is basically the minimum viable product for a live sports broadcast in the contemporary era. Viewers expect replays, overlays, and live stats on their content. We used a second computer to run the scoreboard OCR, draw an overlay, and then draw it over the SDI output. vMix is an all-in-one piece of software: it can do basically everything needed for a production: audio, compositing, recording, and effects. It's used all across the industry, but, it carries a massive per-computer license fee.
+
+Major differences include:
+
+- Cameras and camera operators are exchanged for games and game operators
+- Primary feeds are received by the TD and replay op over the internet
+    - **Round-trip latency between any source and a switch is not guaranteed to be stable**
+    - **Round-trip latency of one source to a switch may not be the same as the round-trip latency between another source and a switch**
+- OBS is used to do final compositing in lieu of vMix (vMix is still doing replays, though)
+
+From watching the stream, it was also evident that:
+
+- In some cases, instant replays and bugs can take time to cue up
+- Different observer views can be temporally mismatched
+
+The DNLS stack appears to have been driven by what was available: [OBS](https://obsproject.com/) is free, and most streamers are either familiar with it or a derivative thereof. OBS is FOSS: it can be used for free in commercial productions. [While instant replays do appear to be supported in newer versions of OBS](https://obsproject.com/forum/resources/how-to-setup-instant-replay-in-obs-studio.613/), it came as no surprise to me that DLNS had vMix on-deck for replay ops, as it's the de facto industry standard. Indeed, `person839`, the replay operator I spoke to, also has experience working in sports broadcasting. OBS's instant replay does not appear to be very well-known among OBS operators, either. (writing this entry was the first time I learned about it)
+
+## Pain Points
+
+With an understanding of the DLNS production in hand, it was time to choose a target to tackle. I thought I could help the replay cuing and stream synchronization by doing the following:
+
+1. Synchronize the clocks of all sources and switches participating in the production
+2. Use the synchronized clocks to timestamp stream sources
+3. Use the timestamped streams TODO
+
+TODO
+
+## Problem #1: Stream Synchronization
+
+Let's return to the TODO
+
+```mermaid
+flowchart TD
+    subgraph ComputerA[fas:fa-computer Observer A's PC]
+        DeadlockA(fab:fa-square-steam Observer A's Deadlock) capA@==>|Display Capture\n1080p60| ObserverA[fab:fa-obs-studio Observer A's OBS]
+    end
+
+    subgraph ComputerB[fas:fa-computer Observer B's PC]
+        DeadlockB(fab:fa-square-steam Observer B's Deadlock) capB@==>|Display Capture\n1080p60| ObserverB[fab:fa-obs-studio Observer B's OBS]
+    end
+
+    subgraph ComputerC[fas:fa-computer Observer C's PC]
+        DeadlockC(fab:fa-square-steam Observer C's Deadlock) capC@==>|Display Capture\n1080p60| ObserverC[fab:fa-obs-studio Observer C's OBS]
+    end
+
+    ObserverA srtIngestA@-.->|#quot;observerA#quot;\nUnencrypted SRT| srtrelay
+    ObserverB srtIngestB@-.->|#quot;observerB#quot;\nUnencrypted SRT| srtrelay
+    ObserverC srtIngestC@-.->|#quot;observerC#quot;\nUnencrypted SRT| srtrelay
+
+    subgraph Backend[fas:fa-server DLNS Backend]
+        srtrelay{{c3voc srtrelay}}
+    end
+
+    subgraph ReplayOperator[fas:fa-computer Replay Operator's PC]
+        ReplayOp(fa:fa-table-cells Replay Operator's vMix)
+    end
+
+    srtrelay replayIngestA@-.->|#quot;observerA#quot;\nUnencrypted SRT| ReplayOp
+    srtrelay replayIngestB@-.->|#quot;observerB#quot;\nUnencrypted SRT| ReplayOp
+    srtrelay replayIngestC@-.->|#quot;observerC#quot;\nUnencrypted SRT| ReplayOp
+
+    srtrelay tdIngestA@-.->|#quot;observerA#quot;\nUnencrypted SRT| TD
+    srtrelay tdIngestB@-.->|#quot;observerB#quot;\nUnencrypted SRT| TD
+    srtrelay tdIngestC@-.->|#quot;observerC#quot;\nUnencrypted SRT| TD
+
+    subgraph TDgraph[fas:fa-computer Technical Director's PC]
+        TD(fab:fa-obs-studio Technical Director's OBS)
+    end
+
+    classDef srtIngestsA stroke:red;
+    classDef srtIngestsB stroke:green;
+    classDef srtIngestsC stroke:blue;
+    classDef replayIngests stroke:yellow;
+    classDef tdIngests stroke:purple;
+
+    class srtIngestA srtIngestsA
+    class srtIngestB srtIngestsB
+    class srtIngestC srtIngestsC
+    class replayIngestA replayIngests
+    class replayIngestB replayIngests
+    class replayIngestC replayIngests
+    class tdIngestA tdIngests
+    class tdIngestB tdIngests
+    class tdIngestC tdIngests
+```
+### Development Hurdles
+
+TODO
+
+### Results
+
+To properly measure the difference our stream-synchronization work made, TODO
+
+#### Control
+
+I set up the control environment as follows:
+
+- Two observer hosts, located in London and Newark respectively
+- Relay hosted in Newark (~4ms mean to other Newark host ~80ms mean to London host)
+- OBS submitting to SRT relay with the default 120ms buffer and default "Network Buffering" setting
+- Our build of `srtrelay`, with the synchronization disabled
+- vMix receiving the feed in Raleigh (~30ms to relay)
+
+Then, I had the two observers join a bot match and hover over me playing Mina. With a screen capture going, I used Rake and measured the frames between the two streams as I received them in Raleigh. I selected Rake because it's an instantaneously cast ability, and it has an after-cast animation that draws a large AOE box that's very obvious frame-to-frame.
+
+![`class:sizeMedium` vMix showing two SRT relay feeds of the same Deadlock match side by side, input 2 in preview and input 1 on program, visibly out of step.](@/assets/9a/9a12e4fc5aafd544e32c1af13477f24a34dd6ad75a91dc08178d837db45c48cd.gif)
+
+> Sync off. Measured to be ~383ms by stepping through frame-wise. The London observer was on Preview (left) and the Newark host was on Program (right). It's possible vMix may render Preview and Program slightly out-of-step, I didn't check.
+
+The ~383ms between the two streams was very noticeable: the entire animation of Rake is \<300ms and TODO
+
+#### Experiment
+
+With the control results in hand, I changed `srtrelay` to enable the synchronization feature I added, and had the observers re-connect to the relay. After restarting vMix, I recorded the following clip:
+
+![`class:sizeMedium` vMix showing the same two SRT relay feeds of the Deadlock match, input 2 in preview and input 1 on program, now nearly in step.](@/assets/09/09e561fa017bd4a3d86f217807b8e3cc52b636cdd6d440b44d9e448d2c205ef1.gif)
+
+> Sync on. Measured to be ~100ms by stepping through frame-wise.
+
+The sync module produced the following log lines:
+
+```
+Dec 06 21:59:04 srtrelay srtrelay[26666]: 2026/12/07 02:59:04 INFO aligned component=timesync stream=london delay=4.002653839s latency=997.346161ms
+Dec 06 21:59:08 srtrelay srtrelay[26666]: 2026/12/07 02:59:08 INFO aligned component=timesync stream=newark delay=4.460510512s latency=539.489488ms
+```
+
+The verdict? A resounding success! TODO
+
+## Problem #2: Replay Clip Annotation
+
+TODO
+
+## Installing
+
+The following section is intended primarily for the judges of the DLNS hackathon and, if the stack is to be adopted, the crew of DLNS.
+
+Be warned, that, if you are reading it as an outsider, it may not be very actionable!
+
+### Observer
+
+`OpenClockInject`, the OBS plugin I wrote to inject the needed MISB ST 0604 timestamps into the outgoing streams, is available as a signed one-click installer.
+
+`OpenClockInject`'s only requirements are OBS 31 or newer, Windows 11, and <span className="tooltip-span" title="processor must support AVX2">a processor made after ~2013</span>.
+
+If you don't have it already, you'll also need the [Visual C++ Redistributable v14 (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-180#latest-supported-redistributable-version).
+
+[Download it here, on the GitHub Releases page of `regulad/OpenClockInject`](https://github.com/regulad/OpenClockInject/releases).
+
+Run the installer, and it'll set everything up as needed to inject accurate timestamps.
+
+![`class:sizeMedium` OpenClockInject installer's Clock step, with "Keep this computer's clock accurate" checked to set Windows Time to high-accuracy sync before installing.](@/assets/7b/7b9945925da36878c8b026fc85b8e211d75cb6e6b798ee85a408d9e72b08d45d.png)
+
+> ***It is vitally important you check this box while installing `OpenClockInject`. It will configure Windows's NTP server to precisely discipline the clock. As before mentioned, accurate timekeeping is critical for the whole stack to work.***
+
+![`class:sizeMedium` OpenClockInject installer's Clock step, with "Keep this computer's clock accurate" grayed out, and the installer notifying the user that the settings are already sufficient.](@/assets/33/335c0b7b369431148b138273b5ed9b2cb04ed2ea8d7455b6917802ad35c46ead.png)
+
+> If your computer's timekeeping settings are already sufficient to keep time accurately, the box will instead be grayed out, and the installer will tell you as much. You can install without worry.
+
+![`class:sizeMedium` OpenClockInject installer's Done step, saying OBS loads the plugin on its next start and then stamps every streamed frame with the computer's time.](@/assets/04/04ff0ee2a1598a8da9270cb3edccab635d3f030765a515b35f750986f9c39426.png)
+
+And, that's it! You don't need to do anything more, but, **you may need to wait up to 15 minutes to let Windows fully synchronize your time with a remote timeserver**. OBS will now inject the MISB ST 0604 timestamps into all AVC/H.264 and HEVC/H.265 streams. You can retain the existing stream profile you had previously setup.
+
+#### Aside: OBS SRT intricacies
+
+At publishing time, OBS will only attempt to send H.264 and H.265 streams down an SRT link. If you have an encoder that outputs media encoded differently than AVC/H.264 or HEVC/H.265 (e.g., AV1, VVC/H.266) it'll change itself to a different encoder. It appears to favor hardware AVC/H.264 encoders.
+
+[comment]: <> "LTeX: rules-=MORFOLOGIK_RULE_EN_US rules-=COMMA_COMPOUND_SENTENCE_2"
+
+![`class:sizeSmall` OBS Stream settings for a Custom srt:// server, with a dialog warning that AMD HW AV1 is unsupported and the encoder will change to AMD HW H.264 (AVC).](@/assets/96/96828b53e14c0319b88a8c31f4e4523a488618940a2a1eb8655ba7aa58549f66.png)
+
+[comment]: <> "LTeX: rules#=MORFOLOGIK_RULE_EN_US rules#=COMMA_COMPOUND_SENTENCE_2"
+
+If your production needs an encoder different from the one OBS sets, be sure to change it back. If you aren't sure: most productions use AVC/H.264. Those that have adopted newer codecs may use HEVC/H.265 instead. Use a hardware encoder unless you have a particular reason to use a software encoder (e.g., it is poorly implemented).
+
+### Sysadmin (`srtrelay`)
+
+At publishing time, the functionality that aligns the incoming streams is still pending inclusion in `c3voc`'s distribution of `srtrelay`.
+
+To move your [existing installation of `srtrelay`](https://github.com/voc/srtrelay) to our TODO
+
+### Technical Director
+
+If `srtrelay` has already been configured, there's nothing more you need to do as a TD! You should immediately notice that all of your incoming SRT streams will be aligned.
+
+### Replay Operator
+
+Just like a TD, you should immediately notice that incoming streams will be aligned. Auto-labelling replay clips requires installation of the separate `30rock` daemon.
+
+TODO
+
+## Conclusion
+
+This was a very fun project to take on!
+
+TODO
