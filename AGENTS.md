@@ -345,6 +345,12 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   following its imports ("Assuming ... has no dependencies"), a module of `src/` that a plugin comes to import joins
   the list. Measured on 2026-12-05, a change to `rehypeMermaid.ts` or to the lockfile invalidated the cache and reached
   the page, and a build with neither reused it, compiling in 7.0 s against 21.6 s.
+- `next dev` can drop a Tailwind class from an edit that lands while Turbopack is running `globals.css`'s PostCSS
+  transform for an earlier one, about 40 ms before it. Turbopack watches the files a transform read only once it
+  returns, a race a TODO in its source admits (`turbopack-node/src/transforms/webpack.rs`, Next.js 16.4.6), so the
+  HTML has the class and the CSS doesn't, until the file is saved again. An edit to a second file 40 ms after a first
+  lost the second file's class every time (2026-12-07), as an agent's edits can. That TODO tracks it, so it has no
+  issue upstream (Parker, 2026-12-07): before taking a missing class for a bug in the code, save its file again.
 - An LTeX+ magic comment in MDX is a link reference definition, `[comment]: <> "LTeX: ..."`, which compiles to nothing,
   so one on its own line beside a photo grid leaves the grid a paragraph of nothing but images (`@mdx-js/mdx` 3.1.1,
   checked 2026-12-05).
@@ -460,12 +466,14 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 
 ## Search
 
+<!-- LTeX: rules-=EN_REPEATEDWORDS -->
 - The site's search is Pagefind's (Parker, 2026-12-07). The site's deployment adapter (`src/lib/searchAdapter.ts`,
   `adapterPath` in `next.config.ts`) indexes the sitemap's pages as `next build` completes, from the HTML Next.js
   hands its `onBuildComplete` for each page it prerendered, each at its path, and writes the index to
   `public/pagefind/`, which is gitignored. In the browser, Pagefind searches it with
   WebAssembly in a Web Worker of its own, fetching only the parts of the index a query needs, and nothing third-party
   is involved. `next dev` has no index until a build writes one.
+  <!-- LTeX: rules#=EN_REPEATEDWORDS -->
 - Searching is the play side's (Parker, 2026-12-07): a search box in its navigation's right-hand block, where Windows'
   hourglass once was (`src/components/ui/searchBox/`), which goes to `/search?q=...`, a page of its own
   (`src/app/(play)/search/`). The box is Next.js's `<Form>`, so it navigates client-side, prefetching `/search` once
