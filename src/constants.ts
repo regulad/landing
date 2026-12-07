@@ -251,6 +251,7 @@ export const tags = [
   "network-engineering",
   "homelabbing",
   "blog",
+  "placeholder",
 ] as const;
 
 export type Tag = (typeof tags)[number];
