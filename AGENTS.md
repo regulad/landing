@@ -786,6 +786,18 @@ the pages, and the clapboard hides on any page without a counterpart.
 - `src/instrumentation.ts` and `src/instrumentation-client.ts` stay in `src/`, next to `src/app/`: Next.js production
   builds don't pick up instrumentation from other folders.
 
+## Prose and the `drafting` branch
+
+- The site's prose is Parker's, and an agent doesn't write it (Parker, 2026-12-07): not a page in `content/`, a passage
+  of one, or the text the code draws, such as `src/constants.ts`'s. An agent may make an edit to prose that Parker
+  spells out, such as a word he names, and may add LTeX+'s magic comments. A photo's alt text, which
+  `scripts/altText.ts` writes (The photo-paste extension), is the one exception.
+- Parker writes prose on the `drafting` branch, which the main checkout has checked out while he does (Parker,
+  2026-12-07). A commit an agent makes on `drafting` that isn't prose, a tooling commit, such as a change to the code,
+  the configuration or this file, is cherry-picked onto `master` too, so that `master` has it without the draft. The
+  cherry-pick is made in a worktree of `master`, since checking `master` out in the main checkout would take the draft
+  out from under him.
+
 ## Commits
 
 <!-- LTeX: rules-=EN_UNPAIRED_QUOTES -->
