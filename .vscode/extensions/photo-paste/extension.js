@@ -3,7 +3,8 @@
 /**
  * The photo-paste extension (AGENTS.md, "The photo-paste extension"): a photo pasted or dropped into MDX is filed in the
  * photo store (src/lib/photoStore.ts) by scripts/importPhotos.ts, and linked where it lands, as `![](@/assets/...)`,
- * with the cursor in its empty alt text. Several make a photo grid, one to a line, and Tab moves between their alt texts.
+ * with the cursor in its empty alt text. Several make a photo grid, one to a line, each tagged `class:sizeSmall` so that
+ * they share a row, and Tab moves between their alt texts.
  * Claude then writes each one's alt text (scripts/altText.ts), which goes in a few seconds later, unless one's been
  * written there by then.
  *
@@ -134,8 +135,20 @@ async function filePictures(root, pictures) {
 }
 
 /**
+ * What an alt text starts with when `count` photos are pasted or dropped together: for several, the tag that draws each
+ * at a photo grid's small size, so that they share a row (Parker, 2026-12-06), which src/mdx-components.tsx lifts out
+ * of the alt text, and which it would fail the build over if it named no size there is (SIZE_HEIGHTS). A photo alone
+ * is drawn across the column, with no tag.
+ *
+ * @param {number} count
+ */
+function altPrefix(count) {
+    return count > 1 ? "`class:sizeSmall` " : "";
+}
+
+/**
  * The Markdown that links `paths`, one to a line, so that several are a photo grid, with a tab stop in each one's alt
- * text.
+ * text, after its tag (altPrefix).
  *
  * @param {string[]} paths
  */
@@ -143,7 +156,7 @@ function links(paths) {
     const snippet = new vscode.SnippetString();
     paths.forEach((path, index) => {
         if (index) snippet.appendText("\n");
-        snippet.appendText("![").appendTabstop().appendText(`](${path})`);
+        snippet.appendText(`![${altPrefix(paths.length)}`).appendTabstop().appendText(`](${path})`);
     });
     return snippet;
 }
@@ -161,7 +174,8 @@ function links(paths) {
  */
 async function writeAltTexts(root, document, range, paths) {
     const text = document.getText();
-    const inserted = paths.map((path) => `![](${path})`);
+    const prefix = altPrefix(paths.length);
+    const inserted = paths.map((path) => `![${prefix}](${path})`);
     const page = text.slice(0, document.offsetAt(range.start)) + inserted.join("\n")
         + text.slice(document.offsetAt(range.end));
     try {
@@ -174,7 +188,7 @@ async function writeAltTexts(root, document, range, paths) {
         const edit = new vscode.WorkspaceEdit();
         alts.forEach(({ alt }, index) => {
             const at = current.indexOf(inserted[index]);
-            if (at >= 0) edit.insert(document.uri, document.positionAt(at + "![".length), alt);
+            if (at >= 0) edit.insert(document.uri, document.positionAt(at + `![${prefix}`.length), alt);
         });
         if (edit.size) await vscode.workspace.applyEdit(edit);
     } catch (error) {

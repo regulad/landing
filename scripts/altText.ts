@@ -49,7 +49,10 @@ don't describe the photo's style or quality unless the page is about them.
 
 Write one sentence, two at most, in plain American English, under 150 characters where you can. Don't begin with \
 "Photo of," "Image of" or the like. Don't name a person unless the page does. Reply with the alt text alone: no \
-quotation marks, no Markdown, and nothing before or after it.`;
+quotation marks, no Markdown, and nothing before or after it.
+
+A tag in backticks at the start of an image's alt text, such as \`class:sizeSmall\`, sets how big the page draws the \
+image, and isn't part of its alt text: leave it out of yours.`;
 
 /** `photo` as Claude is sent it: its first frame, upright, as a base64 JPEG at most PICTURE_EDGE on its long edge. */
 async function picture(photo: string): Promise<string> {

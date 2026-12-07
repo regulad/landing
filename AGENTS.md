@@ -371,13 +371,15 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - A photo pasted or dropped into an MDX file in VS Code is filed in the photo store and linked where it lands, by a VS
   Code extension of this workspace's own, in `.vscode/extensions/photo-paste/` (`extension.js`, whose header says how).
   It runs `scripts/importPhotos.ts --json` on the photo, by the project's Node.js, and inserts `![](@/assets/...)`
-  with the cursor in its empty alt text; several photos are a photo grid, one to a line, each drawn across the column
-  until its alt text gives it a size (Content). An image's bytes alone, as a
+  with the cursor in its empty alt text; several photos are a photo grid, one to a line, each tagged
+  `` `class:sizeSmall` `` so that they share a row, with the cursor after the tag (Parker, 2026-12-06), and one alone
+  takes no tag, and is drawn across the column (Content). An image's bytes alone, as a
   browser copies one, are imported from a temporary folder of their own. A picture `importPhotos.ts` won't take, such
   as a HEIC, gets its error as a message, and anything that isn't a picture is left to VS Code's own edits.
 - Claude writes each photo's alt text, from the picture and the page it's on, by `scripts/altText.ts`, which the
   extension runs once the links are in (Parker, 2026-12-06). It goes in a few seconds later, as an edit of its own,
-  which undo takes back alone, unless alt text has been written there by then. The model is Opus 5.5
+  which undo takes back alone, unless alt text has been written there by then. It goes after the link's tag, if it has
+  one, which Claude is told isn't alt text. The model is Opus 5.5
   (`claude-opus-5-5`), at `low` effort, since it always thinks, and the alt text came in 2.6 s (2026-12-06). It's
   sent the page and the photo, at most 1,568 pixels on its long edge as a JPEG that sharp writes without the photo's
   metadata, so a photo's coordinates still never leave the machine. The Anthropic SDK finds its own credentials: the
