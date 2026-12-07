@@ -84,11 +84,9 @@ type ContentImageProps = Omit<ComponentProps<"img">, "src"> & {
  * srcset, which needs no script. It's drawn across the column, as wide as the column is at its
  * widest or as the photo is, whichever is less, and narrower with the column, but never taller than
  * the window, unless its alt text gives it a size, which sets its height (SIZE_HEIGHTS, Parker,
- * 2026-12-06). Its width and height attributes are the size it's drawn at, at most, which the play
- * side's load over the modem counts its bytes for (downloads() in modemLine.ts). An image at a URL,
- * with no size to give next/image, is a plain <img>, and so is a Mermaid diagram, a data URL that
- * comes with its size (src/lib/rehypeMermaid.ts), which the modem counts its bytes for too; either
- * is drawn at its own size, which a size in its alt text doesn't change, and a diagram, like prose,
+ * 2026-12-06). Its width and height attributes are the size it's drawn at, at most. An image at a
+ * URL, with no size to give next/image, is a plain <img>, and so is a Mermaid diagram, a data URL
+ * that comes with its size (src/lib/rehypeMermaid.ts); either is drawn at its own size, which a size in its alt text doesn't change, and a diagram, like prose,
  * can be taller than the window (Parker, 2026-12-06).
  *
  * A photo's tooltip is its `title`, which the browser draws, from its sidecar, found by the hash that

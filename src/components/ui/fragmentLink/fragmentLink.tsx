@@ -11,8 +11,7 @@ import type { ComponentProps, MouseEvent } from "react";
 // animated here, by framer-motion, which the work side's loading bar already brings in, for
 // SCROLL_SECONDS in all of them. It still navigates through Next.js's <Link>, so the address takes
 // the fragment, but with `scroll={false}`, or Next.js would jump there itself first. A visitor who
-// prefers reduced motion gets the jump, and a scroll ends the modem load (modemLoad.tsx), so a page
-// still loading snaps in before the heading is reached.
+// prefers reduced motion gets the jump.
 
 /** How long the scroll takes, in seconds, as framer-motion counts. Parker tunes it by eye. */
 const SCROLL_SECONDS = 0.3;

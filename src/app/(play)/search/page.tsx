@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { SearchHold, SearchResults } from "@/components/ui/searchResults/searchResults";
+import { SearchResults } from "@/components/ui/searchResults/searchResults";
 import { searchText } from "@/constants";
 import { stillImage } from "@/lib/og/pageStill";
 import { SEARCH_PATH } from "@/lib/pagefind";
@@ -20,12 +20,12 @@ export const metadata: Metadata = {
 
 export default function Search() {
     return (
-        <SearchHold>
+        <>
             <h1>{searchText.name}</h1>
             {/* Its results read the URL's query, which a prerendered page has none of. */}
             <Suspense>
                 <SearchResults />
             </Suspense>
-        </SearchHold>
+        </>
     );
 }

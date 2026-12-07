@@ -115,45 +115,6 @@ from `master`. [README.md](README.md) covers running it.
   starts the bar inside the navigation's React transition. Other links don't show it.
 - A prefetched page commits in the same render as the click, so the bar paints only when something is loading.
 
-## The play side's 56k loads
-
-- A play-side page loads like a page over a 56k modem did (`src/components/ui/modemLoad/`: `modemLine.ts` models the
-  load, and its header comment gives the details; `modemLoad.tsx` shows it in the browser) when the visitor navigates
-  to it from another of the play side's pages, as a flourish between them (Parker, 2026-12-07). `ModemLoad` renders
-  `#bodySurrogate`; the page is blanked in a layout effect, before it's painted, and its nodes appear in document order
-  as their bytes arrive at `MODEM_BITS_PER_SECOND`, after an estimated 2000-era head's (`HEAD_BYTES`): an element once
-  its start tag has, text once all of it has. The head counts from the link's click or the form's submission, such as
-  the search box's, so the time the navigation really takes is spent within it, rather than added: it's a minimum. A
-  navigation that takes longer than the head (`HEAD_MS`) starts on the body at once, from its start. Once the next node
-  is below the viewport, the rest snaps in; a resize, a scroll the visitor makes, its having played for 4 s
-  (`LONGEST_LOAD_MS`, Parker, 2026-11-29), or the clapboard's tile transition starting ends it at once.
-- It never runs as `ModemLoad` mounts, only when the path changes under it. The document's own load, a first visit or
-  a reload, shows the page as the server sent it (Parker, 2026-12-07). An arrival through the clapboard, the only way
-  between the sides, has its tile transition reveal the page instead. Until 2026-12-07 the document's
-  load ran it too, from the start of the document's request, with the server's page hidden until React had hydrated
-  it. `StrictMode` runs a mount's effects twice in development, so `ModemLoad` tells its mount from a navigation by the
-  path it mounted on, not the last path it showed.
-<!-- LTeX: rules-=EN_REPEATEDWORDS -->
-- Images download as Netscape's did, each from the moment its tag arrives, sharing the line evenly with the HTML and with
-  each other, so text slows while they come in. There's no connection limit, though Netscape's was 4. Whatever its real
-  format, an image's bytes are a baseline JPEG's of its size (`jpegBytes`, whose constants say what they were measured
-  from), and it's drawn from the top down in 16-line bands once its header is in. Once the load snaps in,
-  the images in view go on downloading, and the rest appear whole.
-  <!-- LTeX: rules#=EN_REPEATEDWORDS -->
-- Nothing React renders is changed to hide it. Pending elements carry `data-modem-pending`, which React doesn't manage,
-  and pending text is a CSS Custom Highlight with transparent text, since a text node can't carry an attribute. An image
-  is cropped to what's drawn of it by a rule in a stylesheet the load adopts, matched by `data-modem-image`.
-- A page whose content comes in after it mounts holds its load until it's in (`useModemHold`), as `/search` does for
-  its results, which come from Pagefind's worker, so they arrive over the modem with the rest of the page rather than
-  at once over its blank, as a page the server worked out did. The body is hidden meanwhile (`data-modem-held`), with
-  the busy cursor, and the time it's held is spent within the head, which counts from the click or the submission all
-  the same. A page held for `LONGEST_LOAD_MS` starts its load anyway. A hold is taken in a layout effect, which runs
-  before `ModemLoad`'s own, its parent's. So a component that mounts after the page does, such as one in a Suspense
-  boundary showing its fallback, would hold too late, and the hold goes outside the boundary (`SearchHold`). A page the
-  load doesn't run for, as the document loads, shows as it is, its holds ignored.
-- It doesn't run for a visitor who prefers reduced motion. While it runs, `<html>` carries `data-modem`, which gives
-  the busy cursor.
-
 ## The 404 page
 
 - `src/app/not-found.tsx` is the site's 404, for every URL that matches no page, on either side, and for any
@@ -165,10 +126,9 @@ from `master`. [README.md](README.md) covers running it.
   starts to depend on, such as `params` or segment config, doesn't reach the 404 that way.
 - A visitor on the work side who follows a broken link or mistypes an address reaches it without the clapboard, the one
   way onto the play side that doesn't go through it.
-- Navigating between it and a play page doesn't load over the modem: the root's not-found sits in a different tree
-  from `(play)`'s pages, so the play layout mounts afresh, and `ModemLoad` loads nothing as it mounts, as for the
-  document's load and the clapboard's arrival. A catch-all in `(play)` that calls `notFound()` would keep the layout
-  mounted, but would render each unmatched URL on request, rather than serving the 404 Next.js prerenders.
+- Navigating between it and a play page mounts the play layout afresh, since the root's not-found sits in a different
+  tree from `(play)`'s pages. A catch-all in `(play)` that calls `notFound()` would keep the layout mounted, but would
+  render each unmatched URL on request, rather than serving the 404 Next.js prerenders.
 
 ## Content
 
@@ -267,8 +227,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   width. Its link is as wide as the photo, rather than the column. Takumi draws the OpenGraph images with the same
   limit, in their viewport. Next.js makes no placeholder for a GIF or an animated picture, and next/image throws if
   it's asked to blur one without, so those are drawn without. Its `width` and `height` attributes are that drawn size,
-  at most, which the modem load counts its bytes for, drawing it top-down in bands; at the originals' sizes, a
-  6000 × 4000 photo would count as 3.4 MB. `rehype-mdx-import-media` is pinned exactly at 1.4.0: its README makes no
+  at most. `rehype-mdx-import-media` is pinned exactly at 1.4.0: its README makes no
   SemVer statement (checked 2026-11-29).
 - An image takes classes from tags in its alt text, which are lifted out of it before what's left, trimmed, becomes
   its `alt` (`liftClasses` in `mdx-components.tsx`, Parker, 2026-12-06). Each class is a size, which sets how tall a
@@ -297,8 +256,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - A ```` ```mermaid ```` block is drawn as a picture, at build, by `src/lib/rehypeMermaid.ts`, whose header gives the
   details. Mermaid draws the diagram as SVG in Node.js, and the block becomes a paragraph of nothing but its image, a
   data URL with its size. `mdx-components.tsx` draws it in a photo grid of its own, at its own size, and like prose,
-  it can be taller than the window (Parker, 2026-12-06). The modem load draws it in
-  bands. It has no zoom or pan controls, unlike GitHub's, but a click opens it in a new tab (below). It runs after
+  it can be taller than the window (Parker, 2026-12-06). It has no zoom or pan controls, unlike GitHub's, but a click opens it in a new tab (below). It runs after
   `rehype-mdx-import-media`, which would make the data URL an import, and before `rehypeHighlight.ts`. Mermaid
   draws it twice, in its `redux-color` theme and in that theme's dark counterpart, `redux-dark-color`, and the SVG
   carries both, showing the one for `prefers-color-scheme`, as the site's icon does (`src/lib/colorSchemeSwitch.ts`).
@@ -480,8 +438,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   query in the browser's own prompt, `window.prompt` (Parker, 2026-12-07). It blocks the main thread while it's open,
   by Parker's choice, the one exception to the Speed goal. No media query tells whether a device has an IME, so it's
   one whose primary pointer is coarse, a touchscreen (`pointer-coarse:`). The answer goes in the box, hidden but still
-  the form's, which it submits, so the navigation is the form's own, and the modem load's head counts from the
-  submission rather than from the click that opened the prompt.
+  the form's, which it submits, so the navigation is the form's own.
 - A convertible is where the media query is wrong: with its keyboard detached, Windows reports it in slate mode, and
   Chrome then reports a coarse pointer and no mouse at all, even with one plugged in, as on Parker's ROG Flow Z13
   (`GetAvailablePointerAndHoverTypesImpl` in Chromium's `ui/base/pointer/pointer_device_win.cc`). So once the visitor
@@ -493,8 +450,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   passed over, since they bring styles of their own. Pagefind publishes types only for its Node.js API, so
   `pagefind.ts` types the parts of the browser's the site uses.
 - `/search` is prerendered without results: they read the URL's query (`useSearchParams`), so they're in a Suspense
-  boundary, which the build renders as its fallback. The page holds its load over the modem until they're in
-  (`useModemHold`, "The play side's 56k loads"). The box shows `/search`'s query through a context
+  boundary, which the build renders as its fallback. The box shows `/search`'s query through a context
   (`SearchQueryProvider`) rather than reading the URL, which would take it out of every page's prerendered HTML.
 - Its words are `searchText` in `src/constants.ts`, in the 404 page's voice, which Claude wrote at Parker's direction
   (2026-12-07), an exception to "Prose and the `drafting` branch."
@@ -615,10 +571,6 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   capture and copies its bitmap under snapdom's capture rather than serializing it, which costs hundreds of
   milliseconds for a full-viewport canvas, and which snapdom 3.8.3 gets blank for tsParticles' canvas.
   <!-- LTeX: rules#=EN_UNPAIRED_QUOTES -->
-- What should finish before the page is captured registers through `useTileTransitionStart`, handing it a ref to a
-  function the transition calls as it starts. The modem load hands it its `end`, so a page still loading snaps in
-  before the capture. `MODEM_ATTRIBUTE` is in `modemLine.ts`, not `modemLoad.tsx`, since `modemLoad.tsx` now imports
-  from `tileTransition.tsx`, whose `BUSY_CURSOR` reads it as the module loads.
 - Links to this site's pages show as visited from the site's own record (`src/lib/visitedLinks.ts`) as well as from
   `:visited`. Browsers hide `:visited` from scripts, so snapdom, which copies computed styles, drew visited links as
   unvisited, and they changed color when the capture replaced the page. The record, in `localStorage`, holds only the
@@ -656,9 +608,6 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   1.99 MB, which Parker accepted, and its GIF from 1.53 to 1.08 MB (2026-11-29). Drawing a card takes as long as it did: alternating the two
   on Parker's `next dev`, `/_github`'s dark WebP took a median of 1,635 ms through the portal and 1,675 ms by the
   tiles.
-- A card's play-side counterpart doesn't arrive over the modem, as it doesn't on the site through the clapboard. The
-  cards showed it loading that way while they went through the portal; with the tiles, Parker found the card better
-  without it, and had the cards' modem load taken out (2026-11-29).
 - Everything the cards fetch goes through one HTTP client with a cache in the server's memory
   (`src/lib/og/cachingFetch.ts`: `undici`'s `interceptors.cache` with a `MemoryCacheStore`, which follows RFC 9111):
   the site's own pages and their stylesheets, fonts, and images. An instance then doesn't fetch again what it fetched
@@ -668,8 +617,7 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   only (`pageImage.ts`).
 - The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
   page's HTML, which jsdom parses, and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them,
-  with their fonts. jsdom replaced htmlparser2 when the cards drew the modem load, which needed a standard DOM to count
-  bytes on, and it runs the particles' bundle too.
+  with their fonts. jsdom, which replaced htmlparser2, gives it a standard DOM, and runs the particles' bundle too.
   It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
   `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; an image takes the
   `srcset` candidate a browser would at the density it's drawn at (`candidateFor`), on a card always the smallest,

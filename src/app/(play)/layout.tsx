@@ -13,7 +13,6 @@ import "./xpCursors.css";
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
 import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
-import { ModemLoad } from "@/components/ui/modemLoad/modemLoad";
 import { SearchBox, SearchQueryProvider } from "@/components/ui/searchBox/searchBox";
 import { footerLines, webzoneName } from "@/constants";
 
@@ -26,9 +25,8 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
             <VTClapboardWrapper classic>
                 <main lang="en" className="mb-32">
                     <div id="htmlSurrogate">
-                        {/* Its pages load as if over a 56k modem when the visitor navigates between them. Its
-                            text is a centred column, the rules spanning the page (classicAddendum.css). */}
-                        <ModemLoad id="bodySurrogate">
+                        {/* Its text is a centred column, the rules spanning the page (classicAddendum.css). */}
+                        <div id="bodySurrogate">
                             <nav>
                                 {/* The links on the left and the search box on the right, where Windows' hourglass
                                     once was (ac71870), and the work side's header once had its Linktree button. A
@@ -81,7 +79,7 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                                     <FooterLine segments={line} />
                                 </p>
                             ))}
-                        </ModemLoad>
+                        </div>
                     </div>
                 </main>
             </VTClapboardWrapper>

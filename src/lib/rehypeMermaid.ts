@@ -1,8 +1,7 @@
 // A rehype plugin, which next.config.ts runs on content/'s MDX: it draws each ```mermaid code block as a picture, at
 // build. Mermaid 13 draws the diagram as SVG in Node.js, without a browser, and the block becomes a paragraph of nothing
 // but an image of it, as a Markdown image on a line of its own is, which src/mdx-components.tsx draws as it does a
-// photo, with its size, so the play side's load over the modem draws it in bands as it does a photo (modemLine.ts). The
-// image is a data URL, as FLink's icons are, so it runs after rehype-mdx-import-media, which makes an import of any URL
+// photo, with its size. The image is a data URL, as FLink's icons are, so it runs after rehype-mdx-import-media, which makes an import of any URL
 // that isn't http(s) or a path from the root, a data URL's included, and before rehypeHighlight.ts, which would
 // highlight the block's source.
 //
