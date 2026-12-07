@@ -880,6 +880,15 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   the configuration or this file, is cherry-picked onto `master` too, so that `master` has it without the draft. The
   cherry-pick is made in a worktree of `master`, since checking `master` out in the main checkout would take the draft
   out from under him.
+- After a cherry-pick, `drafting` is rebuilt onto `master`, so that it's always a strict descendant of `master`:
+  `master`'s commits, then the draft's (Parker, 2026-12-07). Its tooling commits, which `master` now has, are dropped,
+  and the draft's own commits are cherry-picked, in order, onto a detached worktree of `master`, since the main
+  checkout has `drafting` checked out under Parker's uncommitted draft. The draft's commits are those `git cherry master drafting`
+  marks `+` that change only the draft: its prose, its photos and the words it adds to the LTeX+ dictionary. A tooling
+  commit whose cherry-pick was resolved differently shows `+` too, and is dropped all the same. Then `drafting` is
+  moved to the result with `git update-ref`, given its old commit so that a commit of Parker's in between stops it.
+  That leaves the main checkout's index and files as they were only when the result's tree is `drafting`'s, so they're
+  compared first (`git diff drafting <result>`); if they differ, Parker decides.
 
 ## Commits
 
