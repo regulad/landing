@@ -458,9 +458,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 
 ## Search
 
-- The site's search is Pagefind's (Parker, 2026-12-07). `scripts/searchIndex.ts`, which `pnpm run build` runs after
-  `next build`, indexes the sitemap's pages from the HTML Next.js prerendered for them in `.next/server/app/`, each at
-  its path, and writes the index to `public/pagefind/`, which is gitignored. In the browser, Pagefind searches it with
+- The site's search is Pagefind's (Parker, 2026-12-07). The site's deployment adapter (`src/lib/searchAdapter.ts`,
+  `adapterPath` in `next.config.ts`) indexes the sitemap's pages as `next build` completes, from the HTML Next.js
+  hands its `onBuildComplete` for each page it prerendered, each at its path, and writes the index to
+  `public/pagefind/`, which is gitignored. In the browser, Pagefind searches it with
   WebAssembly in a Web Worker of its own, fetching only the parts of the index a query needs, and nothing third-party
   is involved. `next dev` has no index until a build writes one.
 - Searching is the play side's (Parker, 2026-12-07): a search box in its navigation's right-hand block, where Windows'
@@ -484,9 +485,19 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - Google's Programmable Search Engine, the embeddable search it still offers for a site, was passed over: it's free
   only with Google's ads, it draws in Google's own styles and scripts, and it finds only what Google has crawled
   (checked 2026-12-07).
-- `.next/server/app/` is the layout of Next.js's build, not an interface of it. A Deployment Adapter's
-  `onBuildComplete` would be handed the prerendered pages, but a project has one adapter, and on Vercel it's
-  Vercel's. A page whose file isn't where the script looks fails the build.
+- The index was built at first by a script after `next build`, from the files in `.next/server/app/`, which is the
+  layout of Next.js's build, not an interface of it. It failed on Vercel, whose builds run through Vercel's own adapter
+  (2026-12-07): under an adapter, Next.js 16.4.6 writes those files to `.next/server/route-cache/` instead, under a
+  hash of each route. An adapter's `onBuildComplete` is handed them, which is the interface: each page's HTML in
+  `outputs.prerenders`, as its `fallback`, and the sitemap in `outputs.staticFiles`. A page Next.js doesn't hand over
+  fails the build.
+- A project names one adapter, and its `adapterPath` overrides the one a platform names by `NEXT_ADAPTER_PATH`, as
+  Vercel's builder does where the environment has `NEXT_ENABLE_ADAPTER=1`, as Vercel's own builds do
+  (`vercel/vercel`'s `packages/next/src/index.ts`). So the site's adapter loads the platform's from
+  `NEXT_ADAPTER_PATH`, and runs its `modifyConfig`, and its `onBuildComplete` once the index is in `public/`, which
+  Vercel's copies into the deployment. Next.js's docs don't describe one adapter running another, so an upgrade of
+  Next.js or of Vercel's adapter could break it. Under `next build` on Parker's machine, no platform names one, and
+  the site's runs alone; a local `vercel build` uses Vercel's only with `NEXT_ENABLE_ADAPTER=1` in its environment.
 - Pagefind leaves a page's `<nav>` and `<footer>`, and its scripts and forms, out of the index by itself. Anything else
   that isn't the page's own text carries `data-pagefind-ignore`: the play side's footer lines, which aren't in a
   `<footer>`, and the clapboard. A result's title is the page's first `<h1>`, or its `<title>` if it has none. `/play`
@@ -528,10 +539,9 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
 
 ## Scripts
 
-- `scripts/` holds scripts that are run by hand, with no package script, and that neither the build nor CI runs. Four
-  are run by something else too: `checkPhotoStore.ts` by pre-commit, `importPhotos.ts` and `altText.ts` by the
-  photo-paste extension, and `searchIndex.ts` by the build, after `next build` (Search). Each one's header says how to
-  run it.
+- `scripts/` holds scripts that are run by hand, with no package script, and that neither the build nor CI runs. Three
+  are run by something else too: `checkPhotoStore.ts` by pre-commit, and `importPhotos.ts` and `altText.ts` by the
+  photo-paste extension. Each one's header says how to run it.
   - `xpCursors.ts` is a generator, run once: it wrote `src/app/(play)/xpCursors.css`, which `.gitattributes` marks
     `linguist-generated`.
   - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).

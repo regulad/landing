@@ -28,7 +28,7 @@ export function Clapboard({ doTransition, onIntent, playing, busy }: Readonly<{ 
             onPointerEnter={onIntent}
             onPointerDown={onIntent}
             // Page chrome, left out of the OpenGraph cards' pages, and of the search index, which takes a
-            // page's own text (scripts/searchIndex.ts).
+            // page's own text (src/lib/searchAdapter.ts).
             {...{ [OMIT_ATTRIBUTE]: "" }}
             data-pagefind-ignore
         >

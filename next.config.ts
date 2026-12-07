@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   // AGENTS.md, which holds only this project's own notes.
   agentRules: false,
 
+  // The site's deployment adapter, which builds the search index from the pages the build prerendered and then runs
+  // the platform's own, which NEXT_ADAPTER_PATH names, such as Vercel's (src/lib/searchAdapter.ts).
+  adapterPath: join(process.cwd(), "src", "lib", "searchAdapter.ts"),
+
   // Hostnames besides localhost that may use `next dev`'s own endpoints (HMR and the like), which
   // Next.js blocks for other origins: ALLOWED_DEV_ORIGINS, comma-separated, such as the tailnet
   // name `tailscale serve` puts in front of the dev server. Read from the environment so that no

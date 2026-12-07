@@ -1,5 +1,5 @@
 // The site's search in the browser (AGENTS.md, "Search"): Pagefind's module, pagefind.js, which the
-// build writes to public/pagefind/ with the index (scripts/searchIndex.ts), and which searches in a
+// build writes to public/pagefind/ with the index (src/lib/searchAdapter.ts), and which searches in a
 // Web Worker of its own. It's loaded from the site as it runs rather than bundled, since it's the
 // build's output and finds the index beside itself, as Pagefind's JavaScript API documentation has
 // it. Pagefind publishes types only for its Node.js API, so these are the parts of the browser's the
@@ -13,7 +13,7 @@ export const SEARCH_PATH = "/search";
 
 /** A page a search found, as a result's `data()` gives it. */
 export type FoundPage = {
-    /** Its path, as the index has it (scripts/searchIndex.ts). */
+    /** Its path, as the index has it (src/lib/searchAdapter.ts). */
     url: string;
     /** The stretch of its text where the terms were found, as HTML, each found word in a <mark>. */
     excerpt: string;
@@ -28,7 +28,7 @@ type Pagefind = {
     search(term: string): Promise<{ results: { data(): Promise<FoundPage> }[] }>;
 };
 
-/** Where the build puts Pagefind's module, with the index (scripts/searchIndex.ts). */
+/** Where the build puts Pagefind's module, with the index (src/lib/searchAdapter.ts). */
 const PAGEFIND_URL = "/pagefind/pagefind.js";
 
 /** Pagefind's module, started; null until it's asked for, and after a load that failed, so it's tried again. */

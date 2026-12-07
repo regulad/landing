@@ -7,7 +7,7 @@ import { SEARCH_PATH } from "@/lib/pagefind";
 
 // /search: what the site's search finds for the query in its URL, `q`, which the play side's search
 // box sends (SearchBox). It's prerendered without results, which Pagefind finds in the browser
-// (SearchResults). It isn't in the sitemap, and the index leaves it out (scripts/searchIndex.ts).
+// (SearchResults). It isn't in the sitemap, and the index leaves it out (src/lib/searchAdapter.ts).
 
 export const metadata: Metadata = {
     title: searchText.name,

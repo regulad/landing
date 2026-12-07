@@ -73,7 +73,7 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                             <hr />
                             {children}
                             <hr />
-                            {/* Left out of the search index, which takes a page's own text (scripts/searchIndex.ts):
+                            {/* Left out of the search index, which takes a page's own text (src/lib/searchAdapter.ts):
                                 Pagefind leaves out a <nav> or <footer> by itself, but these lines are neither. */}
                             {footerLines.map((line, index) => (
                                 <p key={index} data-pagefind-ignore>

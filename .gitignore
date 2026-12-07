@@ -50,5 +50,5 @@ next-env.d.ts
 # Photos' originals, with all their metadata, which scripts/importPhotos.ts files in the store
 /imports/
 
-# The search index, which the build writes after next build (scripts/searchIndex.ts)
+# The search index, which the build writes as next build completes (src/lib/searchAdapter.ts)
 /public/pagefind/
