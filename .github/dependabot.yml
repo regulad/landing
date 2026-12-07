@@ -32,6 +32,10 @@ updates:
       # 8.74.0). Raise this with it.
       - dependency-name: "typescript"
         versions: [">= 6.1"]
+      # @types/vscode types the VS Code that the photo-paste extension's manifest asks for, 1.97.0 (its `engines` in
+      # .vscode/extensions/photo-paste/package.json), so that the types offer only what that VS Code has. It's pinned
+      # exactly in package.json, and moves only with `engines`.
+      - dependency-name: "@types/vscode"
     groups:
       npm:
         update-types: ["minor", "patch"]

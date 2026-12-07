@@ -428,6 +428,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   with no build to go stale after a pull (Parker, 2026-12-06). `tsconfig.json` includes `.vscode/extensions/**/*.js`,
   so `pnpm run type-check` checks it against `@types/vscode`, which is pinned exactly at 1.97.0: the version of VS Code
   its manifest's `engines` asks for, which made the paste API stable, so that the types offer only what it has.
+  Dependabot ignores it (`.github/dependabot.yml`), since a bump to 1.146.0 merged by itself once (#20, reverted;
+  Parker, 2026-12-07), and it moves only with `engines`.
 - `.vscode/settings.json` puts its edit's kind, `markdown.link.image.photoStore`, ahead of VS Code's own edits for a
   file, such as its path (`editor.pasteAs.preferences`, `editor.dropIntoEditor.preferences`). VS Code reads both for
   the document, with no language overrides, so they're set for every file, and only MDX has an edit of that kind.
