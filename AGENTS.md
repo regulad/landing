@@ -268,12 +268,16 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   with every grammar `starry-night` has, rather than its default `common`: the TextMate grammars GitHub's Linguist
   highlights with, drawn as the classes GitHub's stylesheets color. The play layout imports `starry-night`'s
   `both.css`, GitHub's colors, light and dark by `prefers-color-scheme`. Only the tokens are colored: the block is
-  still IE9's unstyled `pre`, and everything inside a `pre` or `code` takes Cousine (`classic.css`), since its rule
-  for spans would set the tokens in Tinos. `rehypeHighlight.ts` hands over the grammars, which are objects of
-  functions, since Turbopack takes a plugin's options only as JSON. All 752 take about 1 s longer to load than
-  `common`'s 35, once each build (2026-12-05). Neither `rehype-starry-night`'s README nor `starry-night`'s makes a
-  SemVer statement, nor does `unified`'s contributing guide (checked 2026-12-05), so both are pinned exactly, at 2.2.0
-  and 3.12.0.
+  still IE9's unstyled `pre`, but that it wraps (below), and everything inside a `pre` or `code` takes Cousine
+  (`classic.css`), since its rule for spans would set the tokens in Tinos. `rehypeHighlight.ts` hands over the
+  grammars, which are objects of functions, since Turbopack takes a plugin's options only as JSON. All 752 take about
+  1 s longer to load than `common`'s 35, once each build (2026-12-05). Neither `rehype-starry-night`'s README nor
+  `starry-night`'s makes a SemVer statement, nor does `unified`'s contributing guide (checked 2026-12-05), so both are
+  pinned exactly, at 2.2.0 and 3.12.0.
+- A line of a code block, or of any `pre` on the play side, that's too long for the column wraps, rather than running
+  past its edge as IE9's would (`classicAddendum.css`, Parker, 2026-12-06). Each line a wrap starts is indented by half
+  a character, so that it shows as one. It's `text-indent`'s `hanging` and `each-line`, which Chrome took last, in
+  146; a browser without them wraps without the indent.
 - A ```` ```mermaid ```` block is drawn as a picture, at build, by `src/lib/rehypeMermaid.ts`, whose header gives the
   details. Mermaid draws the diagram as SVG in Node.js, and the block becomes a paragraph of nothing but its image, a
   data URL with its size. `mdx-components.tsx` draws it in a photo grid of its own, at its own size, and like prose,

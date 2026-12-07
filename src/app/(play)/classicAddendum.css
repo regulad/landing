@@ -61,6 +61,18 @@ body:has(#htmlSurrogate) {
     margin-right: auto !important;
 }
 
+/* Preformatted text, a code block's included, wraps rather than running past the column's edge, as IE9's didn't
+   (classic.css), and breaks inside a word that can't fit on a line of its own. Each line a wrap starts is indented half
+   a character, so it shows as the rest of the line before it: text-indent's each-line indents the lines after each of
+   the text's own line breaks as well as its first, and hanging inverts that (CSS Text 3's text-indent), which leaves
+   only the lines a wrap starts (Chrome 146, Safari 15, Firefox 121; a browser without them wraps without the indent).
+   The ch is the pre's own monospaced face's (Cousine). Two IDs, to outrank classic.css's !important white-space. */
+#htmlSurrogate #bodySurrogate pre {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+    text-indent: 0.5ch hanging each-line;
+}
+
 /* A blockquote's text is indented as IE9's was (classic.css), but by padding rather than margins, so that its box
    starts at the edge of the text around it, where its bar is drawn (below). In the column, the column's margins take
    the place of its own; anywhere deeper, such as inside another blockquote, it gives up classic.css's. The padding is
