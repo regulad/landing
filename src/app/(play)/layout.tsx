@@ -32,9 +32,10 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                             <nav>
                                 {/* The links on the left and the search box on the right, where Windows' hourglass
                                     once was (ac71870), and the work side's header once had its Linktree button. A
-                                    flex row inside the nav, which classic.css makes a block; the box goes under the
-                                    links, still on the right, once they leave it no room beside them. */}
-                                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                                    flex row inside the nav, which classic.css makes a block, with the box's text on
+                                    the links' baseline; the box goes under the links, still on the right, once they
+                                    leave it no room beside them. */}
+                                <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                                     <div>
                                         {/* One line: a line may otherwise break after the logo, an inline-block, or
                                             between the words. The links after it wrap as they like. */}

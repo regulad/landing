@@ -468,7 +468,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   hourglass once was (`src/components/ui/searchBox/`), which goes to `/search?q=...`, a page of its own
   (`src/app/(play)/search/`). The box is Next.js's `<Form>`, so it navigates client-side, prefetching `/search` once
   in view, and without a script, it's a plain HTML form. It starts Pagefind as the visitor heads for it, and loads
-  each term's parts of the index as it's typed (`src/lib/pagefind.ts`), so `/search` doesn't wait on them.
+  each term's parts of the index as it's typed (`src/lib/pagefind.ts`), so `/search` doesn't wait on them. In a window
+  too narrow for it beside the links, it goes under them, still at the right (Parker, 2026-12-07).
 - On a device that types through an on-screen keyboard, an IME, the box is a link like Connect, which asks for the
   query in the browser's own prompt, `window.prompt` (Parker, 2026-12-07). It blocks the main thread while it's open,
   by Parker's choice, the one exception to the Speed goal. No media query tells whether a device has an IME, so it's
