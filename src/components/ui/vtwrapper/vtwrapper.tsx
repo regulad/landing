@@ -3,18 +3,12 @@
 import React, { ViewTransition, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { devPrefetch, useDevPrefetchLinksInView } from "@/lib/devPrefetch";
+import { PAIRS } from "@/lib/pairs";
 import { useVisitedLinks } from "@/lib/visitedLinks";
 import { Clapboard } from "../clapboard/clapboard";
 import { TILE_TRANSITION_TYPE, useTileTransition, useTileTransitionBusy } from "../tileTransition/tileTransition";
 
-// The pages the clapboard switches between, each a work-side page and its play-side counterpart.
-// On any other page it hides.
-const PAIRS: readonly (readonly [work: string, play: string])[] = [
-    ["/", "/play"],
-    ["/contact", "/connect"],
-];
-
-/** Each paired page's counterpart on the other side. */
+/** Each paired page's counterpart on the other side (PAIRS). On any other page the clapboard hides. */
 const COUNTERPARTS = new Map(PAIRS.flatMap(([work, play]) => [[work, play], [play, work]] as const));
 
 export function VTClapboardWrapper({ children, classic = false }: Readonly<{ children: React.ReactNode, classic?: boolean }>) {

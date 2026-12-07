@@ -10,7 +10,7 @@ import { CARD_BYTE_LIMIT, FETCH_TIME_LIMIT_MS, networkMs } from "./limits";
 import { loadPage, requestOrigin, type Page } from "./pageImage";
 
 // The OpenGraph card of a page paired with one on the other side (the clapboard's pairs,
-// vtwrapper.tsx): an animation that holds on the page, goes to its counterpart by the clapboard's
+// src/lib/pairs.ts): an animation that holds on the page, goes to its counterpart by the clapboard's
 // tile transition (cardTiles.ts), holds there, and comes back the same way, so its loop has no
 // seam. The first frame is the whole page, for the sites that show only an animation's first
 // frame. Each page is the top of the real page, as the site serves it (pageImage.ts), laid out in a

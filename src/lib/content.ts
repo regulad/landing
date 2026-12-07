@@ -111,6 +111,11 @@ export function contentPaths(): string[][] {
         .filter((path) => path.join("/") !== "index");
 }
 
+/** The address of the page at `path` (contentPaths): /c/ and its path under content/. */
+export function contentHref(path: readonly string[]): string {
+    return `/c/${path.join("/")}`;
+}
+
 /** content/index.mdx, /play's. */
 export async function loadIndex(): Promise<MDXContent> {
     return (await import("../../content/index.mdx")).default;
@@ -133,7 +138,7 @@ export async function navLinks(): Promise<{ href: string; title: string }[]> {
     const links = await Promise.all(
         contentPaths()
             .filter((path) => path.length === 2 && path[0] === "nav")
-            .map(async (path) => ({ href: `/c/${path.join("/")}`, ...(await loadContent(path)).metadata })),
+            .map(async (path) => ({ href: contentHref(path), ...(await loadContent(path)).metadata })),
     );
     // Infinity - Infinity is NaN, which falls through to the titles.
     return links.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.title.localeCompare(b.title));

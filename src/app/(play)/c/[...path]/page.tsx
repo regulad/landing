@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import { authorName, siteOrigin, webzoneName } from "@/constants";
-import { contentPaths, loadContent, parseDay } from "@/lib/content";
+import { contentHref, contentPaths, loadContent, parseDay } from "@/lib/content";
 import { stillImage } from "@/lib/og/pageStill";
 
 // A page for every MDX file in content/ but index.mdx, at its path there (src/lib/content.ts).
@@ -24,7 +24,7 @@ export function generateStaticParams(): { path: string[] }[] {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { path } = await params;
     const { title, description, author = authorName, tags, "written-date": written, "updated-date": updated } = (await loadContent(path)).metadata;
-    const url = `/c/${path.join("/")}`;
+    const url = contentHref(path);
     return {
         title,
         // Only if it has one: a description that's there but undefined would clear the site's too.

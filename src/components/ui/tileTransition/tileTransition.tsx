@@ -1,7 +1,7 @@
 "use client";
 
 // The tile transition between the site's two halves, from a page to its counterpart on the other
-// side (the pairs are in vtwrapper.tsx). On the clapboard's click:
+// side (the pairs are in src/lib/pairs.ts). On the clapboard's click:
 //
 // 1. Whatever is still arriving on the page finishes at once (useTileTransitionStart), as a play
 //    page's load over the modem does, and the layers beneath the page that animate

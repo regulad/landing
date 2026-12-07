@@ -429,6 +429,20 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   server name in `@regulad:regulad.xyz`. A Worker in regulad/homelab serves them there, so the site has no
   `.well-known` routes of its own.
 
+## Search engines
+
+- `/sitemap.xml` (`src/app/sitemap.ts`) and `/robots.txt` (`src/app/robots.ts`) are Next.js's own metadata routes,
+  prerendered at build, rather than a package such as `next-sitemap`. The sitemap lists every page, each at its
+  address at `siteOrigin` on every deployment, as `og:url` gives it: the clapboard's pairs (`src/lib/pairs.ts`, which
+  `vtwrapper.tsx` reads too) and every content page (`contentPaths`). A new page outside them adds itself there. The
+  404, the redirects and the images' routes aren't pages, and aren't listed.
+- A content page's `lastmod` is its `updated-date`, or else its `written-date`. The paired pages give none: Google uses
+  a `lastmod` only if it's accurate, and its docs ask for one left out over one guessed. Google ignores `changefreq`
+  and `priority`, so no page gives either ("Build and submit a sitemap," checked 2026-12-07).
+- `robots.txt` lets every crawler crawl everything, as having none did, and names the sitemap. Vercel sends a preview
+  deployment, and a production deployment at its own URL, with `X-Robots-Tag: noindex`, so they need no rules of their
+  own.
+
 ## Version
 
 `package.json`'s version stays `0.1.0` for good, rather than taking a release date as its version, and so does the
@@ -478,7 +492,7 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
 
 The clapboard's transition from a page to its counterpart on the other side lives in `src/components/ui/tileTransition/`,
 and each file's header comment says how its part works; `tileTransition.tsx`'s gives the sequence. `vtwrapper.tsx` pairs
-the pages, and the clapboard hides on any page without a counterpart.
+the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a counterpart.
 
 - It's a capture held over the page, not a view transition. On the click, the sleight overlay (`sleightOverlay.ts`)
   fades the tile grid's borders in over the live page, as plain DOM, while snapdom captures the page beneath it. The
