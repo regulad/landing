@@ -31,6 +31,11 @@ repos:
       # Parker's choice, and next/image scales them on request.
       - id: check-added-large-files
         exclude: '^src/assets/'
+      # The project's words for LTeX+ and Codebook, in alphabetical order
+      # without regard to case, wherever a word was added.
+      - id: file-contents-sorter
+        files: '^\.vscode/ltex\.dictionary\.en-US\.txt$'
+        args: [--ignore-case]
   - repo: https://github.com/qoomon/git-conventional-commits
     rev: f00599350f1d22c14f431b4e458f1076124c0c0d  # frozen: v2.9.0
     hooks:

@@ -793,6 +793,9 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
   regulad/dotfiles installs, and both read this project's words from `.vscode/ltex.dictionary.en-US.txt`, which is
   committed in `.vscode/` beside `settings.json` and the photo-paste extension. No CI job runs pre-commit, so neither
   needs skipping there.
+- The `file-contents-sorter` hook, from `pre-commit/pre-commit-hooks`, keeps the dictionary in alphabetical order,
+  without regard to case (`--ignore-case`), wherever a word was added (Parker, 2026-12-08). It fails a commit that
+  stages the dictionary out of order, having sorted it, so the file is staged again and the commit made again.
 
 ## Scripts
 

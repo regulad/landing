@@ -36,12 +36,16 @@ libwebp
 Mbit
 mcp
 mozjpeg
+NCSU
 OffscreenCanvas
+Pagefind
 postcss
 prerendered
 prerenders
 queueable
 rehype
+restreamer
+ROG
 rva
 scrollbars
 shadcn
@@ -51,6 +55,7 @@ srcset
 sRGB
 strikethrough
 subgraph
+Suchow
 Takumi
 Tinos
 tsconfig
@@ -64,8 +69,3 @@ Wahle
 webring
 webzone
 Xvfb
-NCSU
-restreamer
-Pagefind
-ROG
-Suchow
