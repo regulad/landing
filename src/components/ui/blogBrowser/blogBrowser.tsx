@@ -5,7 +5,7 @@ import { ContentDetails } from "@/components/ui/contentDetails/contentDetails";
 import { blogEntries } from "@/lib/content";
 import { COLOR_SCHEMES } from "@/lib/og/colorScheme";
 import { CARD_COLOR_SCHEME } from "@/lib/og/pairCard";
-import { stillImage } from "@/lib/og/pageStill";
+import { pageImage, stillImage } from "@/lib/og/pageStill";
 
 // /blog's browser of the blog's entries, the pages tagged `blog` (blogEntries, src/lib/content.ts),
 // found at build, since the page is prerendered (Parker, 2026-12-07). They're newest first, each its
@@ -27,14 +27,15 @@ export async function BlogBrowser() {
                 2026-12-07). */}
             <hr />
             {entries.map((entry, index) => {
-                // Its page's OpenGraph image (src/app/(play)/c/[...path]/page.tsx), a still of the page, at an OpenGraph
-                // image's aspect ratio: the fallback for an entry without a thumbnail of its own, which none has yet
-                // (Parker, 2026-12-07).
-                const thumbnail = stillImage(entry.href, entry.title);
-                // It's drawn in the scheme the visitor's browser prefers, as the page will be (Parker, 2026-12-07), so
-                // that it grows into the page without the page's colors turning: the still in each other scheme is a
-                // source for a browser preferring it, and the OpenGraph image, in the cards' scheme, is the rest's.
-                const sources = COLOR_SCHEMES.filter((scheme) => scheme !== CARD_COLOR_SCHEME).map((scheme) => ({
+                // Its page's OpenGraph image (src/app/(play)/c/[...path]/page.tsx): its own (opengraphThumbnail), or
+                // else a still of the page, at an OpenGraph image's aspect ratio, the fallback for an entry without a
+                // thumbnail of its own (Parker, 2026-12-07).
+                const thumbnail = pageImage(entry.href, entry.title, entry.opengraphThumbnail);
+                // A still is drawn in the scheme the visitor's browser prefers, as the page will be (Parker,
+                // 2026-12-07), so that it grows into the page without the page's colors turning: the still in each
+                // other scheme is a source for a browser preferring it, and the OpenGraph image, in the cards' scheme,
+                // is the rest's. A thumbnail of its own is in one scheme.
+                const sources = entry.opengraphThumbnail ? [] : COLOR_SCHEMES.filter((scheme) => scheme !== CARD_COLOR_SCHEME).map((scheme) => ({
                     media: `(prefers-color-scheme: ${scheme})`,
                     srcSet: stillImage(entry.href, entry.title, scheme).url,
                 }));
@@ -58,8 +59,9 @@ export async function BlogBrowser() {
                                 <Link href={entry.href} className="sunkenBorder mt-[1.125em] shrink-0" style={{ width: `${THUMBNAIL_SHARE * 100}%` }}>
                                     {/* The still as it's drawn, unoptimized: next/image's optimizer fetches a local image
                                         through a request with no headers (image-optimizer.js, Next.js 16.4.6), without the
-                                        Host that /og/ draws the page from (requestOrigin, src/lib/og/pageImage.ts). A link
-                                        to the entry grows it into the entry's page while it's in view (blogTransition.tsx). */}
+                                        Host that /og/ draws the page from (requestOrigin, src/lib/og/pageImage.ts). A
+                                        thumbnail of its own is drawn the same way. A link to the entry grows it into the
+                                        entry's page while it's in view (blogTransition.tsx). */}
                                     <BlogThumbnail
                                         href={entry.href}
                                         sources={sources}

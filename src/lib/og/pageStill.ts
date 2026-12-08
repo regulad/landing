@@ -1,4 +1,5 @@
 import { performance } from "node:perf_hooks";
+import type { StaticImageData } from "next/image";
 import sharp from "sharp";
 import { webzoneName } from "@/constants";
 import { encodeStill } from "./animation";
@@ -61,4 +62,13 @@ export function stillImage(path: string, title: string, colorScheme: ColorScheme
         type: CARD_TYPES.png,
         alt: `${title}, a page of ${webzoneName}`,
     };
+}
+
+/**
+ * The OpenGraph image of the play side's page at `path`, titled `title`, which /blog shows as its thumbnail too:
+ * `thumbnail`, an image of its own, if it has one (a content page's opengraphThumbnail, src/lib/content.ts), or else a
+ * still of it (stillImage).
+ */
+export function pageImage(path: string, title: string, thumbnail?: StaticImageData) {
+    return thumbnail ? { url: thumbnail.src, width: thumbnail.width, height: thumbnail.height, alt: title } : stillImage(path, title);
 }

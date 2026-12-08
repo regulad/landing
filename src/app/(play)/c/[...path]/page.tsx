@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ContentDetails } from "@/components/ui/contentDetails/contentDetails";
 import { authorName, siteOrigin, webzoneName } from "@/constants";
 import { contentHref, contentPaths, loadContent } from "@/lib/content";
-import { stillImage } from "@/lib/og/pageStill";
+import { pageImage } from "@/lib/og/pageStill";
 
 // A page for every MDX file in content/ but index.mdx, at its path there (src/lib/content.ts).
 
@@ -23,7 +23,9 @@ export async function generateStaticParams(): Promise<{ path: string[] }[]> {
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { path } = await params;
-    const { title, description, author = authorName, tags, "written-date": written, "updated-date": updated } = (await loadContent(path)).metadata;
+    const {
+        title, description, author = authorName, tags, "written-date": written, "updated-date": updated, opengraphThumbnail,
+    } = (await loadContent(path)).metadata;
     const url = contentHref(path);
     return {
         title,
@@ -39,8 +41,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
             modifiedTime: updated ?? undefined,
             authors: author,
             tags,
-            // A still of itself, since it has no counterpart on the other side.
-            images: [stillImage(url, title)],
+            // Its own, if its frontmatter names one, or else a still of itself, since it has no counterpart on the other
+            // side.
+            images: [pageImage(url, title, opengraphThumbnail)],
         },
     };
 }

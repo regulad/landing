@@ -3,8 +3,11 @@ import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
-/** The local rehype plugins that withMDX (below) runs, by absolute path, and that webpack's cache depends on. */
+/** The local remark and rehype plugins that withMDX (below) runs, by absolute path, and that webpack's cache depends on. */
 const localPlugin = (name: string) => join(process.cwd(), "src", "lib", `${name}.ts`);
+const REMARK_PLUGINS = {
+  frontmatterImages: localPlugin("remarkFrontmatterImages"),
+};
 const REHYPE_PLUGINS = {
   photoStore: localPlugin("rehypePhotoStore"),
   mermaid: localPlugin("rehypeMermaid"),
@@ -54,6 +57,7 @@ const nextConfig: NextConfig = {
   webpack: (config) => {
     if (config.cache?.type === "filesystem") {
       config.cache.buildDependencies.mdxPlugins = [
+        ...Object.values(REMARK_PLUGINS),
         ...Object.values(REHYPE_PLUGINS),
         localPlugin("photoStore"),
         localPlugin("colorSchemeSwitch"),
@@ -66,7 +70,8 @@ const nextConfig: NextConfig = {
 
 // Compiles the MDX in content/ (src/lib/content.ts), under webpack and Turbopack alike. A file's YAML frontmatter
 // (remark-frontmatter) becomes its `metadata` export (remark-mdx-frontmatter), which src/lib/content.ts reads; a file
-// that also exports a `metadata` of its own fails to compile, by the plugin's default. It's GitHub Flavored Markdown
+// that also exports a `metadata` of its own fails to compile, by the plugin's default. An image the frontmatter names
+// by its path, its opengraphThumbnail, becomes an import of it (src/lib/remarkFrontmatterImages.ts). It's GitHub Flavored Markdown
 // (remark-gfm), so a bare URL is a link, as on GitHub, which MDX alone doesn't make; strikethrough takes two tildes
 // only, since prose writes one for "about" (`~5 ms`). A heading such as "Table of Contents" is filled with a numbered
 // list of links to the headings after it (remark-toc), and rehype-slug gives every heading the id they point to, by the
@@ -84,6 +89,7 @@ const withMDX = createMDX({
     remarkPlugins: [
       "remark-frontmatter",
       ["remark-mdx-frontmatter", { name: "metadata" }],
+      [REMARK_PLUGINS.frontmatterImages, { name: "metadata" }],
       ["remark-gfm", { singleTilde: false }],
       ["remark-toc", { ordered: true }],
     ],

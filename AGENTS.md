@@ -170,7 +170,9 @@ from `master`. [README.md](README.md) covers running it.
   there, however far that was; a page that commits after the growth's end fades in at the window's size.
   `FADE_IN_SECONDS`, `FADE_BLUR_PIXELS`, `GROW_SECONDS` and `GROW_EASING`, which Parker tunes, are the fade's length
   and blur, and the growth's length and easing.
-- What tells the page from the thumbnail is made to agree, or hidden (Parker, 2026-12-07):
+- What tells the page from the thumbnail is made to agree, or hidden (Parker, 2026-12-07), where the thumbnail is a
+  still of the page. A thumbnail of the entry's own (`opengraphThumbnail`, Content) isn't, and the fade alone hides
+  the swap from it:
   - Layout: the page is laid out in a viewport that's its OpenGraph still's when it takes over, 800 by 420 CSS pixels
     (`OG_VIEWPORT` in `src/lib/og/viewport.ts`), which is how the thumbnail shows it, and grows to the window's by the
     growth's end, from however far the growth had come (`--blog-swap`). It grew with the whole growth at first, from
@@ -280,13 +282,14 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   span the column, are the browser's bars, above its entries and below them, and go between each entry and the next
   (Parker, 2026-12-07). The description is the frontmatter's alone:
   never prose from the entry, and never a summary of it, a machine's least of all (Parker, 2026-12-07). The thumbnail
-  is the page's OpenGraph image, a still of the page (`stillImage`), in the hr's sunken border (`sunkenBorder` in
-  `classicAddendum.css`): the fallback for an entry without a thumbnail of its own, which none has yet (Parker,
-  2026-12-07). It's drawn as it is, not through next/image's optimizer, which fetches a local image without the
-  request's headers since Next.js 15.4.5 (CVE-2025-57752's fix), so without the Host that `/og/` draws the page from.
-  It's in the scheme the visitor's browser prefers, as the page is (Parker, 2026-12-07): a `<picture>` whose source
-  for each scheme but the cards' is the still drawn in it (`stillImage`'s `?mode`), and whose `<img>` is the OpenGraph
-  image. The browser chooses, without a script, and fetches only the one it shows.
+  is the page's OpenGraph image (`pageImage` in `src/lib/og/pageStill.ts`), in the hr's sunken border (`sunkenBorder`
+  in `classicAddendum.css`): its `opengraphThumbnail` (below), or a still of the page (`stillImage`), the fallback for
+  an entry without a thumbnail of its own (Parker, 2026-12-07). It's drawn as it is, not through next/image's
+  optimizer, which fetches a local image without the request's headers since Next.js 15.4.5 (CVE-2025-57752's fix),
+  so without the Host that `/og/` draws the page from. A still is in the scheme the visitor's browser prefers, as the
+  page is (Parker, 2026-12-07): a `<picture>` whose source for each scheme but the cards' is the still drawn in it
+  (`stillImage`'s `?mode`), and whose `<img>` is the OpenGraph image. The browser chooses, without a script, and
+  fetches only the one it shows.
 - A rule on the play side spans the column, as the rest of the page's text does, and only one marked `pageSpanBreak`
   spans the page: the play layout's, under its header and after its page (`classicAddendum.css`, Parker,
   2026-12-07).
@@ -295,7 +298,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   OpenGraph's data as the frontmatter fills (Parker, 2026-12-06): its `description`, which is optional, and without
   which the page takes the site's (`siteDescription`); its tags as `keywords` and `article:tag`; its days as
   `article:published_time` and `article:modified_time`; its `author`, which is Parker's name (`authorName`) unless
-  the frontmatter gives another, as `article:author`; and `webzoneName` and `en_US` as its site name and locale. Next.js copies the title and description into `og:title` and `og:description`, and the
+  the frontmatter gives another, as `article:author`; its `opengraphThumbnail`, if it has one, as its image, in place
+  of a still of the page (Parker, 2026-12-07); and `webzoneName` and `en_US` as its site name and locale. Next.js copies the title and description into `og:title` and `og:description`, and the
   OpenGraph data into the Twitter card's, so neither is given twice. Its `og:url` is its address at `siteOrigin`,
   `https://regulad.net`, on every deployment: without a `metadataBase`, Next.js leaves `og:url` relative, though it
   resolves an image's URL against the deployment's own address (`resolve-url.js`, Next.js 16.4.6). A `metadataBase`
@@ -304,8 +308,13 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   (`name: "metadata"`, `next.config.ts`), which `src/lib/content.ts` reads, rather than an `export const metadata` in
   the file (Parker, 2026-12-06). A file that also exports a `metadata` of its own fails to compile, by the plugin's
   default (`conflict: 'throw'`). YAML holds only literal values, so anything computed, such as a value from an
-  `import`, would still be an `export`, under another name. YAML types an unquoted value itself: `title: 2026` is a
-  number, which `loadContent` turns away, and a title with a colon in it needs quotes. A date stays a string, since
+  `import`, would still be an `export`, under another name. The one exception is an image the frontmatter names by its
+  path, as a Markdown image is named, which `src/lib/remarkFrontmatterImages.ts`, run after `remark-mdx-frontmatter`,
+  makes an import of it: `opengraphThumbnail: "@gimp/dl30rock.og.png"` (Parker, 2026-12-07). `remark-mdx-frontmatter`
+  can't do that itself, since its parsers are functions, which Turbopack can't take, and no package on npm does it
+  (checked 2026-12-07). YAML types an unquoted value itself: `title: 2026` is a number, which `loadContent` turns
+  away, and a title with a colon in it needs quotes, as does a path that starts with `@`, a character YAML reserves
+  (`yaml`: "Plain value cannot start with reserved character @"). A date stays a string, since
   the plugin parses with `yaml`, which follows YAML 1.2, and YAML 1.2 has no timestamps. Neither README makes a SemVer
   statement (checked 2026-12-06), so both are pinned exactly: `remark-frontmatter` at 5.0.0 and
   `remark-mdx-frontmatter` at 6.0.0.
@@ -417,7 +426,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   (2026-12-05), and so is `@mermaid-js/plugin-icons`, at the same version, as its README asks. `@fontsource/arimo` is
   pinned exactly too, at 5.3.0, and the `@iconify-json` packs: their READMEs make no SemVer statement (checked
   2026-12-05).
-- `next dev` doesn't compile MDX again when a local plugin (`src/lib/rehype*.ts`), something it imports, or a package
+- `next dev` doesn't compile MDX again when a local plugin (`src/lib/rehype*.ts` and `remark*.ts`), something it imports, or a package
   it imports changes or is installed: neither bundler knows the compilation depends on them. It keeps a compilation
   that failed, too: one that ran before `rehype-starry-night` was installed failed until the plugins' list changed
   (2026-12-05). Delete `.next/dev/cache` and restart it.
@@ -972,7 +981,7 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   it for any page of the site, a 404 for a path that isn't one, drawn in the scheme its `?mode` asks for, as
   `/_github`'s does, and a 400 for any other query. A page points to it with
   `openGraph: { images: [stillImage(path)] }` in its metadata, as `/c/[...path]`'s `generateMetadata` does for every
-  content page; a new static page does the same. It can't be an `opengraph-image.tsx`: a root one can't know which page
+  content page without an `opengraphThumbnail` (Content); a new static page does the same. It can't be an `opengraph-image.tsx`: a root one can't know which page
   it's for, and Next.js refuses one under a catch-all segment ("Catch-all must be the last part of the URL"), which
   fails the build and takes the dev server down.
   <!-- LTeX: rules#=EN_A_VS_AN -->

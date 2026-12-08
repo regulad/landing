@@ -4,6 +4,7 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { MDXContent } from "mdx/types";
+import type { StaticImageData } from "next/image";
 import { tags, type Tag } from "@/constants";
 
 // The play side's pages, as MDX in content/ at the repository's root (AGENTS.md, "Content").
@@ -36,6 +37,19 @@ export interface ContentMetadata {
     "written-date"?: string | null;
     /** The day it was last updated (parseDay), drawn under that; left out, or null, if it hasn't been. */
     "updated-date"?: string | null;
+    /**
+     * The page's OpenGraph image, which /blog shows as its thumbnail too (pageImage, src/lib/og/pageStill.ts), in place
+     * of a still of the page: an image named by its path, as a Markdown image is, such as `"@gimp/dl30rock.og.png"`,
+     * which the file's compilation imports (src/lib/remarkFrontmatterImages.ts).
+     */
+    opengraphThumbnail?: StaticImageData;
+}
+
+/** Whether `value` is an image's import, as src/lib/remarkFrontmatterImages.ts makes the path of one in frontmatter. */
+function isImage(value: unknown): value is StaticImageData {
+    const image = value as Partial<StaticImageData> | null;
+    return typeof image === "object" && image !== null && typeof image.src === "string" && typeof image.width === "number"
+        && typeof image.height === "number";
 }
 
 /**
@@ -67,6 +81,10 @@ const FIELDS = {
     "updated-date": {
         expected: "a date, such as 2026-12-06, or null",
         valid: (value) => value == null || parseDay(value) !== undefined,
+    },
+    opengraphThumbnail: {
+        expected: "an image, named by its path, such as \"@gimp/dl30rock.og.png\", which src/lib/remarkFrontmatterImages.ts imports",
+        valid: (value) => value === undefined || isImage(value),
     },
 } satisfies { [Key in keyof ContentMetadata]-?: { expected: string; valid: (value: unknown) => boolean } };
 
