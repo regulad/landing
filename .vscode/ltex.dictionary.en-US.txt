@@ -6,6 +6,7 @@ cairo
 camo
 carykh
 cgif
+ChronoTV
 CommonJS
 Cousine
 CRF
@@ -41,7 +42,6 @@ mcp
 mozjpeg
 NCSU
 OffscreenCanvas
-OpenClockInject
 Pagefind
 postcss
 prerendered
