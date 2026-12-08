@@ -97,8 +97,10 @@ body:has(#htmlSurrogate) {
 /* A blockquote's text is indented as IE9's was (classic.css), but by padding rather than margins, so that its box
    starts at the edge of the text around it, where its bar is drawn (below). In the column, the column's margins take
    the place of its own; anywhere deeper, such as inside another blockquote, it gives up classic.css's. The padding is
-   inside the column's width (preflight's box-sizing: border-box). */
-#htmlSurrogate #bodySurrogate blockquote {
+   inside the column's width (preflight's box-sizing: border-box). A figure's caption is drawn as a blockquote is, bar
+   and all (Parker, 2026-12-08). */
+#htmlSurrogate #bodySurrogate blockquote,
+#htmlSurrogate #bodySurrogate figcaption {
     position: relative;
     padding-left: var(--classic-indent);
     padding-right: var(--classic-indent);
@@ -113,7 +115,8 @@ body:has(#htmlSurrogate) {
    the right of right-to-left. It's the hr on its side (classic.css): as wide as the hr is tall, with the same sunken
    border, whose colors stay on the same sides rather than turning with it, so it's lit as the hr is, from the top
    left, on either side. */
-#htmlSurrogate #bodySurrogate blockquote::before {
+#htmlSurrogate #bodySurrogate blockquote::before,
+#htmlSurrogate #bodySurrogate figcaption::before {
     content: "";
     position: absolute;
     top: 0;
@@ -123,6 +126,19 @@ body:has(#htmlSurrogate) {
     border-width: var(--classic-rule-border);
     border-style: solid;
     border-color: var(--classic-border-inset);
+}
+
+/* A figure is spaced as a paragraph is, 1em above and below (classic.css), where preflight leaves it none, and what's
+   in it has no margins of its own, so its caption sits against what it captions, with nothing between them (Parker,
+   2026-12-08). Two IDs, to outrank classic.css's !important margins on a p, which a photo or a diagram is in. */
+#htmlSurrogate #bodySurrogate figure {
+    margin-top: 1em;
+    margin-bottom: 1em;
+}
+
+#htmlSurrogate #bodySurrogate figure > * {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
 }
 
 /* A box framed by the hr's sunken border (classic.css), as a blog entry's thumbnail is (BlogBrowser, Parker,

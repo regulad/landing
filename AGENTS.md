@@ -403,6 +403,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   them, since it would take the tag for a misspelling and for a sentence that doesn't start with a capital. A class
   that isn't a size, likelier a typo than not, fails the build, as do two sizes. A size changes nothing for an image at
   a URL or a diagram, which are drawn at their own size.
+- A figure's caption, a `<figcaption>` in a `<figure>`, is drawn as a blockquote is, bar and all, against what it
+  captions, with no margin between them (`classicAddendum.css`, Parker, 2026-12-08): the figure is spaced as a
+  paragraph is, and what's in it has no margins of its own. In MDX, a `<figcaption>` on the line right after an image
+  is in the image's paragraph, where HTML doesn't allow it, and React's hydration fails; a blank line before it keeps
+  it out.
 - A code block whose language is named, ```` ```java ````, is highlighted as GitHub highlights it, at build, by
   `rehype-starry-night` (`src/lib/rehypeHighlight.ts`, which `next.config.ts` runs after `rehype-mdx-import-media`)
   with every grammar `starry-night` has, rather than its default `common`: the TextMate grammars GitHub's Linguist
