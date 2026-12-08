@@ -815,7 +815,9 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   page's HTML, which jsdom parses, and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them,
   with their fonts. jsdom, which replaced htmlparser2, gives it a standard DOM, and runs the particles' bundle too.
   It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
-  `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; `:link` becomes `[href]`; an image takes the
+  `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; so are comments, since `ultrahtml` 1.7.0's
+  parser, which Takumi bundles, drops the text just before one, and React writes `<!-- -->` between text nodes that
+  sit together, which left a content page's tags line only its last tag (2026-12-08); `:link` becomes `[href]`; an image takes the
   `srcset` candidate a browser would at the density it's drawn at (`candidateFor`), on a card always the smallest,
   which Parker asked for once `/play` had photos (2026-11-29), or of a `srcset` of widths, a photo's drawn across the
   column, the narrowest as wide as the image it's drawn in, which no photo is wider than; and `text-decoration`

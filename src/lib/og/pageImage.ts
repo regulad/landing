@@ -31,6 +31,13 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 //   though it applies the longhands (https://github.com/kane50613/takumi/issues/2797). So those
 //   the site uses are split: text-decoration becomes text-decoration-line, and border, or a side's,
 //   becomes its width, style and colour (splitBorder). Once that's fixed, these patches can go.
+// - Comments are left out, which draw nothing anyway. Takumi 2.22.1 parses HTML with ultrahtml
+//   1.7.0's parse, which @takumi-rs/helpers bundles, and which drops the text just before a comment:
+//   its branch for a comment doesn't commit the text before it, as its branch for a tag does
+//   (commitTextNode, in natemoo-re/ultrahtml's src/index.ts). React's server rendering writes
+//   <!-- --> between text nodes that sit together, as a content page's tags are, so only the last
+//   tag was drawn (2026-12-08). Without the comments, those text nodes are written out as one. Once
+//   a Takumi release parses them, this patch can go.
 // - URLs become absolute, so Takumi fetches fonts and images from the page's own origin, and an
 //   image takes the candidate from its srcset that a browser would at the density it's drawn at,
 //   the smallest on a card (candidateFor).
@@ -274,6 +281,11 @@ export async function loadPage(
             }),
         );
         for (const element of document.querySelectorAll([...OMITTED, `[${OMIT_ATTRIBUTE}]`].join(", "))) element.remove();
+        // Every comment, which Takumi's parser drops the text before (the header).
+        const comments = document.createTreeWalker(document, window.NodeFilter.SHOW_COMMENT);
+        const found: Comment[] = [];
+        while (comments.nextNode()) found.push(comments.currentNode as Comment);
+        for (const comment of found) comment.remove();
         for (const image of document.querySelectorAll("img")) {
             // The candidate a browser would take at this density, alone: Takumi doesn't choose from
             // a srcset (candidateFor).
