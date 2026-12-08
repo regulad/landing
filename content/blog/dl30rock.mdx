@@ -1,5 +1,5 @@
 ---
-title: dl30rock
+title: Time-based latency compensation and real-time clip tagging for Valve Software's Deadlock
 tags:
   - deadlock
   - broadcast-engineering
@@ -9,13 +9,19 @@ tags:
   - homelab
   - blog
   - timekeeping
-written-date: 2026-12-06
-description: Solving a broadcast engineering problem for the web-based esports broadcaster Deadlock Night Shift
+written-date: 2026-12-08
+deadlockPillColor: "#563b2b"
+description: Solving a pair of broadcast engineering problems for the web-based esports broadcaster Deadlock Night Shift
+opengraphThumbnail: "@gimp/dl30rock.og.png"
+titleBackground: "@gimp/dl30rock.png"
 ---
 
 Much like our very own *Big Apple*, the [*Cursed Apple*](https://www.playdeadlock.com/cityneversleeps) too has a burgeoning television scene. And, just like the networks of yore, the broadcaster [*Deadlock Night Shift*](https://dlns.gg/) has encountered friction in its pipeline. In circumstances like these, it's time for some good old-fashioned broadcast engineering.
 
 This blog entry documents my experience and work as a solo participant in the DLNS Hackathon.
+
+![Two observer views side by side of Mina on a rooftop; it opens on the left well before it does on the right, showing the streams out of sync.](@/assets/27/27e22f37f5c1b2312fc3fa6f9ef91a8f68185973e835fabb3626f1ddf246e941.webm)
+![Two spectator views side by side, left from Newark and right from London, each showing Mina on a rooftop with a near-identical clock overlay at the bottom.](@/assets/47/47903a61d224b78a696cbfe566e3adfcbc5206a5a0f7710c43ef2207c243b574.webm)
 
 ## Table of Contents
 
@@ -31,6 +37,7 @@ It's been a while since I've held a broadcast engineering position, so it should
 
 After talking to [`@lotu`](discord://-/users/188918216008007680) and [`@person839`](discord://-/users/511703206796197890) (replay operator) on the DLNS server, I was able to piece together a working mental model of their workflow. Here's what it looks like:
 
+<figure>
 ```mermaid
 flowchart TD
     Valve[(fab:fa-steam Valve's Match Servers)] dlLinkA@-.-> DeadlockA
@@ -91,22 +98,24 @@ flowchart TD
     restream -.->|RTMP, RTMPS, HLS, or DASH| youtube([fab:fa-youtube YouTube's CDN])
     restream -.->|RTMP, RTMPS, or WHIP| twitch([fab:fa-twitch Twitch's CDN])
 ```
+<figcaption>This diagram is not a 1:1 map of the actual production. See footnotes[^intercom][^audio][^interoperator][^restream][^livedata] for more information.</figcaption>
+</figure>
 
 > The [`srtrelay`](https://github.com/voc/srtrelay) is a one-to-many hub: media comes in with a given `streamid`, and can then be pulled down by any number of clients provided they request the same `streamid`.
 
 > All dashed lines are links over the network. Thick links are dedicated serial interfaces, while thin links are shared mediums (like a LAN).
 
-> I didn't include things like crew intercom on this flowchart. While tools like those are important for a production, they don't directly affect the product the viewer sees, and are more-or-less interchangeable between equivalent products.
+[^intercom]: I didn't include things like crew intercom on this flowchart. While tools like those are important for a production, they don't directly affect the product the viewer sees, and are more-or-less interchangeable between equivalent products.
 
-> I also didn't include audio nor talent, but those are also definitely critical to a production.
+[^audio]: This diagram primarily focuses on the flow of video streams through the production. For gameplay, audio is a sidecar to the video, so all the synchronization I apply also applies to the audio. Talent audio and talent cameras are presumably mixed in at the TD's switch.
 
-> I didn't inquire about the link between the Replay Operator and the TD. It could be a direct RTMP or SRT stream, or it could go back through the relay. I've depicted it here as a direct link for simplicity's sake.
+[^interoperator]: I didn't inquire about the link between the Replay Operator and the TD. It could be a direct RTMP or SRT stream, or it could go back through the relay. I've depicted it here as a direct link for simplicity's sake.
 
-> Similarly, I didn't inquire about their uplink downstream of the TD's switching. They broadcast on both YouTube and Twitch, so I have a generic restreamer node on the graph that could represent one of many options for getting a stream to multiple platforms.
+[^restream]: Similarly, I didn't inquire about their uplink downstream of the TD's switching. They broadcast on both YouTube and Twitch, so I have a generic restreamer node on the graph that could represent one of many options for getting a stream to multiple platforms.
 
-> Finally, I was also told that some live match data was collected beyond that which is available on https://deadlock-api.com, but was not told anything more. Fortunately, my plan didn't need it.
+[^livedata]: Finally, I was also told that some live match data was collected beyond that which is available on https://deadlock-api.com, but was not told anything more. Fortunately, my plan didn't need it.
 
-Complicated, right? No, not *too* complicated. Most of the large logical blocks of the workflow match what I've encountered on other productions. For comparison, I previously had worked on ESPN+ productions at NCSU's OIT as a camera operator and director-in-training. There, our workflow looked like this:
+Complicated, right? No, not *too* complicated. Most of the large logical blocks of the workflow match what I've encountered on other productions. For comparison, I previously had worked on collegiate ESPN+ productions at NCSU's OIT as a camera operator and director-in-training. There, our workflow looked like this:
 
 ```mermaid
 flowchart LR
@@ -133,7 +142,7 @@ flowchart LR
 
 > vMix drove two monitors: one for the TD, one for the Replay Op. Both had their own set of control planes; they were effectively two completely separate stations.
 
-A workflow like that is basically the minimum viable product for a live sports broadcast in the contemporary era. Viewers expect replays, overlays, and live stats on their content. We used a second computer to run the scoreboard OCR, draw an overlay, and then draw it over the SDI output. vMix is an all-in-one piece of software: it can do basically everything needed for a production: audio, compositing, recording, and effects. It's used all across the industry, but, it carries a massive per-computer license fee.
+A workflow like that is basically the minimum viable product for a live sports broadcast in the contemporary era. Viewers expect replays, overlays, and live stats on their content. We used a second computer to run the scoreboard OCR, draw an overlay, and then draw it over the SDI output. vMix is an all-in-one piece of software that can do everything needed for a production: audio, compositing, recording, and effects. It's used all across the industry, but it carries a massive per-computer license fee.
 
 Major differences include:
 
@@ -145,26 +154,35 @@ Major differences include:
 
 From watching the stream, it was also evident that:
 
-- In some cases, instant replays and bugs can take time to cue up
+- In some cases, instant replays and graphics can take time to cue up
 - Different observer views can be temporally mismatched
 
-The DNLS stack appears to have been driven by what was available: [OBS](https://obsproject.com/) is free, and most streamers are either familiar with it or a derivative thereof. OBS is FOSS: it can be used for free in commercial productions. [While instant replays do appear to be supported in newer versions of OBS](https://obsproject.com/forum/resources/how-to-setup-instant-replay-in-obs-studio.613/), it came as no surprise to me that DLNS had vMix on-deck for replay ops, as it's the de facto industry standard. Indeed, `person839`, the replay operator I spoke to, also has experience working in sports broadcasting. OBS's instant replay does not appear to be very well-known among OBS operators, either. (writing this entry was the first time I learned about it)
+The DLNS stack appears to have been driven by what was available: [OBS](https://obsproject.com/) is free, and most streamers are either familiar with it or a derivative thereof. OBS is FOSS: it can be used for free in commercial productions. [While instant replays do appear to be supported in newer versions of OBS](https://obsproject.com/forum/resources/how-to-setup-instant-replay-in-obs-studio.613/), it came as no surprise to me that DLNS had vMix on-deck for replay ops, as it's the de facto industry standard. Indeed, `person839`, the replay operator I spoke to, also has experience working in sports broadcasting. OBS's instant replay does not appear to be very well-known among OBS operators, either. (writing this entry was the first time I learned about it)
 
-## Pain Points
+## Planning My Solution
 
 With an understanding of the DLNS production in hand, it was time to choose a target to tackle. I thought I could help the replay cuing and stream synchronization by doing the following:
 
-1. Synchronize the clocks of all sources and switches participating in the production
-2. Use the synchronized clocks to timestamp stream sources
-3. Use the timestamped streams to synchronize the streams for consumers of them (i.e., the replay operator and the technical director)
-4. Use the synchronized and timestamped feeds coming into the replay operator's machine to find the in-game-time of a given point on the stream
-5. Use https://deadlock-api.com to annotate replay clips with what happened at a specific point in game-time
+1. Synchronize the clocks of all sources and switches participating in the production, and timestamp stream sources with the clock
+2. Use the timestamped streams to synchronize the streams for consumers of them (i.e., the replay operator and the technical director)
+3. Use the synchronized and timestamped feeds coming into the replay operator's machine to find the in-game-time of a given point on the stream
+4. Use https://deadlock-api.com to annotate replay clips with what happened at a specific point in game-time
 
-
+The four goals I selected could be broken up into two problems, with the second dependent on the first.
 
 ## Problem #1: Stream Synchronization
 
-Let's return to the map
+### NTP and You
+
+As mentioned before, synchronizing the clocks between the nodes of the production is a necessary precondition to attempting to solve the stream synchronization problem.
+
+MISB ST 0604
+
+TODO
+
+### Working Smarter
+
+With a timecode format settled on, and with all nodes participating in the production synced to UTC, I can now move on to actually synchronizing the separate incoming streams.
 
 ```mermaid
 flowchart TD
@@ -207,7 +225,7 @@ flowchart TD
     classDef srtIngestsA stroke:red;
     classDef srtIngestsB stroke:green;
     classDef srtIngestsC stroke:blue;
-    classDef replayIngests stroke:yellow;
+    classDef replayIngests stroke:orange;
     classDef tdIngests stroke:purple;
 
     class srtIngestA srtIngestsA
@@ -226,42 +244,55 @@ TODO
 
 ### Results
 
-To properly measure the difference our stream-synchronization work made, TODO
+To properly measure the difference my stream-synchronization work made, TODO
 
 #### Control
 
 I set up the control environment as follows:
 
-- Two observer hosts, located in London and Newark respectively
-- Relay hosted in Newark (~4ms mean to other Newark host ~80ms mean to London host)
+- Two observer hosts, located in Newark and London (shown as left and right respectively)
+- Both observer OBS 32.0.1 installations set up with the `ChronoTV` OBS plugin
+- Both observers set up with an instance of the `ChronoTV` timestamp source to be baked into the stream.
+- Both observer PCs had Windows Time configured and [checked](#checking-the-clock)
+- Relay hosted in Newark
 - OBS submitting to SRT relay with the default 120ms buffer and default "Network Buffering" setting
-- Our build of `srtrelay`, with the synchronization disabled
-- vMix receiving the feed in Raleigh (~30ms to relay)
+- My build of `srtrelay`, with the synchronization disabled
+- OBS 32.0.1 receiving the feed in Raleigh (~30ms to relay), with default buffers for a Media Source
+- **Both streams in OBS started at the same time**[^obs-play].
+
+I did not attempt to ensure that OS scheduler or encoders were identical. Both observers used OBS and Deadlock as they nominally would, including the use of hardware-accelerated encode. I also used hardware-accelerated decode for the incoming SRT streams.
+
+[^obs-play]: OBS's automatic stream-resumption stream-retry and stream-autopauses are probably deterministic in nature, but I did not wish to have them confound my results so I opened and closed the sources for each trial so that they would both start streaming from the relay at the same time. This is a case for client-side synchronization: if streams were synchronized in OBS itself, I wouldn't need to worry about this.
 
 Then, I had the two observers join a bot match and hover over me playing Mina. With a screen capture going, I used Rake and measured the frames between the two streams as I received them in Raleigh. I selected Rake because it's an instantaneously cast ability, and it has an after-cast animation that draws a large AOE box that's very obvious frame-to-frame.
 
-![`class:sizeMedium` vMix showing two SRT relay feeds of the same Deadlock match side by side, input 2 in preview and input 1 on program, visibly out of step.](@/assets/9a/9a12e4fc5aafd544e32c1af13477f24a34dd6ad75a91dc08178d837db45c48cd.gif)
+[^latency]: These ping readings were taken from the Deadlock UI directly. I am unsure if, at this time, these measurements are rolling means or are some other measure. I lean towards rolling means since they seem quite stable moment-to-moment and do not change much in the match.
+[^jitter]: As with latency, Deadlock does not show what statistical quantity the UI-shown jitter is a measurement of. I will be operating on the assumption that it is likely a percentile worst-case measurement since the values it tends to show (>~10ms) would be unreasonable packet-to-packet.
 
-> Sync off. Measured to be ~383ms by stepping through frame-wise. The London observer was on Preview (left) and the Newark host was on Program (right). It's possible vMix may render Preview and Program slightly out-of-step, I didn't check.
+TODO: no clip here, while Experiment has one
 
-The ~383ms between the two streams was very noticeable: the entire animation of Rake is \<300ms and TODO
+The TODO between the two streams was very noticeable: the entire animation of Rake is \<300ms and TODO
 
 #### Experiment
 
 With the control results in hand, I changed `srtrelay` to enable the synchronization feature I added, and had the observers re-connect to the relay. After restarting vMix, I recorded the following clip:
 
-![`class:sizeMedium` vMix showing the same two SRT relay feeds of the Deadlock match, input 2 in preview and input 1 on program, now nearly in step.](@/assets/09/09e561fa017bd4a3d86f217807b8e3cc52b636cdd6d440b44d9e448d2c205ef1.gif)
+TODO: still vMix, from the old recordings, where Control receives in OBS
 
-> Sync on. Measured to be ~100ms by stepping through frame-wise.
+![Two spectator views side by side, left from Newark and right from London, each showing Mina on a rooftop with a near-identical clock overlay at the bottom.](@/assets/47/47903a61d224b78a696cbfe566e3adfcbc5206a5a0f7710c43ef2207c243b574.webm)
 
-The sync module produced the following log lines:
+> Sync on. Measured to be TODO by stepping through frame-wise.
+
+Before analyzing the results, I'll temper my expectations: the Deadlock server both observers joined was not equidistant between the two observers. The Newark operator reported a 10ms latency to the Deadlock server used for the bot experiment, while the London operator reported a latency of 100ms[^latency] with considerable jitter (>7ms displayed in Deadlock[^jitter]). A naive subtraction would suggest that at least 90ms of latency between the two different views of the game could be expected.
+
+So, given the fact that I was expecting at least 90ms of difference between the two views, I'd consider the approach a **success**: the two incoming streams are now synchronized within a 59.97p frame/59.97i field (16.67ms) of each other.
+
+TODO: this rests on the old ~100ms measurement
 
 ```
-Dec 06 21:59:04 srtrelay srtrelay[26666]: 2026/12/07 02:59:04 INFO aligned component=timesync stream=london delay=4.002653839s latency=997.346161ms
-Dec 06 21:59:08 srtrelay srtrelay[26666]: 2026/12/07 02:59:08 INFO aligned component=timesync stream=newark delay=4.460510512s latency=539.489488ms
+Dec 08 15:56:31 srtrelay srtrelay[4253]: 2026/12/08 20:56:31 INFO aligned component=timesync stream=london delay=4.319050536s latency=680.949464ms
+Dec 08 15:56:44 srtrelay srtrelay[4253]: 2026/12/08 20:56:44 INFO aligned component=timesync stream=newark delay=3.695308917s latency=1.304691083s
 ```
-
-The verdict? A resounding success! TODO
 
 ## Problem #2: Replay Clip Annotation
 
@@ -271,35 +302,57 @@ TODO
 
 The following section is intended primarily for the judges of the DLNS hackathon and, if the stack is to be adopted, the crew of DLNS.
 
-Be warned, that, if you are reading it as an outsider, it may not be very actionable!
+Be warned that if you are reading it as an outsider, it may not be very actionable!
 
 ### Observer
 
-`OpenClockInject`, the OBS plugin I wrote to inject the needed MISB ST 0604 timestamps into the outgoing streams, is available as a signed one-click installer.
+`ChronoTV`, the OBS plugin I wrote to inject the needed MISB ST 0604 timestamps into the outgoing streams, is available as a signed one-click installer.
 
-`OpenClockInject`'s only requirements are OBS 31 or newer, Windows 11, and <span className="tooltip-span" title="processor must support AVX2">a processor made after ~2013</span>.
+`ChronoTV`'s only requirements are OBS 31 or newer, Windows 11, and <span className="tooltip-span" title="processor must support AVX2">a processor made after ~2013</span>.
 
 If you don't have it already, you'll also need the [Visual C++ Redistributable v14 (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-180#latest-supported-redistributable-version).
 
-[Download it here, on the GitHub Releases page of `regulad/OpenClockInject`](https://github.com/regulad/OpenClockInject/releases).
+[Download it here, on the GitHub Releases page of `regulad/ChronoTV`](https://github.com/regulad/ChronoTV/releases).
 
 Run the installer, and it'll set everything up as needed to inject accurate timestamps.
 
-![`class:sizeMedium` OpenClockInject installer's Clock step, with "Keep this computer's clock accurate" checked to set Windows Time to high-accuracy sync before installing.](@/assets/7b/7b9945925da36878c8b026fc85b8e211d75cb6e6b798ee85a408d9e72b08d45d.png)
+<figure>
+![`class:sizeMedium` ChronoTV for OBS installer's Clock step, with "Keep this computer's clock accurate" checked to set Windows Time to high-accuracy sync before installing.](@/assets/89/89d5a565053ad79d290d254b8c0cab3cf4b74021087c99df66cacdbec16b002d.png)
 
-> ***It is vitally important you check this box while installing `OpenClockInject`. It will configure Windows's NTP server to precisely discipline the clock. As before mentioned, accurate timekeeping is critical for the whole stack to work.***
+<figcaption>You may also see a shield on the Install button: installing takes an administrator's approval, which Windows asks for once you click it.</figcaption>
+</figure>
 
-![`class:sizeMedium` OpenClockInject installer's Clock step, with "Keep this computer's clock accurate" grayed out, and the installer notifying the user that the settings are already sufficient.](@/assets/33/335c0b7b369431148b138273b5ed9b2cb04ed2ea8d7455b6917802ad35c46ead.png)
+> ***It is vitally important you check this box while installing `ChronoTV`. It will configure Windows's NTP server to precisely discipline the clock. As mentioned before, accurate timekeeping is critical for the whole stack to work.***
+
+![`class:sizeMedium` ChronoTV for OBS installer's Clock step, with "Keep this computer's clock accurate" grayed out, and the installer notifying the user that the settings are already sufficient.](@/assets/ac/ac94da6cc2ad6f33bcd5df94b1949d6faf017dabc965d7a36b97af15447c76b9.png)
 
 > If your computer's timekeeping settings are already sufficient to keep time accurately, the box will instead be grayed out, and the installer will tell you as much. You can install without worry.
 
-![`class:sizeMedium` OpenClockInject installer's Done step, saying OBS loads the plugin on its next start and then stamps every streamed frame with the computer's time.](@/assets/04/04ff0ee2a1598a8da9270cb3edccab635d3f030765a515b35f750986f9c39426.png)
+![`class:sizeMedium` ChronoTV for OBS installer's Done step, saying OBS loads the plugin on its next start and then stamps every streamed frame with the computer's time.](@/assets/af/af9b8db723a017c42a4c71e73e96e0771cbdc3223d8ff92e80465e5e6e33fa1c.png)
 
-And, that's it! You don't need to do anything more to have your streams be timestamped, but, **you may need to wait up to 15 minutes to let Windows fully synchronize your time with a remote timeserver**. The plugin will warn you if you attempt to start a stream in OBS before synchronization has completed. You can retain the existing stream profile you had previously setup.
+And, that's it! You don't need to do anything more to have your streams be timestamped, but, **you may need to wait up to 15 minutes to let Windows fully synchronize your time with a remote timeserver**. The plugin will warn you if you attempt to start a stream in OBS before synchronization has completed. You can retain the existing stream profile you had previously set up.
+
+#### Checking the clock
+
+Once Windows has synchronized, OBS's status bar shows how far off it reckons your clock is, after the FPS, in green when it's within half a frame. **That should be good enough for your production. You should only follow the instructions below if you're attempting to troubleshoot a Windows Time issue.**
+
+To manually check the clock, run the following command in a terminal:
+
+```
+w32tm /stripchart /computer:time.cloudflare.com /samples:20
+```
+
+It asks Cloudflare's timeserver for the time 20 times, two seconds apart, and prints a line for each, like this one:
+
+```
+15:16:19, d:+00.0169189s o:+00.0003669s  [                           *                           ]
+```
+
+`d:` is the round trip to the server, and `o:` is how far your clock is from the server's, both in seconds. **Every `o:` should be within 0.008s (8ms) of zero, ahead or behind: about half a 60p frame.** Each offset is only as precise as half its round trip, so a `d:` much over 16ms makes the check less certain. If your offsets are larger, wait a few minutes and run it again; if they stay large, make sure your network lets NTP (UDP port 123) through.
 
 #### Aside: OBS SRT intricacies
 
-At publishing time, OBS will only attempt to send H.264 and H.265 streams down an SRT link, so, I only added H.264/AVC and H.265/HEVC support to the plugin. If you have an encoder that outputs media encoded differently than AVC/H.264 or HEVC/H.265 (e.g., AV1, VVC/H.266) it'll change itself to a different encoder. It appears to favor hardware AVC/H.264 encoders.
+As of OBS 33.0.3, OBS will only attempt to send H.264 and H.265 streams down an SRT link, so I only added H.264/AVC and H.265/HEVC support to the plugin. If you have an encoder that outputs media encoded differently than AVC/H.264 or HEVC/H.265 (e.g., AV1, VVC/H.266) it'll change itself to a different encoder. It appears to favor hardware AVC/H.264 encoders.
 
 [comment]: <> "LTeX: rules-=MORFOLOGIK_RULE_EN_US rules-=COMMA_COMPOUND_SENTENCE_2"
 
@@ -307,11 +360,11 @@ At publishing time, OBS will only attempt to send H.264 and H.265 streams down a
 
 [comment]: <> "LTeX: rules#=MORFOLOGIK_RULE_EN_US rules#=COMMA_COMPOUND_SENTENCE_2"
 
-If your production needs an encoder different from the one OBS sets, be sure to change it back. If you aren't sure: most productions use AVC/H.264. Those that have adopted newer codecs may use HEVC/H.265 instead. Use a hardware encoder unless you have a particular reason to use a software encoder (e.g., it is poorly implemented).
+**If your production needs an encoder different from the one OBS sets, be sure to change it back.** If you aren't sure: most productions use AVC/H.264. Those that have adopted newer codecs may use HEVC/H.265 instead. Use a hardware encoder unless you have a particular reason to use a software encoder (e.g., it is poorly implemented).
 
 ### Sysadmin (`srtrelay`)
 
-`c3voc`, the task group that authored `srtrelay`, [prefers to keep `srtrelay` minimal, so the stream-synchronization functionality we added will not be included in upstream distributions](https://github.com/voc/srtrelay/pull/94).
+`c3voc`, the task group that authored `srtrelay`, [prefers to keep `srtrelay` minimal, so the stream-synchronization functionality I added will not be included in upstream distributions](https://github.com/voc/srtrelay/pull/94).
 
 To move your [existing installation of `srtrelay`](https://github.com/voc/srtrelay) to my fork that adds the functionality, simply change the image reference in your `docker-compose` file.
 
@@ -367,13 +420,21 @@ After switching your install, nothing will immediately change. To enable the rel
 
 You can tune `targetLatency` as needed for your production.
 
+Be sure to restart `srtrelay` once you make the change to your configuration. If properly configured, you should see a log line like...
+
+```
+Dec 07 06:58:46 srtrelay srtrelay[648]: 2026/12/07 11:58:46 INFO the clock is being disciplined component=timesync maxerror=27.141ms
+```
+
+...emitted during the startup sequence of your relay. This confirms that the clock is being disciplined and that `srtrelay` is configured to align streams based on the MISB ST 0604 timestamps publishing callers will include.
+
 ### Technical Director
 
 If `srtrelay` has already been configured, there's nothing more you need to do as a TD! You should immediately notice that all of your incoming SRT streams will be aligned.
 
 ### Replay Operator
 
-Just like a TD, you should immediately notice that incoming streams will be aligned. Auto-labelling replay clips requires installation of the separate `30rock` daemon.
+Just like a TD, you should immediately notice that incoming streams will be aligned. Auto-labeling replay clips requires installation of the separate `30rock` daemon.
 
 TODO
 
