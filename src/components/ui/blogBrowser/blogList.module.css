@@ -1,0 +1,30 @@
+/* The filter's summary (BlogControls), with its disclosure triangle after its text rather than
+   before it (Parker, 2026-12-08). Its own marker is hidden, and its ::after draws the triangle
+   Chrome draws for one, by Chromium's text_fragment_painter.cc (GetDisclosurePathPoints) and
+   list_marker.cc (DisclosureSymbolSize, RelativeSymbolMarkerRect, kClosureMarkerMarginEm), read
+   2026-12-08: in a square 0.66 times the font's size, with its bottom on the baseline and 0.4em
+   between it and the text, in the text's color, pointing to the line's end while the box is
+   closed, and down while it's open. It's a shape, as Chrome's is, so no font draws it. */
+.filter {
+    list-style: none;
+}
+
+/* WebKit's marker, which `list-style` doesn't hide where WebKit draws a summary's marker as this
+   pseudo-element rather than as ::marker. */
+.filter::-webkit-details-marker {
+    display: none;
+}
+
+.filter::after {
+    content: "";
+    display: inline-block;
+    width: 0.66em;
+    height: 0.66em;
+    margin-left: 0.4em;
+    background-color: currentColor;
+    clip-path: polygon(0 0, 86% 50%, 0 100%);
+}
+
+details[open] > .filter::after {
+    clip-path: polygon(0 7%, 50% 93%, 100% 7%);
+}

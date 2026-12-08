@@ -6,10 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode, Suspense, useEffect, useRef } from "react";
 import { blogBrowserText } from "@/constants";
 import { useVisitedLinks, VISITED_ISLAND_ATTRIBUTE } from "@/lib/visitedLinks";
+import styles from "./blogList.module.css";
 
 // /blog's entries as the URL's query has them (Parker, 2026-12-08): sorted by `sort`, filtered to those with any of
-// the `tag`s, and in pages of PAGE_SIZE, at `page`. The controls above them, a sort and a filter, and the pager below
-// them, write the query: the controls are a form that goes to /blog with theirs, and the pager's pages are links. So a
+// the `tag`s, and in pages of PAGE_SIZE, at `page`. The controls beside /blog's heading, a filter and a sort
+// (BlogListControls), and the pager below the entries, write the query: the controls are a form that goes to /blog
+// with theirs, and the pager's pages are links. So a
 // view is an address, which Back and Forward, a reload, and a link someone shares keep, and each change navigates as a
 // play page does, through the mosaic. The entries are BlogBrowser's, drawn on the server, which this only orders and
 // chooses from.
@@ -83,15 +85,32 @@ function hrefOf(path: string, view: View): string {
     return search ? `${path}?${search}` : path;
 }
 
-type Props = Readonly<{
+type ControlsProps = Readonly<{
     /** /blog's path, which the controls and the pager go to. */
     path: string;
-    items: readonly BlogItem[];
     /** The tags the filter offers. */
     offered: readonly string[];
 }>;
 
-/** /blog's controls, entries and pager, as the URL's query has them. */
+type Props = ControlsProps & Readonly<{ items: readonly BlogItem[] }>;
+
+/**
+ * /blog's controls, the filter and the sort, as the URL's query has them, which go beside its heading (Parker,
+ * 2026-12-08), apart from the entries, so each reads the query for itself.
+ */
+export function BlogListControls(props: ControlsProps) {
+    return (
+        <Suspense fallback={<BlogControls {...props} view={viewOf(new URLSearchParams(), props.offered)} />}>
+            <BlogControlsFromUrl {...props} />
+        </Suspense>
+    );
+}
+
+function BlogControlsFromUrl(props: ControlsProps) {
+    return <BlogControls {...props} view={viewOf(useSearchParams(), props.offered)} />;
+}
+
+/** /blog's entries and pager, as the URL's query has them. */
 export function BlogList(props: Props) {
     return (
         <Suspense fallback={<BlogView {...props} query={new URLSearchParams()} />}>
@@ -105,19 +124,18 @@ function BlogViewFromUrl(props: Props) {
 }
 
 function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URLSearchParams }>) {
+    // A page past the last is the last, which only the entries know.
     const asked = viewOf(query, offered);
     const shown = items
         .filter((item) => asked.tags.length === 0 || item.tags.some((tag) => asked.tags.includes(tag)))
         .toSorted(COMPARE[asked.sort]);
     const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
-    // A page past the last is the last.
     const view = { ...asked, page: Math.min(asked.page, pages) };
     // An island for the visited links' marking (src/lib/visitedLinks.ts), since React hydrates it after the page.
     const island = useRef<HTMLDivElement>(null);
     useVisitedLinks(island);
     return (
         <div ref={island} {...{ [VISITED_ISLAND_ATTRIBUTE]: "" }}>
-            <BlogControls path={path} view={view} offered={offered} />
             {/* Its bars, above its entries and below them: rules, as between each entry and the next (Parker,
                 2026-12-07). */}
             <hr />
@@ -134,14 +152,36 @@ function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URL
 }
 
 /**
- * The sort, a dropdown, and the filter, a dropdown of the tags, each a checkbox: a form that goes to /blog with them
- * as each changes, leaving out the page, so that a new view starts at its first. Each control is keyed by its value
- * in the view, so that one the visitor changed is the view's again after Back or Forward, as it would be with the
- * value bound, which would put the old value back before the mosaic replays the submission (mosaic.tsx).
+ * The filter, the tags, each a checkbox, in a box that opens over the entries rather than moving them, and then the
+ * sort, a dropdown, at the column's right edge (Parker, 2026-12-08): a form that goes to /blog with them as any of them
+ * changes, leaving out the page, so that a new view starts at its first. Each control is keyed by its value in the
+ * view, so that one the visitor changed is the view's again after Back or Forward, as it would be with the value bound,
+ * which would put the old value back before the mosaic replays the submission (mosaic.tsx). The filter's box stays
+ * open while its checkboxes change the view, and closes as a dropdown's list does, at a press outside it or at Escape.
  */
-function BlogControls({ path, view, offered }: Readonly<{ path: string, view: View, offered: readonly string[] }>) {
+function BlogControls({ path, view, offered }: Readonly<ControlsProps & { view: View }>) {
     const form = useRef<HTMLFormElement>(null);
+    const filter = useRef<HTMLDetailsElement>(null);
     const submit = () => form.current?.requestSubmit();
+    useEffect(() => {
+        const element = filter.current;
+        if (!element) return;
+        const document = element.ownerDocument;
+        const press = (event: PointerEvent) => {
+            if (element.open && !(event.target instanceof Node && element.contains(event.target))) element.open = false;
+        };
+        const key = (event: KeyboardEvent) => {
+            if (!element.open || event.key !== "Escape") return;
+            element.open = false;
+            element.querySelector("summary")?.focus();
+        };
+        document.addEventListener("pointerdown", press);
+        document.addEventListener("keydown", key);
+        return () => {
+            document.removeEventListener("pointerdown", press);
+            document.removeEventListener("keydown", key);
+        };
+    }, []);
     useEffect(() => {
         const element = form.current;
         if (!element) return;
@@ -155,29 +195,32 @@ function BlogControls({ path, view, offered }: Readonly<{ path: string, view: Vi
         return () => element.removeEventListener("formdata", omitDefaultSort);
     }, []);
     return (
-        // On their first lines' baselines, so the filter's summary is level with the sort's label, which is in a
-        // paragraph, with its margins, and the filter's checkboxes open below it.
+        // On their first lines' baselines, so the filter's summary is level with the sort's label, and both with the
+        // heading beside them (BlogBrowser).
         <Form ref={form} action={path} className="flex flex-wrap items-baseline gap-x-4">
-            <p>
-                <label>
-                    {blogBrowserText.sort}{" "}
-                    <select key={view.sort} name="sort" defaultValue={view.sort} onChange={submit}>
-                        {SORTS.map((sort) => <option key={sort} value={sort}>{blogBrowserText.sorts[sort]}</option>)}
-                    </select>
-                </label>
-            </p>
-            <details>
-                <summary>{blogBrowserText.filter}</summary>
-                {offered.map((tag) => {
-                    const checked = view.tags.includes(tag);
-                    return (
-                        <label key={tag} className="block">
-                            <input key={String(checked)} type="checkbox" name="tag" value={tag} defaultChecked={checked} onChange={submit} />{" "}
-                            {tag}
-                        </label>
-                    );
-                })}
+            {/* The box's containing block, which it hangs below, from its left. */}
+            <details ref={filter} className="relative">
+                {/* Its triangle after its text (blogList.module.css). */}
+                <summary className={styles.filter}>{blogBrowserText.filter}</summary>
+                {/* Drawn as a dropdown's list is, in the field's background inside a border, over the entries after it. */}
+                <div className="absolute top-full left-0 z-10 border border-(--classic-border-dark) bg-(--classic-field) px-1 whitespace-nowrap">
+                    {offered.map((tag) => {
+                        const checked = view.tags.includes(tag);
+                        return (
+                            <label key={tag} className="block">
+                                <input key={String(checked)} type="checkbox" name="tag" value={tag} defaultChecked={checked} onChange={submit} />{" "}
+                                {tag}
+                            </label>
+                        );
+                    })}
+                </div>
             </details>
+            <label>
+                {blogBrowserText.sort}{" "}
+                <select key={view.sort} name="sort" defaultValue={view.sort} onChange={submit}>
+                    {SORTS.map((sort) => <option key={sort} value={sort}>{blogBrowserText.sorts[sort]}</option>)}
+                </select>
+            </label>
         </Form>
     );
 }

@@ -13,10 +13,5 @@ export const metadata: Metadata = {
 };
 
 export default function Blog() {
-    return (
-        <>
-            <h1>{blogName}</h1>
-            <BlogBrowser />
-        </>
-    );
+    return <BlogBrowser heading={<h1>{blogName}</h1>} />;
 }

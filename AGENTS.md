@@ -336,7 +336,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   never prose from the entry, and never a summary of it, a machine's least of all (Parker, 2026-12-07). The thumbnail
   is the page's OpenGraph image (`pageImage` in `src/lib/og/pageStill.ts`), in the hr's sunken border (`sunkenBorder`
   in `classicAddendum.css`): its `opengraphThumbnail` (below), or a still of the page (`stillImage`), the fallback for
-  an entry without a thumbnail of its own (Parker, 2026-12-07). It's drawn as it is, not through next/image's
+  an entry without a thumbnail of its own (Parker, 2026-12-07). It has an `<h2>`'s margin above it and a `<p>`'s below
+  it, and sits at the bottom of the entry's row (Parker, 2026-12-08): level with the description's last line where the
+  text is the taller, and with the title's top where it's the shorter. It's drawn as it is, not through next/image's
   optimizer, which fetches a local image without the request's headers since Next.js 15.4.5 (CVE-2025-57752's fix),
   so without the Host that `/og/` draws the page from. A still is in the scheme the visitor's browser prefers, as the
   page is (Parker, 2026-12-07): a `<picture>` whose source for each scheme but the cards' is the still drawn in it
@@ -353,9 +355,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - `/blog` shows its entries as the URL's query asks (`BlogList`, `src/components/ui/blogBrowser/blogList.tsx`, Parker,
   2026-12-08): sorted by `sort`, which is `title`, `oldest`, or `newest`, the default, the order `blogEntries` gives;
   filtered to those with any of its `tag` values; and in pages of `PAGE_SIZE`, 5, at `page`. A value it doesn't take,
-  such as a sort there isn't or a tag no entry has, is left out, and a page past the last is the last. The controls
-  above the entries, a dropdown for the sort and the filter's checkboxes in a `<details>`, are a `<Form>` that goes to
-  `/blog` with them as any of them changes, leaving out the page. The pager below, `« ‹ 1 2 › »`, is links. So each
+  such as a sort there isn't or a tag no entry has, is left out, and a page past the last is the last. The controls,
+  the filter's checkboxes in a `<details>` and then a dropdown for the sort, are a `<Form>` that goes to `/blog` with
+  them as any of them changes, leaving out the page. The pager below, `« ‹ 1 2 › »`, is links. So each
   view is an address, and each change navigates as a play page does, through the mosaic. Both leave a default out of
   the query: the pager's links by `hrefOf`, and the form by deleting the default sort in its `formdata` event, which
   Next.js's `<Form>` fires by building its URL from `new FormData(form)` (`form-shared.js`, Next.js 16.4.6). The
@@ -365,6 +367,15 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   takes a Suspense boundary, whose fallback, the view without a query, is the page's HTML: without a script, the
   controls and the pager still go to their addresses, which show that view.
   <!-- LTeX: rules#=SERIAL_COMMA_ON -->
+- The controls sit at the right of `/blog`'s heading, on its baseline, with the filter nearer the heading (Parker,
+  2026-12-08): `BlogBrowser` takes the page's `<h1>` as its `heading`, and the controls read the query in a Suspense
+  boundary of their own (`BlogListControls`). A flex container holds its items' margins, so the row takes the rules'
+  margin back, as the metadata block does (Content), which leaves the heading where it is on other pages. The filter
+  offers only the tags some entry carries: `bogey`, in `tags` though no page has it, is left there to show it (Parker,
+  2026-12-08). Its checkboxes are in a box that hangs from it, positioned absolutely, so it opens over the entries
+  rather than moving them. It closes as a dropdown's list does, at a press outside it or at Escape, but stays open
+  while its checkboxes change the view. Its triangle is after its text, in its summary's `::after` rather than its
+  `::marker`, drawn as Chrome draws a disclosure marker, by Chromium's own geometry (`blogList.module.css`).
 - A rule on the play side spans the column, as the rest of the page's text does, and only one marked `pageSpanBreak`
   spans the page: the play layout's, under its header and after its page (`classicAddendum.css`, Parker,
   2026-12-07).

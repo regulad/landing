@@ -289,6 +289,9 @@ export const tags = [
   "blog",
   // A page with it doesn't exist when NODE_ENV is production (contentPaths, src/lib/content.ts).
   "placeholder",
+  // A tag no page has, left here to show that /blog's filter offers only the tags its entries carry (BlogBrowser;
+  // Parker, 2026-12-08).
+  "bogey",
 ] as const;
 
 export type Tag = (typeof tags)[number];
