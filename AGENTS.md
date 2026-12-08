@@ -316,9 +316,12 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   Pulp (Licenses). Unlike the wiki's, it has no drop shadow, which doesn't fit the site, and it's half as far from the
   tag after it as the tags are apart, with no dot between them (Parker, 2026-12-08). Its background is the page's
   `deadlockPillColor`, a hex color in quotes, since YAML takes an unquoted `#` for a comment's start, as in
-  `deadlockPillColor: "#563b2b"`, or else black, the wiki's default. It grooves as Deadlock's small labels do, by the
-  game's own `TagGrooveSm`, the smallest of its grooves: it holds each of four tilts, 2 degrees at most, for half a
-  second and snaps to the next, without end, but for a visitor who prefers reduced motion (Parker, 2026-12-08). A span
+  `deadlockPillColor: "#563b2b"`, or else black, the wiki's default. Its letters are the page's
+  `deadlockPillStroke`, written the same way, or else the wiki's #FFEFD7, as a hero's `--th-heroinfobox-tags-text`
+  sets them on the wiki, and its `--th-heroinfobox-tags-back` the background (Parker, 2026-12-08). It grooves as
+  Deadlock's small labels do, by the game's own `TagGrooveSm`, the smallest of its grooves: it holds each of four
+  tilts, 2 degrees at most, for half a second and snaps to the next, without end, but for a visitor who prefers
+  reduced motion (Parker, 2026-12-08). A span
   around it, which is the flex item in its place, leaves room for its corners as it tilts, as much as the game's
   widest stepped groove, 3 degrees, would take (Parker, 2026-12-08). Under them go the days it was written and updated,
   `written-date` and `updated-date`, written as `2026-12-06`: `Written:` in an `<h5>`, and `Updated:` in an `<h6>`.

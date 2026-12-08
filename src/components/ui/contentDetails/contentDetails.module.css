@@ -37,8 +37,10 @@
    TemplateStyles, whose values these are, at the wiki's line height, 1.6 times the size, as
    Chrome 158 computes it there (2026-12-08), but without its drop shadow, which doesn't fit the
    site (Parker, 2026-12-08). It tilts as the wiki's first pill does. Its background is the page's
-   deadlockPillColor, inline, or else the wiki's own default, black. The pill is `immune` to
-   classic.css, whose rule for every span would set it in Tinos. */
+   deadlockPillColor, inline, or else the wiki's own default, black, and its letters the page's
+   deadlockPillStroke, or else the wiki's #FFEFD7, as a hero's `--th-heroinfobox-tags-back` and
+   `--th-heroinfobox-tags-text` set them on the wiki. The pill is `immune` to classic.css, whose
+   rule for every span would set it in Tinos. */
 .pill {
     padding: 2px 8px;
     background-color: #000000;

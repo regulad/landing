@@ -28,18 +28,18 @@ const PILL_TAG: Tag = "deadlock";
 /**
  * A page's tags, in a paragraph, each an element of its own, between middle dots that its
  * stylesheet draws; nothing if it has none. PILL_TAG, if it's one of them, goes first, as a pill
- * on the page's deadlockPillColor. The spaces between them, which a flex container doesn't draw,
- * keep them words apart for Pagefind and a copy of the text.
+ * on the page's deadlockPillColor, in its deadlockPillStroke. The spaces between them, which a
+ * flex container doesn't draw, keep them words apart for Pagefind and a copy of the text.
  */
 export function ContentTags({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
     if (!metadata.tags?.length) return null;
     const pill = metadata.tags.includes(PILL_TAG);
-    const color = metadata.deadlockPillColor;
+    const { deadlockPillColor: backgroundColor, deadlockPillStroke: color } = metadata;
     return (
         <p className={styles.tags}>
             {pill && (
                 <span className={styles.pillRoom}>
-                    <span className={clsx("immune", styles.pill)} style={color ? { backgroundColor: color } : undefined}>{PILL_TAG}</span>
+                    <span className={clsx("immune", styles.pill)} style={{ backgroundColor, color }}>{PILL_TAG}</span>
                 </span>
             )}
             {metadata.tags.filter((tag) => tag !== PILL_TAG).map((tag, index) => (

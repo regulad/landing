@@ -55,6 +55,11 @@ export interface ContentMetadata {
      * default, if it's left out.
      */
     deadlockPillColor?: string;
+    /**
+     * The color of the `deadlock` tag's pill's letters, as deadlockPillColor is of its background, and written as it is,
+     * such as `"#FFEFD7"`; deadlock.wiki's own, #FFEFD7, if it's left out (Parker, 2026-12-08).
+     */
+    deadlockPillStroke?: string;
 }
 
 /** Whether `value` is an image's import, as src/lib/remarkFrontmatterImages.ts makes the path of one in frontmatter. */
@@ -82,6 +87,13 @@ const IMAGE_FIELD = {
     valid: (value: unknown) => value === undefined || isImage(value),
 };
 
+/** What a key of a content file's frontmatter whose value is a color takes. */
+const COLOR_FIELD = {
+    expected: "a hex color in quotes, such as \"#563b2b\" (YAML takes an unquoted # for a comment's start)",
+    valid: (value: unknown) => value === undefined
+        || (typeof value === "string" && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)),
+};
+
 /** What each key of a content file's frontmatter takes, as its build error says it, and whether a value is that. */
 const FIELDS = {
     title: { expected: "a string", valid: (value) => typeof value === "string" },
@@ -102,11 +114,8 @@ const FIELDS = {
     },
     opengraphThumbnail: IMAGE_FIELD,
     titleBackground: IMAGE_FIELD,
-    deadlockPillColor: {
-        expected: "a hex color in quotes, such as \"#563b2b\" (YAML takes an unquoted # for a comment's start)",
-        valid: (value) => value === undefined
-            || (typeof value === "string" && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)),
-    },
+    deadlockPillColor: COLOR_FIELD,
+    deadlockPillStroke: COLOR_FIELD,
 } satisfies { [Key in keyof ContentMetadata]-?: { expected: string; valid: (value: unknown) => boolean } };
 
 /** `metadata`, the frontmatter of the content file at `path`, checked against ContentMetadata; the build fails if it's wrong. */
