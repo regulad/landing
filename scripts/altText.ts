@@ -1,17 +1,18 @@
 /**
- * Writes alt text for photos in the store (src/lib/photoStore.ts) with Claude, from each picture and the MDX page it's
- * on, and prints the Markdown that links each with it:
+ * Writes alt text for photos and videos in the store (src/lib/photoStore.ts) with Claude, from each picture and the MDX
+ * page it's on, and prints the Markdown that links each with it:
  *
  *     node scripts/altText.ts [--json] photo ... < page.mdx
  *
- * Each photo is named as content names it, `@/assets/3f/3f....jpg`, and the page, on stdin, is MDX that links it, with
- * or without alt text. With --json, it prints a line of JSON for each instead, `{ path, alt }`, for the photo-paste
- * extension (.vscode/extensions/photo-paste/), which runs it on the photos it files, with the page as it reads once
- * their links are in it.
+ * Each photo or video is named as content names it, `@/assets/3f/3f....jpg`, and the page, on stdin, is MDX that links
+ * it, with or without alt text. With --json, it prints a line of JSON for each instead, `{ path, alt }`, for the
+ * photo-paste extension (.vscode/extensions/photo-paste/), which runs it on the photos and videos it files, with the
+ * page as it reads once their links are in it.
  *
- * Claude (MODEL) is sent the page and the photo, drawn as a JPEG at most PICTURE_EDGE pixels on its long edge, which
- * sharp writes without the photo's metadata. The Anthropic SDK finds its own credentials: the profile `ant auth login`
- * signs in to, or ANTHROPIC_API_KEY.
+ * Claude (MODEL) is sent the page and the photo, or VIDEO_FRAMES frames of the video, which FFmpeg, on the PATH, takes
+ * from it, each drawn as a JPEG at most PICTURE_EDGE pixels on its long edge, which sharp writes without the photo's
+ * metadata. The Anthropic SDK finds its own credentials: the profile `ant auth login` signs in to, or
+ * ANTHROPIC_API_KEY.
  */
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
@@ -19,6 +20,7 @@ import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { filedPhotoPath, storeEntry } from "../src/lib/photoStore.ts";
+import { frameAt, probe } from "./ffmpeg.ts";
 
 /** The repository's root, which the store's paths are from. */
 const ROOT = join(import.meta.dirname, "..");
@@ -39,9 +41,14 @@ const PICTURE_EDGE = 1568;
  */
 const MAX_TOKENS = 8000;
 
+/** How many frames of a video Claude is sent, spread evenly over it, so that it sees what changes in the clip. */
+const VIDEO_FRAMES = 3;
+
 /** What the model is told its job is. */
-const SYSTEM = `You write the alt text for a photo on a page of a personal website. The user sends the photo, the \
-page's MDX source, and the photo's path, by which the page links it as a Markdown image.
+const SYSTEM = `You write the alt text for a photo, or a short video, on a page of a personal website. The user sends \
+the photo, or frames of the video in order, the page's MDX source, and the photo's or video's path, by which the page \
+links it as a Markdown image. A video plays muted and loops, as a GIF does: describe what it shows, and what changes \
+over it if that matters on the page.
 
 Write alt text that tells a reader who can't see the photo what it shows that matters on this page: its subject, and \
 whatever in it the text around it refers to or relies on. Don't repeat what the text around it already says, and \
@@ -54,8 +61,11 @@ quotation marks, no Markdown, and nothing before or after it.
 A tag in backticks at the start of an image's alt text, such as \`class:sizeSmall\`, sets how big the page draws the \
 image, and isn't part of its alt text: leave it out of yours.`;
 
-/** `photo` as Claude is sent it: its first frame, upright, as a base64 JPEG at most PICTURE_EDGE on its long edge. */
-async function picture(photo: string): Promise<string> {
+/**
+ * `photo`, a path or an image's bytes, as Claude is sent it: its first frame, upright, as a base64 JPEG at most
+ * PICTURE_EDGE on its long edge.
+ */
+async function picture(photo: string | Buffer): Promise<string> {
     const jpeg = await sharp(photo)
         .rotate()
         .resize({ width: PICTURE_EDGE, height: PICTURE_EDGE, fit: "inside", withoutEnlargement: true })
@@ -63,6 +73,15 @@ async function picture(photo: string): Promise<string> {
         .jpeg({ quality: 85 })
         .toBuffer();
     return jpeg.toString("base64");
+}
+
+/** VIDEO_FRAMES frames of `video`, in order, each in the middle of its share of the video, as Claude is sent them. */
+async function frames(video: string): Promise<string[]> {
+    const duration = Number((await probe(video)).format.duration);
+    if (!(duration > 0)) throw new Error(`FFmpeg can't read how long ${video} is`);
+    return Promise.all(Array.from({ length: VIDEO_FRAMES }, async (_, index) => {
+        return picture(await frameAt(video, ((index + 0.5) * duration) / VIDEO_FRAMES));
+    }));
 }
 
 /**
@@ -73,13 +92,18 @@ function escapeAlt(alt: string): string {
     return alt.replace(/\s+/g, " ").trim().replace(/[\\[\]{}<>*_`]/g, "\\$&");
 }
 
-/** The alt text Claude writes for the photo at `path`, as content names it, on `page`. */
+/** The alt text Claude writes for the photo or video at `path`, as content names it, on `page`. */
 async function altText(client: Anthropic, page: string, path: string): Promise<string> {
     const entry = storeEntry(path);
-    const photo = entry?.kind === "photo" ? filedPhotoPath(ROOT, entry.hash) : undefined;
-    if (!photo) throw new Error(`${path} isn't a photo in the store`);
+    const file = entry?.kind === "photo" || entry?.kind === "video" ? filedPhotoPath(ROOT, entry.hash) : undefined;
+    if (!entry || !file) throw new Error(`${path} isn't a photo or a video in the store`);
     if (!page.includes(`](${path}`)) throw new Error(`the page doesn't link ${path}`);
 
+    const video = entry.kind === "video";
+    const images = video ? await frames(join(ROOT, file)) : [await picture(join(ROOT, file))];
+    const what = video
+        ? `These are ${VIDEO_FRAMES} frames, in order, from the video at \`${path}\``
+        : `The photo is the image at \`${path}\``;
     const response = await client.messages.create({
         model: MODEL,
         max_tokens: MAX_TOKENS,
@@ -89,8 +113,8 @@ async function altText(client: Anthropic, page: string, path: string): Promise<s
         messages: [{
             role: "user",
             content: [
-                { type: "image", source: { type: "base64", media_type: "image/jpeg", data: await picture(join(ROOT, photo)) } },
-                { type: "text", text: `The photo is the image at \`${path}\` on this page:\n\n<page>\n${page}\n</page>` },
+                ...images.map((data) => ({ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data } })),
+                { type: "text", text: `${what} on this page:\n\n<page>\n${page}\n</page>` },
             ],
         }],
     });

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { defaultAttributes as importedMediaAttributes } from "rehype-mdx-import-media";
 
 /** The local remark and rehype plugins that withMDX (below) runs, by absolute path, and that webpack's cache depends on. */
 const localPlugin = (name: string) => join(process.cwd(), "src", "lib", `${name}.ts`);
@@ -49,12 +50,33 @@ const nextConfig: NextConfig = {
     { source: "/portfolio", destination: "https://github.com/regulad", permanent: false },
   ],
 
-  // webpack's cache (.next/cache/webpack), which Vercel restores between builds, keeps an MDX file's compilation until
-  // the file changes: it can't follow @next/mdx's import() of the remark and rehype plugins, which its log warns of, so
-  // it doesn't know the compilation depends on them. A change to a local plugin, to a module of src/ one imports
-  // (webpack can't follow a TypeScript file's imports either), or to the lockfile, for a package, so starts the cache
-  // afresh, as a change to this file does.
-  webpack: (config) => {
+  // A video in the photo store (src/lib/photoStore.ts), a .webm, imports as its URL, which neither bundler does by
+  // itself, and next/image takes no video. Under Turbopack (`next dev`) it's an `asset` module, which emits the file
+  // and gives its URL (Next.js's turbopack.rules docs, "Module types"). Under webpack, below, it's the same.
+  turbopack: {
+    rules: {
+      "*.webm": { type: "asset" },
+    },
+  },
+
+  webpack: (config, { dev, isServer, nextRuntime }) => {
+    // Under webpack (`next build`), a .webm is an asset module that's always a file, never a data URL, which Next.js
+    // names static/media/[name].[hash:8][ext] (its module.generator.asset) and gives a URL under /_next/ (its
+    // output.publicPath). Content's pages render in the server's compilation, whose output is .next/server/chunks/ in
+    // a build for Node.js, and .next/server/ otherwise, so a video it imports goes up to .next/static/, which is
+    // served, as next-image-loader sends a photo up (Next.js 16.4.6's webpack-config.js and next-image-loader).
+    config.module.rules.push({
+      test: /\.webm$/i,
+      type: "asset",
+      parser: { dataUrlCondition: () => false },
+      generator: isServer ? { outputPath: dev || nextRuntime === "edge" ? "../" : "../../" } : {},
+    });
+
+    // webpack's cache (.next/cache/webpack), which Vercel restores between builds, keeps an MDX file's compilation
+    // until the file changes: it can't follow @next/mdx's import() of the remark and rehype plugins, which its log
+    // warns of, so it doesn't know the compilation depends on them. A change to a local plugin, to a module of src/
+    // one imports (webpack can't follow a TypeScript file's imports either), or to the lockfile, for a package, so
+    // starts the cache afresh, as a change to this file does.
     if (config.cache?.type === "filesystem") {
       config.cache.buildDependencies.mdxPlugins = [
         ...Object.values(REMARK_PLUGINS),
@@ -80,7 +102,8 @@ const nextConfig: NextConfig = {
 // src/mdx-components.tsx draws with next/image. The path is imported as written (`resolve: false`), so content names a
 // photo in the store (src/lib/photoStore.ts) by the `@/` alias, `@/assets/3f/3f….jpg`, rather than the plugin putting
 // `./` before it. Before that, src/lib/rehypePhotoStore.ts marks each photo with its hash, which its tooltip is found
-// by. After it, src/lib/rehypeMermaid.ts draws each Mermaid block as a picture, a data URL that rehype-mdx-import-media
+// by, and gives a video's image its poster's path, as `poster`, which the plugin imports too, as well as the attributes
+// it imports by default (its defaultAttributes, whose `video` has `poster`, where an `img` has none). After it, src/lib/rehypeMermaid.ts draws each Mermaid block as a picture, a data URL that rehype-mdx-import-media
 // would otherwise make an import, and then src/lib/rehypeHighlight.ts highlights the other code blocks as GitHub does.
 // Plugins are named by string, since Turbopack can't take a function from JavaScript (Next.js's MDX guide), and a local
 // one by its absolute path, since @next/mdx resolves a name from the folder of the file it's compiling.
@@ -97,7 +120,13 @@ const withMDX = createMDX({
       "rehype-slug",
       ["rehype-autolink-headings", { behavior: "wrap", properties: { className: ["heading-link"] } }],
       REHYPE_PLUGINS.photoStore,
-      ["rehype-mdx-import-media", { resolve: false }],
+      [
+        "rehype-mdx-import-media",
+        {
+          resolve: false,
+          attributes: { ...importedMediaAttributes, img: [...(importedMediaAttributes.img ?? []), "poster"] },
+        },
+      ],
       REHYPE_PLUGINS.mermaid,
       REHYPE_PLUGINS.highlight,
     ],

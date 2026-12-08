@@ -1,9 +1,9 @@
 // @ts-check
 /// <reference types="vscode" />
 /**
- * The photo-paste extension (AGENTS.md, "The photo-paste extension"): a photo pasted or dropped into MDX is filed in the
- * photo store (src/lib/photoStore.ts) by scripts/importPhotos.ts, and linked where it lands, as `![](@/assets/...)`,
- * with the cursor in its empty alt text. Several make a photo grid, one to a line, each tagged `class:sizeSmall` so that
+ * The photo-paste extension (AGENTS.md, "The photo-paste extension"): a photo or a video pasted or dropped into MDX is
+ * filed in the photo store (src/lib/photoStore.ts) by scripts/importPhotos.ts, and linked where it lands, as
+ * `![](@/assets/...)`, with the cursor in its empty alt text. Several make a photo grid, one to a line, each tagged `class:sizeSmall` so that
  * they share a row, and Tab moves between their alt texts.
  * Claude then writes each one's alt text (scripts/altText.ts), which goes in a few seconds later, unless one's been
  * written there by then.
@@ -36,13 +36,15 @@ const TITLE = "File in the photo store and link";
 const MIME_TYPES = ["files", "text/uri-list", "image/*"];
 
 /**
- * What a file's name ends with if it's a picture, which the extension offers to file, leaving anything else to VS Code's
- * own edits. importPhotos.ts decides which it files, and its error says why it won't, which the extension shows.
+ * What a file's name ends with if it's a picture, a photo or a video, which the extension offers to file, leaving
+ * anything else to VS Code's own edits. importPhotos.ts decides which it files, and its error says why it won't, which
+ * the extension shows. A video takes a minute or so to file, since importPhotos.ts encodes it to VP9.
  */
-const PICTURE = /\.(avif|bmp|gif|heic|heif|jpe?g|png|tiff?|webp)$/i;
+const PICTURE = /\.(avif|bmp|gif|heic|heif|jpe?g|png|tiff?|webp|avi|m4v|mkv|mov|mp4|webm)$/i;
 
 /**
- * A picture being pasted or dropped: a file of its own, or only its bytes, under the name VS Code gives them.
+ * A picture being pasted or dropped: a file of its own, or only its bytes, under the name VS Code gives them, which
+ * only an image is (MIME_TYPES).
  *
  * @typedef {{ path: string } | { name: string, bytes: Uint8Array }} Picture
  */

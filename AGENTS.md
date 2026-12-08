@@ -574,6 +574,24 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   page that doesn't match what React renders, and React's hydration fails. The caption is drawn as a blockquote is, bar and all, against what it
   captions, with no margin between them (`classicAddendum.css`): the figure is spaced as a paragraph is, and what's in
   it has no margins of its own.
+- A video is a Markdown image of a video in the store (below), as a photo is: `![alt](@/assets/27/27e2....webm)`
+  (Parker, 2026-12-08). It's drawn as a photo is, across the column or at the size its alt text gives, but by
+  `ContentVideo` (`src/components/ui/contentVideo/`), a `<video>` of the size its sidecar gives, since its import
+  gives none. It plays muted, inline and in a loop, as a GIF does, with no controls, and a click opens it whole in a
+  new tab, as a photo's does. Its script plays it, since it carries no `autoplay` attribute, or holds it at its first frame
+  for a visitor who prefers reduced motion, and follows the preference as it changes. Without a script, it shows its first
+  frame (`preload="auto"`). Until a frame is decoded, it shows its poster, its first frame blurred (The photo store), as
+  its CSS background, which the frame then covers (Parker, 2026-12-08). The `poster` attribute would show over the
+  first frame until the video first plays, by the HTML Standard's show poster flag, which only playing or seeking
+  clears. So it would stay, blurred, for a visitor who prefers reduced motion or has no script. Chrome 158 and Firefox
+  160 drew the poster where a video had no frame, and Chrome 158 drew the sharp first frame for reduced motion
+  (2026-12-08). Its alt text is its `aria-label`, and its fallback content, which a browser that can't
+  play it shows. Each bundler imports a `.webm` as its URL (`next.config.ts`): Turbopack by a `turbopack.rules` entry
+  of type `asset`, and webpack by a rule of that type whose server build writes the file where the client's goes,
+  `.next/static/media/`, as `next-image-loader` sends an image there (its `outputPath`), so the URL the server renders
+  is the file's. `next start` served it as `video/webm`, with ranges and an immutable `Cache-Control`, and Chrome 158
+  and Firefox 160.0.1 played three of `dl30rock`'s 60 fps clips on one page, dropping 3 frames and 1 by
+  `getVideoPlaybackQuality()` (2026-12-08).
 - A code block whose language is named, ```` ```java ````, is highlighted as GitHub highlights it, at build, by
   `rehype-starry-night` (`src/lib/rehypeHighlight.ts`, which `next.config.ts` runs after `rehype-mdx-import-media`)
   with every grammar `starry-night` has, rather than its default `common`: the TextMate grammars GitHub's Linguist
@@ -669,13 +687,41 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   JPEG, PNG, WebP, GIF or AVIF, which next/image re-encodes for the browser that asks, rather than being converted to
   one (Parker, 2026-12-06). Its extension is ExifTool's for its contents, whatever its original's name. A format
   next/image can't take, such as HEIC or TIFF, is turned away; convert it first.
+- A video is kept as VP9 in WebM, one file at its full size, with no smaller copies and no fallback in another codec
+  (Parker, 2026-12-08), which the current Chrome, Firefox and Safari all play (`caniuse.com`, checked 2026-12-08). No codec
+  or container has a Baseline status: `web-features` has none. On `dl30rock`'s two clips, 3840 by 1080 at 60 fps,
+  VP9 came out 20 to 25% smaller than H.264 at the same mean VMAF, and 21 to 45% smaller at the same worst frame
+  (2026-12-08). An animated WebP at 60 fps, which Parker tried first, didn't play at full speed.
+  - `importPhotos.ts` encodes a video's original with FFmpeg, from the `PATH`, which regulad/dotfiles installs, as
+    Google's settings for VP9 on demand have it (`developers.google.com/media/vp9/settings/vod`, read 2026-12-08): two
+    passes at `-quality good`, the first at speed 4 and the second at 1 below 720 lines or 2 from 720 up, a keyframe
+    every 240 frames, and tile columns and threads by its width, at a CRF of `VIDEO_CRF`, 31, Google's for 1080 lines,
+    which Parker tunes. `syncOff`'s scored a VMAF of 96.3 against its master, and the two clips took 94 s together
+    (2026-12-08).
+  - It keeps the first video stream alone, without audio, subtitles, chapters or metadata, and the muxer and encoder
+    write their names without versions (`bitexact`). Its colors are converted to BT.709, at limited range, and tagged
+    so. An HDR original (PQ or HLG), one in BT.2020, or one whose pixels aren't square is turned away.
+  - ExifTool reads a WebM but can't write one (13.64's `-listwf`), so encoding it is what strips it, and `strayTags`
+    (`scripts/exiftool.ts`) checks it against the Matroska tags `KEPT_TAGS` allows.
+  - Its sidecar holds its width and height, since nothing else gives them to the page, and `checkPhotoStore.ts`
+    checks them, and that the file is one VP9 stream, through `ffprobe`.
+  - Its poster is a second sidecar beside it, `<hash>.poster.webp` (`POSTER_EXTENSION`): its first frame as the store
+    has it, which `importPhotos.ts` blurs and writes as a lossy WebP at the video's full size (Parker, 2026-12-08).
+    The blur is a Gaussian whose standard deviation is `POSTER_BLUR` of its long edge, which started at
+    `StillPlaceholder`'s blur, 14 px of 800, and which Parker tunes. Parker asked for it at half size if the blur compressed badly (2026-12-08). Losslessly it did, at 470 KB as WebP
+    and 834 KB as PNG, and as lossy WebP it didn't, at 23 KB, which half size would have made 8 KB (2026-12-08). AVIF was
+    11 KB, but Takumi 2.22.1 draws no AVIF. `importPhotos.ts --posters` makes every poster again, from the videos as
+    the store has them, after a change to how they're made.
+  - `rehypePhotoStore.ts` gives a video's image its poster's path, which `rehype-mdx-import-media` imports, as it does
+    `src`, since `next.config.ts` adds `poster` to the `img` attributes it imports. `checkPhotoStore.ts` checks
+    that each video has its poster, and each poster its video, at its size.
 - Originals go in `imports/`, which is gitignored, and `scripts/importPhotos.ts` files them; its header says how.
   `scripts/filmAnnotate.ts` writes a film scan's camera and film into it first, since that changes the original's bytes,
   and so its name. Before 2026-11-30 the originals were committed as they were, metadata and all; Parker left that
   history as it is, since nothing in it is sensitive to him but the serials, which he doesn't mind.
 - A sidecar never holds a photo's coordinates or when it was taken: `importPhotos.ts` reverse-geocodes the coordinates
   to the nearest town offline, from GeoNames' dumps (`local-reverse-geocoder`), so they never leave the machine.
-- A photo in content shows its sidecar as its `title`, the browser's own tooltip, and takes `.tooltip-span`'s dotted
+- A photo or a video in content shows its sidecar as its `title`, the browser's own tooltip, and takes `.tooltip-span`'s dotted
   underline, as the play side's text with a tooltip does (Parker, 2026-11-30). A photo whose sidecar says nothing has
   neither. The portrait has no tooltip: it's on the work side, and it isn't Parker's photo.
   - `src/lib/rehypePhotoStore.ts` marks each image with its photo's hash before `rehype-mdx-import-media` replaces its
@@ -699,7 +745,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   It runs `scripts/importPhotos.ts --json` on the photo, by the project's Node.js, and inserts `![](@/assets/...)`
   with the cursor in its empty alt text; several photos are a photo grid, one to a line, each tagged
   `` `class:sizeSmall` `` so that they share a row, with the cursor after the tag (Parker, 2026-12-06), and one alone
-  takes no tag, and is drawn across the column (Content). An image's bytes alone, as a
+  takes no tag, and is drawn across the column (Content). A video in a format FFmpeg reads, such as MP4, MOV, MKV or
+  WebM, is filed and linked the same way, encoded as the store keeps one (The photo store), which takes a minute or
+  so. An image's bytes alone, as a
   browser copies one, are imported from a temporary folder of their own. A picture `importPhotos.ts` won't take, such
   as a HEIC, gets its error as a message, and anything that isn't a picture is left to VS Code's own edits.
 - Claude writes each photo's alt text, from the picture and the page it's on, by `scripts/altText.ts`, which the
@@ -708,7 +756,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   one, which Claude is told isn't alt text. The model is Opus 5.5
   (`claude-opus-5-5`), at `low` effort, since it always thinks, and the alt text came in 2.6 s (2026-12-06). It's
   sent the page and the photo, at most 1,568 pixels on its long edge as a JPEG that sharp writes without the photo's
-  metadata, so a photo's coordinates still never leave the machine. The Anthropic SDK finds its own credentials: the
+  metadata, so a photo's coordinates still never leave the machine. For a video, it's sent `VIDEO_FRAMES`, 3, frames
+  in order, from the middles of the video's thirds, which FFmpeg takes, and told the video plays muted in a loop
+  (2026-12-08). The Anthropic SDK finds its own credentials: the
   profile `ant auth login` signs in to, which Parker uses (2026-12-06), or `ANTHROPIC_API_KEY`. Without either, or if
   the request fails, the extension shows why, and the link stays with its alt text empty. `altText.ts` also works on
   its own, for a photo linked already.
@@ -898,7 +948,8 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
     `linguist-generated`.
   - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).
   - `importPhotos.ts`, `filmAnnotate.ts` and `checkPhotoStore.ts` keep the photo store (above), and share
-    `exiftool.ts`. `altText.ts` writes a photo's alt text (The photo-paste extension, above).
+    `exiftool.ts`. `altText.ts` writes a photo's alt text (The photo-paste extension, above). `importPhotos.ts`,
+    `checkPhotoStore.ts` and `altText.ts` run FFmpeg's `ffmpeg` and `ffprobe`, from the `PATH`, through `ffmpeg.ts`.
   - `exportXcf.ts` exports GIMP's files (above).
   - Node.js runs them as TypeScript as they are, so their imports of `src/` end in `.ts`, which `tsconfig.json` allows
     (`allowImportingTsExtensions`), and reach only modules that import nothing Node.js can't load by itself, such as
@@ -1014,7 +1065,10 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   sit together, which left a content page's tags line only its last tag (2026-12-08); a closed `<details>` keeps only
   its `<summary>`, and a drop-down `<select>` only its selected `<option>`, since Takumi draws every child of both
   (`kane50613/takumi#2958`, `kane50613/takumi#2959`), which drew `/blog`'s filter open over its first entry
-  (2026-12-08); `:link` becomes `[href]`; an image takes the
+  (2026-12-08); a `<video>` becomes an image, `<img>`, of its poster (Content), or of an empty SVG of its size without
+  one, since Takumi draws no video, and drew its alt text in its place, as a line of its link, which left a still laid out shorter than the page (2026-12-08), and
+  the picture is laid out by the rules for both, such as Preflight's `display: block`, where Chrome 158 lays out the
+  video, to within a pixel; `:link` becomes `[href]`; an image takes the
   `srcset` candidate a browser would at the density it's drawn at (`candidateFor`), on a card always the smallest,
   which Parker asked for once `/play` had photos (2026-11-29), or of a `srcset` of widths, a photo's drawn across the
   column, the narrowest as wide as the image it's drawn in, which no photo is wider than; and `text-decoration`

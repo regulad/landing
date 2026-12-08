@@ -83,12 +83,22 @@ const KEPT_TAGS: Readonly<Partial<Record<string, ReadonlySet<string>>>> = {
         "AuxiliaryImageType", "CleanAperture", "Mirroring", "Rotation", "ImageSpatialExtent", "PixelAspectRatio",
         "ImagePixelDepth", "RelativeLocation",
     ]),
+    // A video's WebM, as importPhotos.ts writes it: the EBML header, its Info's timing, and the names of the muxer and
+    // the encoder, which `-bitexact` keeps to FFmpeg's libraries' names without their versions; and the video track's
+    // entry, and the tags FFmpeg's muxer writes for it, its encoder and its duration (ExifTool 13.64, 2026-12-08).
+    Matroska: new Set([
+        "EBMLVersion", "EBMLReadVersion", "DocType", "DocTypeVersion", "DocTypeReadVersion",
+        "TimecodeScale", "MuxingApp", "WritingApp", "Duration",
+        "TrackNumber", "TrackUID", "TrackLanguage", "TrackDefault", "CodecID", "TrackType",
+        "VideoFrameRate", "ImageWidth", "ImageHeight", "VideoScanType",
+        "TagTrackUID", "Encoder",
+    ]),
 };
 
 /**
- * The tags `photo` carries that a photo in the store mustn't, by group: everything but KEPT_GROUPS and KEPT_TAGS, and
- * STRAY_TAGS. It reads the whole file, without exiftool-vendored's default `-fast`, which skips what may follow a
- * JPEG's image.
+ * The tags `photo`, a photo or a video, carries that one in the store mustn't, by group: everything but KEPT_GROUPS
+ * and KEPT_TAGS, and STRAY_TAGS. It reads the whole file, without exiftool-vendored's default `-fast`, which skips what
+ * may follow a JPEG's image.
  */
 export async function strayTags(exiftool: ExifTool, photo: string): Promise<string[]> {
     const tags = await exiftool.readRaw<Record<string, unknown>>(photo, { readArgs: ["-G0", "-a"] });

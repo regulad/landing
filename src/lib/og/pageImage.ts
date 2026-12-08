@@ -44,6 +44,11 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 //   had its filter's box open over its first entry, and its sort's options side by side (2026-12-08;
 //   https://github.com/kane50613/takumi/issues/2958, https://github.com/kane50613/takumi/issues/2959).
 //   Once a Takumi release fixes one, its half of this patch can go.
+// - A <video> becomes an <img> of its poster, its first frame blurred, which ContentVideo draws as
+//   its background, as a browser draws it before its first frame, or of an empty SVG of the size
+//   it's drawn at without one. Either is laid out by the rules for both, such as Preflight's
+//   display: block. Takumi 2.22.1 draws no video: it drew the element's fallback, the alt text, as a
+//   line of the link it's in, so the still was laid out shorter than the page (2026-12-08).
 // - URLs become absolute, so Takumi fetches fonts and images from the page's own origin, and an
 //   image takes the candidate from its srcset that a browser would at the density it's drawn at,
 //   the smallest on a card (candidateFor).
@@ -298,6 +303,22 @@ export async function loadPage(
         }
         for (const select of document.querySelectorAll("select")) {
             if (!select.multiple && select.size <= 1) select.replaceChildren(...Array.from(select.selectedOptions).slice(0, 1));
+        }
+        // A <video> as its poster, or an empty picture of its size (the header).
+        for (const video of document.querySelectorAll("video")) {
+            const image = document.createElement("img");
+            for (const name of ["width", "height", "class", "style"]) {
+                const value = video.getAttribute(name);
+                if (value !== null) image.setAttribute(name, value);
+            }
+            const poster = /^url\(["']?(.+?)["']?\)$/.exec(video.style.backgroundImage)?.[1];
+            image.style.removeProperty("background-image");
+            image.style.removeProperty("background-size");
+            const [width, height] = [video.getAttribute("width") ?? "0", video.getAttribute("height") ?? "0"];
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`;
+            image.setAttribute("src", poster ? new URL(poster, pageUrl).href : `data:image/svg+xml,${encodeURIComponent(svg)}`);
+            image.setAttribute("alt", "");
+            video.replaceWith(image);
         }
         for (const image of document.querySelectorAll("img")) {
             // The candidate a browser would take at this density, alone: Takumi doesn't choose from
