@@ -545,15 +545,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - They're in Git LFS (`.gitattributes`), by Parker's choice (2026-12-07): each is tens of megabytes, saved whole again
   at each change, every copy of which git's own history would keep. The photo store stays in git itself, since its
   photos won't get too large. CI's checkout and Vercel's clone take only the pointers, which nothing they build reads.
-<!-- LTeX: rules-=EN_UNPAIRED_QUOTES rules-=UPPERCASE_SENTENCE_START -->
-- A push sends them by Git LFS's `pre-push` hook, but a clone's `pre-push` is pre-commit's, from regulad/dotfiles' Git
-  template, so Git LFS's is `.git/hooks/pre-push.legacy` instead, which pre-commit's runs first, with the same
-  arguments and refs (`_run_legacy` in pre-commit 4.7.0's `hook_impl.py`). pre-commit reads its shebang itself, and
-  finds a program on `PATH` only through `env`, so it starts `#!/usr/bin/env sh` rather than Git LFS's `#!/bin/sh`,
-  which Windows has no file at: a push failed with "Executable `/bin/sh` not found" until it did (2026-12-07).
-  `git lfs update` refuses to replace pre-commit's, so in a new clone, move pre-commit's aside, run it, rename the
-  `pre-push` it writes to `pre-push.legacy` and change its shebang, and move pre-commit's back.
-  <!-- LTeX: rules#=EN_UNPAIRED_QUOTES rules#=UPPERCASE_SENTENCE_START -->
+<!-- LTeX: rules-=EN_UNPAIRED_QUOTES -->
+- A push sends them by Git LFS's `pre-push` hook. A clone's `pre-push` is pre-commit's, so regulad/dotfiles' Git
+  template gives every clone Git LFS's as `.git/hooks/pre-push.legacy`, which pre-commit's runs first (its
+  `docs/git-hooks.md`, 2026-12-07). A clone older than the template's copy gets it from `git init` inside it.
+  <!-- LTeX: rules#=EN_UNPAIRED_QUOTES -->
 - `scripts/exportXcf.ts` exports each to PNGs in `gimp/dist/`, which is gitignored: itself, and a thumbnail's
   OpenGraph image and YouTube thumbnail (Parker, 2026-12-07). Its header gives the details. A page imports them by the
   `@gimp/` alias in `tsconfig.json`, which `next dev`'s Turbopack and `next build`'s webpack resolve, from TypeScript
