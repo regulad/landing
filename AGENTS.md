@@ -94,6 +94,11 @@ from `master`. [README.md](README.md) covers running it.
 - Font Awesome Free's icons, which a Mermaid diagram may draw (Content), are under CC BY 4.0. It asks for credit, so
   each diagram's SVG names the packs it draws from, with their author and license, in a comment, as Font Awesome's own
   files do.
+<!-- LTeX: rules-=EN_A_VS_AN dictionary+=Aurélio dictionary+=Heckert -->
+- The GNU head that an `FLink` to GNU's site draws (Content) is Aurélio A. Heckert's Bold GNU Head, from Simple Icons
+  through `react-icons`, under CC BY-SA 2.0 by Simple Icons' data, which gnu.org offers it under among others. It's
+  also the GNU Project's trademark, which the FSF lets a link to GNU's site use.
+<!-- LTeX: rules#=EN_A_VS_AN -->
 
 ## regulad/brand
 
@@ -371,7 +376,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   in `src/lib/utils.ts`, Parker, 2026-12-06); it had the site's icon before. `src/lib/favicon.ts` finds another site's
   icon as a browser would and puts it in the page as a data URL, so a visitor's browser asks no other site for it. So
   a build fetches every linked page and its icon; one that can't be fetched gets a globe, and a warning in the build's
-  log, rather than failing the build. A link to another scheme gets that scheme's icon from `SCHEME_ICONS`
+  log, rather than failing the build. A link to GitHub or to GNU's site isn't fetched: it gets Simple Icons' mark, in
+  the text's color, from `HOST_ICONS` (`fLink.tsx`, Parker, 2026-12-08), since gnu.org goes down a lot and isn't always
+  reachable, and GitHub's own icon doesn't always switch between light and dark. A link to another scheme gets that
+  scheme's icon from `SCHEME_ICONS`
   (`fLink.tsx`), such as the Discord social's for a `discord:` deep link, or a globe with a question mark for a scheme
   it doesn't list (Parker, 2026-12-05). The icon is awaited without a Suspense boundary (Parker, 2026-12-05): React
   outlines a boundary that resolves after the shell even in a prerendered page, so the static HTML held the
