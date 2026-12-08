@@ -50,13 +50,20 @@ async function writeSearchIndex({ outputs, projectDir }: BuildContext): Promise<
     const [{ JSDOM }, { close, createIndex }] = await Promise.all([import("jsdom"), import("pagefind")]);
 
     /**
-     * The file holding the response the build prerendered for `pathname`: a page's HTML, which Next.js hands over as a
-     * prerender's fallback, or the sitemap's XML, which it hands over as a static file (Next.js 16.4.6).
+     * `pathname` as a URL has it, percent-encoded. Next.js 16.4.6 hands a page over at its path as it is, such as
+     * `/c/blog/space test`, where the sitemap's URL for it has `/c/blog/space%20test` (2026-12-08). The URL parser
+     * encodes what a pathname has to, and leaves an escape as it is, so either comes out the same.
+     */
+    const urlPathname = (pathname: string): string => new URL(pathname, "http://pathname.invalid").pathname;
+
+    /**
+     * The file holding the response the build prerendered for `pathname`, as a URL has it: a page's HTML, which Next.js
+     * hands over as a prerender's fallback, or the sitemap's XML, which it hands over as a static file (Next.js 16.4.6).
      */
     const prerendered = (pathname: string): string => {
         const file =
-            outputs.prerenders.find((output) => output.pathname === pathname)?.fallback?.filePath ??
-            outputs.staticFiles.find((output) => output.pathname === pathname)?.filePath;
+            outputs.prerenders.find((output) => urlPathname(output.pathname) === pathname)?.fallback?.filePath ??
+            outputs.staticFiles.find((output) => urlPathname(output.pathname) === pathname)?.filePath;
         if (!file) throw new Error(`The build prerendered no file for ${pathname}, which the search index needs`);
         return file;
     };

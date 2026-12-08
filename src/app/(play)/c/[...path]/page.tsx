@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { MetadataBlock } from "@/components/ui/metadataBlock/metadataBlock";
 import { authorName, siteOrigin, webzoneName } from "@/constants";
-import { contentHref, contentPaths, loadContent } from "@/lib/content";
+import { contentHref, contentPaths, loadContent, resolveContentPath } from "@/lib/content";
 import { pageImage } from "@/lib/og/pageStill";
 
 // A page for every MDX file in content/ but index.mdx, at its path there (src/lib/content.ts).
@@ -15,6 +16,11 @@ export async function generateStaticParams(): Promise<{ path: string[] }[]> {
     return (await contentPaths()).map((path) => ({ path }));
 }
 
+/** The path under content/ of the page that `params` are for (resolveContentPath), or a 404. */
+async function contentPath(params: Props["params"]): Promise<string[]> {
+    return (await resolveContentPath((await params).path)) ?? notFound();
+}
+
 /**
  * The page's metadata, from its frontmatter: an article in its OpenGraph data, with every property
  * the frontmatter has a value for (Parker, 2026-12-06). Next.js copies the title, the template's
@@ -22,7 +28,7 @@ export async function generateStaticParams(): Promise<{ path: string[] }[]> {
  * Twitter card's, so neither is given twice.
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-    const { path } = await params;
+    const path = await contentPath(params);
     const {
         title, description, author = authorName, tags, "written-date": written, "updated-date": updated, opengraphThumbnail,
     } = (await loadContent(path)).metadata;
@@ -54,8 +60,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * it has one; then a rule across the column, and the file's body (Parker, 2026-12-08).
  */
 export default async function ContentPage({ params }: Props) {
-    const { path } = await params;
-    const { Content, metadata } = await loadContent(path);
+    const { Content, metadata } = await loadContent(await contentPath(params));
     return (
         <>
             <MetadataBlock metadata={metadata} />

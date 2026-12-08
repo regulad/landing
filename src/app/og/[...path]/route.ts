@@ -23,8 +23,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     try {
         return await stillResponse(path, colorScheme);
     } catch (error) {
-        // A path that isn't a page of the site has no image.
-        if (error instanceof FetchError && error.status === 404 && new URL(error.url).pathname === path) {
+        // A path that isn't a page of the site has no image. The path is compared as the fetch's URL has it,
+        // percent-encoded, whether or not Next.js handed its segments over so.
+        if (error instanceof FetchError && error.status === 404 && new URL(error.url).pathname === new URL(path, error.url).pathname) {
             return new Response(null, { status: 404 });
         }
         throw error;

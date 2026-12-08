@@ -256,7 +256,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 
 - `content/index.mdx` is `/play`. Every other file is a page at `/c/` and its path under `content/`:
   `content/nav/gallery.mdx` is `/c/nav/gallery`. A new file anywhere in `content/` is a new page with no new route, from
-  the one catch-all, `src/app/(play)/c/[...path]/page.tsx`, which prerenders them all and 404s anything else.
+  the one catch-all, `src/app/(play)/c/[...path]/page.tsx`, which prerenders them all and 404s anything else. A file's
+  name may have a space, or another character a URL escapes: its address percent-encodes each segment (`contentHref`
+  in `src/lib/content.ts`), as its links, `og:url`, sitemap entry and search result have it (2026-12-08). Next.js
+  16.4.6 hands the page its segments percent-encoded under `next dev`, and hands its prerendered HTML to the search
+  adapter under its path as it is, so the page (`resolveContentPath`) and the adapter match a path in either form.
 <!-- LTeX: rules-=EN_A_VS_AN -->
 <!-- LTeX: rules-=THE_SUPERLATIVE -->
 - Every page but `/play` opens with YAML frontmatter, whose keys are `ContentMetadata`'s (`src/lib/content.ts`), with

@@ -162,9 +162,33 @@ export async function contentPaths(): Promise<string[][]> {
     return paths.filter((_, index) => !placeholder[index]);
 }
 
-/** The address of the page at `path` (contentPaths): /c/ and its path under content/. */
+/**
+ * The address of the page at `path` (contentPaths): /c/ and its path under content/, each segment percent-encoded, so
+ * that a file whose name has a space, such as `lipsum copy.mdx`, is at a valid URL, `/c/blog/lipsum%20copy`, which is
+ * the pathname a browser shows for it, and which a link's, the sitemap's and og:url's are.
+ */
 export function contentHref(path: readonly string[]): string {
-    return `/c/${path.join("/")}`;
+    return `/c/${path.map(encodeURIComponent).join("/")}`;
+}
+
+/** `segment` percent-decoded, or as it is if it isn't valid percent-encoding. */
+function decodeSegment(segment: string): string {
+    try {
+        return decodeURIComponent(segment);
+    } catch {
+        return segment;
+    }
+}
+
+/**
+ * The page (contentPaths) that a request for /c/ and `segments` is for, or undefined if it's for none. Next.js 16.4.6
+ * hands a catch-all's segments to a page percent-encoded under `next dev`, `lipsum%20copy` for a file named
+ * `lipsum copy.mdx`, which no file's name is (2026-12-08), so a segment matches a file's name as it is or decoded.
+ */
+export async function resolveContentPath(segments: readonly string[]): Promise<string[] | undefined> {
+    const written = segments.join("/");
+    const decoded = segments.map(decodeSegment).join("/");
+    return (await contentPaths()).find((path) => path.join("/") === written || path.join("/") === decoded);
 }
 
 /** content/index.mdx, /play's. */
