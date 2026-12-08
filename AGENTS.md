@@ -344,7 +344,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   fetches only the one it shows. Until it has loaded, which for a still takes seconds the first time, a thumbnail
   shows a placeholder, blurred (Parker, 2026-12-08): a thumbnail of the entry's own, its import's `blurDataURL`, as
   next/image's `placeholder="blur"` draws one; a still, which has none until it's drawn, a fake, a play page in blocks,
-  in the page's own colors (`StillPlaceholder`, `src/components/ui/blogTransition/thumbnailPlaceholder.tsx`).
+  in the page's own colors (`StillPlaceholder`, `src/components/ui/blogTransition/thumbnailPlaceholder.tsx`). The fake
+  is muted to `SATURATION` of those colors, and its blur reads the page's background past the box's edges rather than
+  transparency. Its blocks sit `OFFSET` lower than a still's, so that the header's blur isn't cut off sharply at the
+  box's top. The header's links are drawn at text's coverage, `TEXT_OPACITY`, which makes them a gray-blue. It throbs as a Suspense fallback's skeleton does, by Tailwind's `animate-pulse`, but for a visitor who
+  prefers reduced motion (Parker, 2026-12-08).
 <!-- LTeX: rules-=SERIAL_COMMA_ON -->
 - `/blog` shows its entries as the URL's query asks (`BlogList`, `src/components/ui/blogBrowser/blogList.tsx`, Parker,
   2026-12-08): sorted by `sort`, which is `title`, `oldest`, or `newest`, the default, the order `blogEntries` gives;
