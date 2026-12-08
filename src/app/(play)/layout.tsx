@@ -16,7 +16,7 @@ import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
 import { Mosaic } from "@/components/ui/mosaic/mosaic";
 import { SearchBox, SearchQueryProvider } from "@/components/ui/searchBox/searchBox";
-import { blogName, footerLines, webzoneName } from "@/constants";
+import { blogName, footerLines, playFooterLines, webzoneName } from "@/constants";
 
 export default async function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
     const navigation = await navLinks();
@@ -88,10 +88,12 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                                 </BlogTransition>
                                 <hr className="pageSpanBreak" />
                                 {/* Left out of the search index, which takes a page's own text (src/lib/searchAdapter.ts):
-                                    Pagefind leaves out a <nav> or <footer> by itself, but these lines are neither. */}
-                                {footerLines.map((line, index) => (
+                                    Pagefind leaves out a <nav> or <footer> by itself, but these lines are neither.
+                                    Their links are FLinks, with the icons of the pages they go to, as content's are
+                                    (Parker, 2026-12-08). */}
+                                {[...footerLines, ...playFooterLines].map((line, index) => (
                                     <p key={index} data-pagefind-ignore>
-                                        <FooterLine segments={line} />
+                                        <FooterLine segments={line} fLinks />
                                     </p>
                                 ))}
                             </Mosaic>

@@ -49,6 +49,12 @@ export interface ContentMetadata {
      * `"@gimp/dl30rock.png"`.
      */
     titleBackground?: StaticImageData;
+    /**
+     * The background of the `deadlock` tag's pill (ContentTags, src/components/ui/contentDetails/): a hex color, in
+     * quotes, such as `"#563b2b"`, since YAML takes an unquoted `#` for a comment's start; black, deadlock.wiki's own
+     * default, if it's left out.
+     */
+    deadlockPillColor?: string;
 }
 
 /** Whether `value` is an image's import, as src/lib/remarkFrontmatterImages.ts makes the path of one in frontmatter. */
@@ -96,6 +102,11 @@ const FIELDS = {
     },
     opengraphThumbnail: IMAGE_FIELD,
     titleBackground: IMAGE_FIELD,
+    deadlockPillColor: {
+        expected: "a hex color in quotes, such as \"#563b2b\" (YAML takes an unquoted # for a comment's start)",
+        valid: (value) => value === undefined
+            || (typeof value === "string" && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)),
+    },
 } satisfies { [Key in keyof ContentMetadata]-?: { expected: string; valid: (value: unknown) => boolean } };
 
 /** `metadata`, the frontmatter of the content file at `path`, checked against ContentMetadata; the build fails if it's wrong. */

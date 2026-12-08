@@ -1,12 +1,17 @@
 import React from "react";
+import { FLink } from "@/components/ui/fLink/fLink";
 import type { FooterSegment } from "@/constants";
 
-// Draws one line of `footerLines`: its text, with each link an <a> carrying `linkClassName`, so
-// that each side's footer styles the links its own way.
-export function FooterLine({ segments, linkClassName }: Readonly<{ segments: readonly FooterSegment[], linkClassName?: string }>) {
-    return segments.map((segment, index) =>
-        typeof segment === "string"
-            ? <React.Fragment key={index}>{segment}</React.Fragment>
-            : <a key={index} href={segment.url} className={linkClassName}>{segment.text}</a>
-    );
+// Draws one line of a footer (`footerLines`, src/constants.ts): its text, with each link carrying `linkClassName`, so
+// that each side's footer styles the links its own way, and each run with classes of its own in a <span> carrying them.
+// Each link is an <a>, or with `fLinks` an FLink, with the icon of the page it goes to, as the play side's are (Parker,
+// 2026-12-08).
+export function FooterLine({ segments, linkClassName, fLinks }: Readonly<{ segments: readonly FooterSegment[], linkClassName?: string, fLinks?: boolean }>) {
+    return segments.map((segment, index) => {
+        if (typeof segment === "string") return <React.Fragment key={index}>{segment}</React.Fragment>;
+        if (!("url" in segment)) return <span key={index} className={segment.className}>{segment.text}</span>;
+        return fLinks
+            ? <FLink key={index} href={segment.url} className={linkClassName}>{segment.text}</FLink>
+            : <a key={index} href={segment.url} className={linkClassName}>{segment.text}</a>;
+    });
 }

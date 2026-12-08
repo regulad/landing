@@ -279,8 +279,8 @@ export const tags = [
 
 export type Tag = (typeof tags)[number];
 
-/** A run of a footer line: plain text, or a link. */
-export type FooterSegment = string | { text: string; url: string };
+/** A run of a footer line: plain text, a link, or text with classes of its own. */
+export type FooterSegment = string | { text: string; url: string } | { text: string; className: string };
 
 /** The footer both sides draw (`FooterLine`), one paragraph per line. */
 export const footerLines = [
@@ -304,4 +304,18 @@ export const footerLines = [
 /** The lines the work side's footer adds after `footerLines`: the credit for `/`'s portrait (AGENTS.md, "Licenses"). */
 export const workFooterLines = [
   ["Portrait copyright © Noah Varman"],
+] satisfies FooterSegment[][];
+
+/**
+ * The lines the play side's footer adds after `footerLines`: the notice for Valve Pulp, which a `deadlock` tag's pill is
+ * drawn in, with the face's name drawn in it, so that a reader sees which face it means (AGENTS.md, "Licenses"; Parker,
+ * 2026-12-08). Its class is `!important`, as BogusEmail's is, over classic.css's rule for every span.
+ */
+export const playFooterLines = [
+  [
+    { text: "Valve Pulp", className: "font-valve-pulp!" },
+    " is copyright Valve Corporation, used under the ",
+    { text: "Steam Subscriber Agreement", url: "https://store.steampowered.com/subscriber_agreement/" },
+    "'s license for fan art.",
+  ],
 ] satisfies FooterSegment[][];

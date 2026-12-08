@@ -84,6 +84,13 @@ from `master`. [README.md](README.md) covers running it.
 - Microsoft's Windows pointers are under none of these licenses: XP's default cursors in
   `src/app/(play)/xpCursors.css`, whose generator, `scripts/xpCursors.ts`, gives their source and how they were
   converted.
+- Valve Pulp, Valve's face for Deadlock, which a `deadlock` tag's pill is drawn in (Content), is under none of them
+  either: its copyright is Valve's, and its own license metadata lets anyone use it to make fan art, "as described in
+  the Steam Subscriber Agreement," whose section `1.D` allows fan art on a non-commercial basis (Parker, 2026-12-08).
+  It's `deadlock.wiki`'s copy, unchanged, whose source and hashes `src/app/layout.tsx` gives, and Parker would take it
+  down if Valve asked. The pill's groove, the game's own `TagGrooveSm`, is Valve's game content under the same license.
+  Every play-side page's footer gives the notice, with the face's name drawn in the face, from `playFooterLines` in
+  `src/constants.ts`, and no work-side page's does, since the work side never draws it.
 - Font Awesome Free's icons, which a Mermaid diagram may draw (Content), are under CC BY 4.0. It asks for credit, so
   each diagram's SVG names the packs it draws from, with their author and license, in a comment, as Font Awesome's own
   files do.
@@ -264,7 +271,16 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   in a paragraph under it, between middle dots. Each tag is an element of its own, and its stylesheet hangs a dot in
   the gap before it, which the paragraph clips where a tag starts a line, so no line starts or ends with one
   (`contentDetails.module.css`, Parker, 2026-12-08). No CSS feature knows where a line breaks, so this is the
-  clipping that separators hidden at a wrap are usually drawn with. Under them go the days it was written and updated,
+  clipping that separators hidden at a wrap are usually drawn with. A page tagged `deadlock` draws that tag first, as
+  a pill, as `deadlock.wiki` draws a hero's tags in its `Infobox hero` template (`.infobox-h-herotag-pill`), in Valve
+  Pulp (Licenses). Unlike the wiki's, it has no drop shadow, which doesn't fit the site, and it's half as far from the
+  tag after it as the tags are apart, with no dot between them (Parker, 2026-12-08). Its background is the page's
+  `deadlockPillColor`, a hex color in quotes, since YAML takes an unquoted `#` for a comment's start, as in
+  `deadlockPillColor: "#563b2b"`, or else black, the wiki's default. It grooves as Deadlock's small labels do, by the
+  game's own `TagGrooveSm`, the smallest of its grooves: it holds each of four tilts, 2 degrees at most, for half a
+  second and snaps to the next, without end, but for a visitor who prefers reduced motion (Parker, 2026-12-08). A span
+  around it, which is the flex item in its place, leaves room for its corners as it tilts, as much as the game's
+  widest stepped groove, 3 degrees, would take (Parker, 2026-12-08). Under them go the days it was written and updated,
   `written-date` and `updated-date`, written as `2026-12-06`: `Written:` in an `<h5>`, and `Updated:` in an `<h6>`.
   Both are optional, and a page without one, its key left out or null, doesn't draw its line (Parker, 2026-12-06).
   Parker's old blog (regulad.github.io/old-blog) drew a post's title so, and its date in an `<h6>` under it; the
@@ -343,7 +359,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   statement (checked 2026-12-06), so both are pinned exactly: `remark-frontmatter` at 5.0.0 and
   `remark-mdx-frontmatter` at 6.0.0.
 - `@next/mdx` compiles it under both bundlers. `src/mdx-components.tsx`, which it requires, draws every Markdown link
-  as an `FLink` (`src/components/ui/fLink/`, Parker, 2026-12-05): a `<Link>`, so a link to the site's own pages
+  as an `FLink` (`src/components/ui/fLink/`, Parker, 2026-12-05), as the play side's footer draws its links
+  (`FooterLine`'s `fLinks`, Parker, 2026-12-08): a `<Link>`, so a link to the site's own pages
   navigates client-side, prefetched and through the sides' view transitions, with the icon of the page it goes to, in a
   fullwidth character's box, before its text. A link into the site, a path such as `/gallery` (a redirect elsewhere
   included) or a fragment of its own page (`#…`), has no icon, so that its lack marks a link as internal (`isSitePath`
@@ -793,6 +810,13 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   unvisited, and they changed color when the capture replaced the page. The record, in `localStorage`, holds only the
   paths of this site's pages the visitor has viewed. Links to other sites are never recorded or marked, so a visited one
   still changes color at the swap.
+<!-- LTeX: rules-=EN_A_VS_AN -->
+- Since Chrome 136, a link to another site is drawn as visited only once it's been followed from this site: Chrome keys
+  `:visited` history by the top-level site and the frame's origin as well as the link (Chrome's blog, "Making
+  :visited more private"). So a page visited from anywhere else is drawn unvisited here, an `FLink`'s as any other's,
+  which isn't the site's doing (checked 2026-12-08: the footer's GitHub link turned visited once followed from
+  `/connect`).
+  <!-- LTeX: rules#=EN_A_VS_AN -->
 - snapdom ships an agent skill, which `pnpm-workspace.yaml` denies.
 
 ## The OpenGraph cards

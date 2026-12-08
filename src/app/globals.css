@@ -18,6 +18,7 @@
   --font-serif: var(--font-tinos);
   --font-mono: var(--font-cousine);
   --font-fullwidth: var(--font-noto_sans_jp);
+  --font-valve-pulp: var(--font-valve_pulp);
 
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));

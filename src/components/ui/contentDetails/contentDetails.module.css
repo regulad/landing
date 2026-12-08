@@ -2,7 +2,8 @@
    outside its box. A tag that starts a line has its dot left of the paragraph, which clips it, so
    no line starts or ends with a dot (Parker, 2026-12-08). It clips only across (overflow-x), so
    the outline that a title background gives the text (MetadataBlock) isn't clipped above and
-   below. */
+   below. Their text shares a baseline, as a line's would, with the Deadlock pill's (below) too,
+   whose box is taller than a line of the tags. */
 .tags {
     /* The space, dot and space written between the tags before them, in Tinos: its space is 512 and
        its middle dot 682 of its 2048 units per em, measured in Chrome 158 by canvas measureText at
@@ -10,6 +11,7 @@
     --tag-separator: calc(1706em / 2048);
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     column-gap: var(--tag-separator);
     overflow-x: clip;
 }
@@ -28,4 +30,65 @@
     right: 100%;
     width: var(--tag-separator);
     text-align: center;
+}
+
+/* The `deadlock` tag, which goes first, drawn as deadlock.wiki draws a hero's tags in its
+   infobox (Parker, 2026-12-08): its `.infobox-h-herotag-pill`, in https://deadlock.wiki/Apollo's
+   TemplateStyles, whose values these are, at the wiki's line height, 1.6 times the size, as
+   Chrome 158 computes it there (2026-12-08), but without its drop shadow, which doesn't fit the
+   site (Parker, 2026-12-08). It tilts as the wiki's first pill does. Its background is the page's
+   deadlockPillColor, inline, or else the wiki's own default, black. The pill is `immune` to
+   classic.css, whose rule for every span would set it in Tinos. */
+.pill {
+    padding: 2px 8px;
+    background-color: #000000;
+    font-family: var(--font-valve_pulp);
+    font-size: 13px;
+    line-height: 1.6;
+    color: #FFEFD7;
+    text-transform: uppercase;
+    transform: rotate(-2deg);
+    /* Without the outline a title background gives the block's text (MetadataBlock): the pill is
+       the background of its own text. */
+    -webkit-text-stroke: 0;
+}
+
+/* Deadlock's own tilt for a small label like the pill, which holds each of four angles for a
+   quarter of the loop, and snaps to the next: TagGrooveSm, the smallest of the game's grooves, as
+   its Panorama stylesheets define it (game/citadel/pak01_121.vpk, read 2026-12-08), and as the game
+   runs it on its time warnings' labels (`Label.idol_time_warning`): over 2s, again and again,
+   whether or not the pointer is over it (Parker, 2026-12-08). A visitor who prefers reduced motion
+   gets the wiki's tilt, still, which is the groove's first. */
+@keyframes tagGrooveSm {
+    0%, 25% { transform: rotate(-2deg); }
+    26%, 50% { transform: rotate(1deg); }
+    51%, 75% { transform: rotate(0deg); }
+    76%, 100% { transform: rotate(-1deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .pill {
+        animation: tagGrooveSm 2s infinite;
+    }
+}
+
+/* The pill's room in the line of tags, a span around it (Parker, 2026-12-08), which is the flex
+   item in its place. It leaves room for the pill's corners as the pill tilts, as much as a 3deg
+   tilt takes, the widest of the game's stepped grooves, which Parker kept when the pill took the
+   smaller TagGrooveSm (2026-12-08): 2.4px above and below its box, for its width, 92px, and 0.7px
+   left of it, which the paragraph would clip across (.tags). At TagGrooveSm's widest, 2deg, they
+   reach 1.6px and 0.5px. It's a flex container too, so the pill is a block, which a transform
+   applies to, with no line box around it, and its baseline is the pill's text's. */
+.pillRoom {
+    display: flex;
+    padding: 2.5px 0 2.5px 1px;
+    /* Half as far from the tag after it as the tags are from each other (Parker, 2026-12-08),
+       here at the tags' own size, which the separator's em is. */
+    margin-right: calc(var(--tag-separator) / -2);
+}
+
+/* The tag after the pill has no dot before it: the pill stands apart, as the wiki's pills do,
+   which are only a gap apart. */
+.pillRoom + .tag::before {
+    display: none;
 }
