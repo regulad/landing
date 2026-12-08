@@ -11,6 +11,9 @@
 !.vscode/extensions.json
 !.vscode/extensions/
 
+# Claude Code's worktrees, each a checkout of the repository, which its EnterWorktree tool makes
+/.claude/worktrees/
+
 # dependencies
 /node_modules
 /.pnp
