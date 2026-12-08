@@ -41,6 +41,9 @@
     /* The width of each of a rule's two borders, with nothing between them: the hr's, and a blockquote's bar's, which
        is the hr on its side (classicAddendum.css). */
     --classic-rule-border: 1px;
+    /* The hr's margin above and below it: 0.5em in IE9, as in HTML's rendering section. A content page's metadata block
+       (src/components/ui/metadataBlock/) takes it back, to reach the rules around it. */
+    --classic-rule-margin: 0.5em;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -280,7 +283,7 @@
     border-width: var(--classic-rule-border) !important;
     border-style: solid !important;
     border-color: var(--classic-border-inset) !important;
-    margin: 0.5em auto !important;
+    margin: var(--classic-rule-margin) auto !important;
     height: calc(2 * var(--classic-rule-border)) !important;
 }
 

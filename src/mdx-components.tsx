@@ -1,8 +1,8 @@
 import type { MDXComponents } from "mdx/types";
 import Image, { type StaticImageData } from "next/image";
 import { Children, isValidElement, type ComponentProps, type CSSProperties, type ReactNode } from "react";
-import defaultTheme from "tailwindcss/defaultTheme";
 import { FLink } from "@/components/ui/fLink/fLink";
+import { COLUMN_WIDTH } from "@/lib/column";
 import { readSidecar, tooltip } from "@/lib/photoStore";
 
 // The components @next/mdx draws content/'s MDX with, which Next.js requires of the App Router
@@ -19,13 +19,6 @@ const SIZE_HEIGHTS = { sizeSmall: 180, sizeMedium: 360 } as const;
 
 /** A class an image in content may be given: each is one of SIZE_HEIGHTS's sizes. */
 type ImageClass = keyof typeof SIZE_HEIGHTS;
-
-/**
- * How wide the play side's column is at its widest, in CSS pixels: Tailwind's lg breakpoint
- * (classicAddendum.css), which the site's theme (globals.css) leaves at Tailwind's default, a length
- * in rem, of a browser's default 16 px.
- */
-const COLUMN_WIDTH = Number.parseFloat(defaultTheme.screens.lg) * 16;
 
 /**
  * A link in content: an FLink (src/components/ui/fLink/), with the icon of the page it goes to

@@ -267,6 +267,26 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   Parker's old blog (regulad.github.io/old-blog) drew a post's title so, and its date in an `<h6>` under it; the
   update is a heading smaller than the writing, which takes an `<h5>` so that it can be. Days are drawn in full
   American style, `Monday, December 7, 2026` (Parker, 2026-12-07).
+- The title, tags, and days are the page's metadata block (`MetadataBlock`, `src/components/ui/metadataBlock/`), and a
+  rule across the column goes under it, before the file's body (Parker, 2026-12-08). The title and the tags are no
+  wider than 70 `ch` of the body text, 560 px (`MEASURE`), at the block's left (Parker, 2026-12-08): they're in a box
+  that wide, since a `ch` is of the font of the element it's on, and the title's own 70 would be 1,120 px, wider than
+  the column ever is. A page's `titleBackground`, an
+  image named by its path, as `opengraphThumbnail` is (below), is drawn behind the block: from a quarter of the
+  block's width to its right edge, as wide as that, at its own aspect ratio, from the rule above the block, under the
+  play layout's header, down to the rule below it, which clips it. A mask fades it into the page toward the left,
+  transparent at a quarter of the block's width and whole at three quarters, so it shows the page's background in
+  either scheme. `BACKGROUND_START`, `FADE_FROM` and `FADE_TO` are those shares. The block reaches the rules by taking
+  back their margin (`--classic-rule-margin` in `classic.css`) and holding its children's (`flow-root`), so its text
+  is where it would be without the block. The image also fades out toward its own bottom, from `BOTTOM_FADE_FROM` of
+  its height, by a mask of its own, which shows where it ends inside the block, as in a narrow window; in a wide
+  window it reaches past the rule below, which clips the fade away and leaves a hard edge (Parker, 2026-12-08). Over
+  an image, the block's text has an outline `OUTLINE_POINTS` wide, `1pt`, in the page's background color
+  (`--classic-canvas`), so that it reads over the image (Parker, 2026-12-08): a `-webkit-text-stroke` twice that wide,
+  drawn behind the glyphs' fill (`paint-order: stroke fill`), which covers its inner half, so the glyphs keep their
+  shapes and nothing moves. It's drawn through next/image, since a GIMP export is full size: `dl30rock.png` is 4126
+  by 2160 pixels and 10.6 MB. Takumi draws all of it in the OpenGraph stills as Chrome 158 does, masks and the
+  stroke's paint order included (2026-12-08).
 - A page tagged `placeholder` doesn't exist when `NODE_ENV` is `production`, as under `next build`, a preview
   deployment's included, and `next start`: `contentPaths` leaves it out, so it has no route, navigation link, sitemap
   entry or diagram, and its address is a 404 (Parker, 2026-12-07). Under `next dev` it's a page like any other. Its
@@ -310,7 +330,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   default (`conflict: 'throw'`). YAML holds only literal values, so anything computed, such as a value from an
   `import`, would still be an `export`, under another name. The one exception is an image the frontmatter names by its
   path, as a Markdown image is named, which `src/lib/remarkFrontmatterImages.ts`, run after `remark-mdx-frontmatter`,
-  makes an import of it: `opengraphThumbnail: "@gimp/dl30rock.og.png"` (Parker, 2026-12-07). `remark-mdx-frontmatter`
+  makes an import of it: `opengraphThumbnail: "@gimp/dl30rock.og.png"` (Parker, 2026-12-07), or
+  `titleBackground: "@gimp/dl30rock.png"` (Parker, 2026-12-08). `remark-mdx-frontmatter`
   can't do that itself, since its parsers are functions, which Turbopack can't take, and no package on npm does it
   (checked 2026-12-07). YAML types an unquoted value itself: `title: 2026` is a number, which `loadContent` turns
   away, and a title with a colon in it needs quotes, as does a path that starts with `@`, a character YAML reserves

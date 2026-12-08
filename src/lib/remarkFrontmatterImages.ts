@@ -7,7 +7,7 @@
 // not through the bundler, so it imports nothing Node.js can't load by itself.
 
 /** The frontmatter's keys whose value is an image's path, each one ContentMetadata takes as an image (content.ts). */
-const IMAGE_KEYS = new Set(["opengraphThumbnail"]);
+const IMAGE_KEYS = new Set(["opengraphThumbnail", "titleBackground"]);
 
 /** What this reads and writes of estree, whose own types aren't one of the site's dependencies. */
 type EstreeNode = { type: string; [key: string]: unknown };

@@ -43,6 +43,12 @@ export interface ContentMetadata {
      * which the file's compilation imports (src/lib/remarkFrontmatterImages.ts).
      */
     opengraphThumbnail?: StaticImageData;
+    /**
+     * An image drawn behind the page's title, tags and days, which fades into the page toward its left
+     * (MetadataBlock, src/components/ui/metadataBlock/): named by its path, as `opengraphThumbnail` is, such as
+     * `"@gimp/dl30rock.png"`.
+     */
+    titleBackground?: StaticImageData;
 }
 
 /** Whether `value` is an image's import, as src/lib/remarkFrontmatterImages.ts makes the path of one in frontmatter. */
@@ -64,6 +70,12 @@ export function parseDay(date: unknown): Date | undefined {
     return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date) ? day : undefined;
 }
 
+/** What a key of a content file's frontmatter whose value is an image takes, which src/lib/remarkFrontmatterImages.ts imports. */
+const IMAGE_FIELD = {
+    expected: "an image, named by its path, such as \"@gimp/dl30rock.og.png\", which src/lib/remarkFrontmatterImages.ts imports",
+    valid: (value: unknown) => value === undefined || isImage(value),
+};
+
 /** What each key of a content file's frontmatter takes, as its build error says it, and whether a value is that. */
 const FIELDS = {
     title: { expected: "a string", valid: (value) => typeof value === "string" },
@@ -82,10 +94,8 @@ const FIELDS = {
         expected: "a date, such as 2026-12-06, or null",
         valid: (value) => value == null || parseDay(value) !== undefined,
     },
-    opengraphThumbnail: {
-        expected: "an image, named by its path, such as \"@gimp/dl30rock.og.png\", which src/lib/remarkFrontmatterImages.ts imports",
-        valid: (value) => value === undefined || isImage(value),
-    },
+    opengraphThumbnail: IMAGE_FIELD,
+    titleBackground: IMAGE_FIELD,
 } satisfies { [Key in keyof ContentMetadata]-?: { expected: string; valid: (value: unknown) => boolean } };
 
 /** `metadata`, the frontmatter of the content file at `path`, checked against ContentMetadata; the build fails if it's wrong. */

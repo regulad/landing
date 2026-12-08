@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ContentDetails } from "@/components/ui/contentDetails/contentDetails";
+import { MetadataBlock } from "@/components/ui/metadataBlock/metadataBlock";
 import { authorName, siteOrigin, webzoneName } from "@/constants";
 import { contentHref, contentPaths, loadContent } from "@/lib/content";
 import { pageImage } from "@/lib/og/pageStill";
@@ -49,16 +49,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * The page: its title as its first heading, so the file doesn't open with one, and under it its tags
- * and the days it was written and updated (ContentDetails).
+ * The page: its metadata block (MetadataBlock), its title as its first heading, so the file doesn't open
+ * with one, and under it its tags and the days it was written and updated, over its title background if
+ * it has one; then a rule across the column, and the file's body (Parker, 2026-12-08).
  */
 export default async function ContentPage({ params }: Props) {
     const { path } = await params;
     const { Content, metadata } = await loadContent(path);
     return (
         <>
-            <h1>{metadata.title}</h1>
-            <ContentDetails metadata={metadata} />
+            <MetadataBlock metadata={metadata} />
+            <hr />
             <Content />
         </>
     );

@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { parseDay, type ContentMetadata } from "@/lib/content";
 
-// What a content page draws under its title (src/app/(play)/c/[...path]/page.tsx), and /blog under
+// What a content page draws under its title, in its metadata block (src/components/ui/metadataBlock/), and /blog under
 // each entry's (BlogBrowser): its tags, between middle dots, and the days it was written and updated,
 // if it gives them, as Parker's old blog (regulad.github.io/old-blog) drew a post's date under its
 // title, in an <h6>. The update is a size smaller than the writing, which takes an <h5> so that it
@@ -18,20 +18,35 @@ function Day({ date }: Readonly<{ date: string }>) {
     return <time dateTime={date}>{DAY_FORMAT.format(parseDay(date))}</time>;
 }
 
-export function ContentDetails({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
+/** A page's tags, in a paragraph, between middle dots; nothing if it has none. */
+export function ContentTags({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
+    return metadata.tags?.length ? (
+        <p>
+            {metadata.tags.map((tag, index) => (
+                <Fragment key={tag}>{index > 0 && <> &middot; </>}{tag}</Fragment>
+            ))}
+        </p>
+    ) : null;
+}
+
+/** The days a page was written and updated, each if it gives it. */
+export function ContentDays({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
     const written = metadata["written-date"];
     const updated = metadata["updated-date"];
     return (
         <>
-            {metadata.tags?.length ? (
-                <p>
-                    {metadata.tags.map((tag, index) => (
-                        <Fragment key={tag}>{index > 0 && <> &middot; </>}{tag}</Fragment>
-                    ))}
-                </p>
-            ) : null}
             {written != null && <h5>Written: <Day date={written} /></h5>}
             {updated != null && <h6>Updated: <Day date={updated} /></h6>}
+        </>
+    );
+}
+
+/** A page's tags, then its days. */
+export function ContentDetails({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
+    return (
+        <>
+            <ContentTags metadata={metadata} />
+            <ContentDays metadata={metadata} />
         </>
     );
 }
