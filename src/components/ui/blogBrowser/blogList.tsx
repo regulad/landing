@@ -4,10 +4,21 @@ import { animate } from "framer-motion";
 import Form from "next/form";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, type ReactNode, type Ref, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+    Fragment,
+    type MouseEvent,
+    type ReactNode,
+    type Ref,
+    Suspense,
+    useEffect,
+    useEffectEvent,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from "react";
 import { blogBrowserText } from "@/constants";
 import { useVisitedLinks, VISITED_ISLAND_ATTRIBUTE } from "@/lib/visitedLinks";
-import { useMosaic } from "../mosaic/mosaic";
+import { type MosaicNavigation, useMosaic } from "../mosaic/mosaic";
 import styles from "./blogList.module.css";
 
 // /blog's entries as the URL's query has them (Parker, 2026-12-08): sorted by `sort`, filtered to those with any of
@@ -15,8 +26,8 @@ import styles from "./blogList.module.css";
 // (BlogListControls), and the pager below the entries, write the query: the controls are a form that goes to /blog
 // with theirs, and the pager's pages are links. So a view is an address, which Back and Forward, a reload, and a link
 // someone shares keep. A change the controls make navigates as a play page does, through the mosaic, and one the
-// pager makes swipes the entries instead (BlogView). The entries are BlogBrowser's, drawn on the server, which this
-// only orders and chooses from.
+// pager makes, or Back or Forward between pages of a view, swipes the entries instead (BlogView). The entries are
+// BlogBrowser's, drawn on the server, which this only orders and chooses from.
 //
 // /blog is prerendered, so its HTML is the view without a query: reading the query (useSearchParams) takes a Suspense
 // boundary, as /search's results do, which the build renders as its fallback, that view.
@@ -159,36 +170,46 @@ interface Track {
     /** The page the list shows, one of `panes`, which a swipe goes to. */
     shown: Pane;
     /**
-     * The list's height as the pager's swipes to `shown` started, in CSS pixels, the first of them where one came during
+     * The list's height as the swipes to `shown` started, in CSS pixels, the first of them where one came during
      * another, or null if the list didn't swipe there.
      */
     from: number | null;
+    /** Whether the window goes up to the list's top as the list shows `shown`, if it's above the window's top. */
+    scroll: boolean;
     /** The next page's key. */
     next: number;
 }
 
-/** A swipe the pager started (BlogView's claimer), to the view at `href`. */
-interface Swipe {
+/** A change from the page of the view shown to another page of it, at `href`, which BlogView shows. */
+interface Turn {
     href: string;
     /** 1 for a later page, which comes in from the right, and -1 for an earlier one, which comes in from the left. */
     direction: 1 | -1;
     /** The list's height as it started, in CSS pixels. */
     from: number;
+    /** Whether it swipes, rather than showing the page at once. */
+    swipe: boolean;
+    /** Whether the window goes up to the list's top: the pager's, rather than Back's or Forward's. */
+    scroll: boolean;
 }
 
 /**
- * The entries, between bars, and the pager below them. A page the pager goes to swipes in, rather than going through
- * the mosaic (Parker, 2026-12-08): BlogView claims the pager's links from it (useMosaic), and the page slides in beside
- * the one it replaces, from the right for a later page and from the left for an earlier one, pushing it out, while the
- * list's height goes from the old page's to the new one's, which moves the bar and the pager below it with it. Each page
- * is a pane on a track, at a slot, and the list shows the track from its position, which goes to the new page's slot:
- * another swipe during one goes on from where the track is. The list clips the pages while more than one is on it, and
- * the ones it swiped from are inert, and go once it's still. The new page keeps the window where it is (`scroll`), so the
- * swipe is in view, as no other change of the view is.
+ * The entries, between bars, and the pager below them. A page the pager goes to, or Back or Forward goes to from
+ * another page of the same view, swipes in, rather than going through the mosaic (Parker, 2026-12-08): BlogView claims
+ * those navigations from it (useMosaic), and the page slides in beside the one it replaces, from the right for a later
+ * page and from the left for an earlier one, pushing it out, while the list's height goes from the old page's to the new
+ * one's, which moves the bar and the pager below it with it. Each page is a pane on a track, at a slot, and the list
+ * shows the track from its position, which goes to the new page's slot: another swipe during one goes on from where the
+ * track is. The list clips the pages while more than one is on it, and the ones it swiped from are inert, and go once
+ * it's still.
  *
- * Any other change of the view, the controls' or Back and Forward, shows its page in place of the shown one at once,
- * through the mosaic, as does every change for a visitor who prefers reduced motion, about whose clicks the mosaic asks
- * no claimer (mosaic.tsx).
+ * The pager's swipe takes the window up to the list's top as it goes, if that's above the window's top (Parker,
+ * 2026-12-08), in place of Next.js's jump to the page's top (`scroll`), and Back and Forward leave the window where the
+ * browser puts it, as they do everywhere.
+ *
+ * Any other change of the view, the controls' or Back or Forward to another view, shows its page in place of the shown
+ * one at once, through the mosaic. So does every change for a visitor who prefers reduced motion, about whose
+ * navigations the mosaic asks no claimer (mosaic.tsx), and the pager's still takes the window to the list's top, at once.
  */
 function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URLSearchParams }>) {
     const { view, pages } = pageOf(items, viewOf(query, offered));
@@ -202,19 +223,20 @@ function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URL
     const position = useRef(0);
     const router = useRouter();
     const mosaic = useMosaic();
-    const [swipe, setSwipe] = useState<Swipe | null>(null);
+    const [turn, setTurn] = useState<Turn | null>(null);
     const [track, setTrack] = useState<Track>(() => {
         const pane = { key: 0, slot: 0, href, view };
-        return { panes: [pane], shown: pane, from: null, next: 1 };
+        return { panes: [pane], shown: pane, from: null, scroll: false, next: 1 };
     });
 
     // A new view goes on the track as it's rendered, as React's docs store what a render needs from the ones before it:
-    // beside the shown page, on the side it swipes in from, if the pager went to it, or else in the shown page's place.
-    // A swipe that's under way, or that went nowhere, ends with the view's next change.
+    // beside the shown page, on the side it swipes in from, if a turn that swipes went to it, or else in the shown page's
+    // place. A turn that's under way, or that went nowhere, ends with the view's next change.
     if (track.shown.href !== href) {
-        if (swipe) setSwipe(null);
-        if (swipe?.href === href) {
-            const slot = track.shown.slot + swipe.direction;
+        const taken = turn?.href === href ? turn : null;
+        if (turn) setTurn(null);
+        if (taken?.swipe) {
+            const slot = track.shown.slot + taken.direction;
             // A page that's still there, as when the pager goes back to the one it swiped from, swipes back.
             const there = track.panes.find((pane) => pane.slot === slot);
             const pane = there?.href === href ? there : { key: track.next, slot, href, view };
@@ -222,37 +244,68 @@ function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URL
                 panes: [...track.panes.filter((other) => other.slot !== slot), pane].toSorted((a, b) => a.slot - b.slot),
                 shown: pane,
                 // Unchanged during a swipe, so that React leaves the height the swipe has come to as it is.
-                from: track.from ?? swipe.from,
+                from: track.from ?? taken.from,
+                scroll: taken.scroll,
                 next: track.next + 1,
             });
         } else {
             const pane = { ...track.shown, href, view };
-            setTrack({ panes: [pane], shown: pane, from: null, next: track.next });
+            setTrack({ panes: [pane], shown: pane, from: null, scroll: taken?.scroll ?? false, next: track.next });
         }
     }
 
-    const claim = useEffectEvent((anchor: HTMLAnchorElement) => {
+    /** A turn to the page at `url`, if it's another page of the view shown, or else null. */
+    const turnTo = (url: URL, swipe: boolean, scroll: boolean): Turn | null => {
         const element = list.current;
-        if (!element || !pager.current?.contains(anchor)) return false;
-        const page = viewOf(new URL(anchor.href).searchParams, offered).page;
-        const to = hrefOf(path, { ...view, page });
-        setSwipe({ href: to, direction: page > view.page ? 1 : -1, from: element.getBoundingClientRect().height });
-        router.push(to, { scroll: false });
+        if (!element || url.pathname !== path) return null;
+        const next = pageOf(items, viewOf(url.searchParams, offered)).view;
+        if (next.page === view.page || hrefOf(path, { ...next, page: view.page }) !== href) return null;
+        const direction = next.page > view.page ? 1 : -1;
+        return { href: hrefOf(path, next), direction, from: element.getBoundingClientRect().height, swipe, scroll };
+    };
+
+    // The pager's links, and Back and Forward between pages of the view, which the mosaic would draw. A link's
+    // navigation is the claimer's, and a traversal's has already started.
+    const claim = useEffectEvent(({ url, anchor }: MosaicNavigation) => {
+        if (anchor && !pager.current?.contains(anchor)) return false;
+        const taken = turnTo(url, true, anchor !== null);
+        if (!taken) return false;
+        setTurn(taken);
+        if (anchor) router.push(taken.href, { scroll: false });
         return true;
     });
-    useEffect(() => mosaic.claim((anchor) => claim(anchor)), [mosaic]);
+    useEffect(() => mosaic.claim((navigation) => claim(navigation)), [mosaic]);
+
+    // A click on the pager's links that the mosaic left to them, as it does for a visitor who prefers reduced motion,
+    // which shows the page at once.
+    const pick = (event: MouseEvent<HTMLParagraphElement>) => {
+        const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+        if (!(anchor instanceof HTMLAnchorElement) || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        setTurn(turnTo(new URL(anchor.href), false, true));
+    };
 
     // A layout effect, so that a swipe's first frame is the one painted with the new page.
     useLayoutEffect(() => {
         const element = list.current;
-        if (!element) return;
+        const root = island.current;
+        const bar = root?.firstElementChild;
+        if (!element || !root || !bar) return;
+        const scroller = element.ownerDocument.scrollingElement;
+        if (!scroller) return;
         const panes = track.panes.map((pane, index) => [element.children[index] as HTMLElement, pane.slot] as const);
         const start = position.current;
         const end = track.shown.slot;
+        /** The window's scroll as it goes up to the list's top, the bar above the entries a rule's margin below its top. */
+        const lifted = () => {
+            const margin = Number.parseFloat(bar.ownerDocument.defaultView?.getComputedStyle(bar).marginTop ?? "0");
+            return Math.min(scroller.scrollTop, scroller.scrollTop + bar.getBoundingClientRect().top - margin);
+        };
         if (track.from === null) {
             position.current = end;
             element.style.height = "";
+            root.style.paddingBottom = "";
             for (const [pane] of panes) pane.style.translate = "";
+            if (track.scroll) scroller.scrollTop = lifted();
             return;
         }
         // The height the list had as the new page came, which the render held it at, or a swipe it stopped left on it.
@@ -260,10 +313,19 @@ function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URL
         // scroll it as far as the page then reached (2026-12-08).
         const from = Number.parseFloat(element.style.height);
         const to = panes[track.panes.indexOf(track.shown)][0].getBoundingClientRect().height;
+        const scrollFrom = scroller.scrollTop;
+        const scrollTo = track.scroll ? lifted() : scrollFrom;
         const step = (progress: number) => {
             position.current = start + (end - start) * progress;
-            element.style.height = `${from + (to - from) * progress}px`;
+            const height = from + (to - from) * progress;
+            element.style.height = `${height}px`;
+            // Back and Forward keep the page as tall as the taller of the two, below the pager: the browser restores the
+            // window's scroll once the new page has committed, as far as the page then reaches, so the restoring of
+            // the bottom of a longer page under a shorter one's height stopped at the shorter's (Chrome 158, 2026-12-08).
+            root.style.paddingBottom = track.scroll ? "" : `${Math.max(0, to - height)}px`;
             for (const [pane, slot] of panes) pane.style.translate = `${(slot - position.current) * 100}%`;
+            // After the height, which the scroll lays out first, so that it isn't moved again for the height's change.
+            if (scrollTo !== scrollFrom) scroller.scrollTop = scrollFrom + (scrollTo - scrollFrom) * progress;
         };
         step(0);
         const animation = animate(0, 1, {
@@ -272,8 +334,9 @@ function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URL
             onUpdate: step,
             onComplete: () => {
                 element.style.height = "";
+                root.style.paddingBottom = "";
                 // Gone once they're out of the list, which clips them until then.
-                setTrack((current) => (current === track ? { ...current, panes: [current.shown], from: null } : current));
+                setTrack((current) => (current === track ? { ...current, panes: [current.shown], from: null, scroll: false } : current));
             },
         });
         return () => animation.stop();
@@ -308,7 +371,7 @@ function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URL
                 ))}
             </div>
             <hr />
-            <Pager ref={pager} path={path} view={view} pages={pages} />
+            <Pager ref={pager} path={path} view={view} pages={pages} onClick={pick} />
         </div>
     );
 }
@@ -389,17 +452,23 @@ function BlogControls({ path, view, offered }: Readonly<ControlsProps & { view: 
 
 /**
  * The pager, `« ‹ 1 2 ... N › »` (Parker, 2026-12-08): links to the first page, the one before, each page, the one
- * after, and the last, each as text instead where it's the page shown or there's no such page. Each keeps the window
- * where it is, as BlogView's swipe does, for a visitor whose clicks it doesn't swipe.
+ * after, and the last, each as text instead where it's the page shown or there's no such page. None scrolls the window
+ * itself, which BlogView does (`onClick`).
  */
-function Pager({ path, view, pages, ref }: Readonly<{ path: string, view: View, pages: number, ref: Ref<HTMLParagraphElement> }>) {
+function Pager({ path, view, pages, ref, onClick }: Readonly<{
+    path: string,
+    view: View,
+    pages: number,
+    ref: Ref<HTMLParagraphElement>,
+    onClick: (event: MouseEvent<HTMLParagraphElement>) => void,
+}>) {
     const { first, previous, next, last } = blogBrowserText.pager;
     const to = (label: string, page: number, rel?: string) =>
         page === view.page || page < 1 || page > pages
             ? <span>{label}</span>
             : <Link href={hrefOf(path, { ...view, page })} rel={rel} scroll={false}>{label}</Link>;
     return (
-        <p ref={ref} className="text-center">
+        <p ref={ref} className="text-center" onClick={onClick}>
             {to(first, 1)} {to(previous, view.page - 1, "prev")}{" "}
             {Array.from({ length: pages }, (_, index) => (
                 <Fragment key={index}>{to(String(index + 1), index + 1)} </Fragment>

@@ -19,10 +19,11 @@ import { OMIT_ATTRIBUTE } from "@/lib/og/markers";
 // the 404 mount the play layout afresh and show the page at once, and a visitor who prefers reduced
 // motion gets every page at once.
 //
-// A transition of its own can take a link's navigation from the mosaic, as the blog's does
-// (src/components/ui/blogTransition/), by claiming it (useMosaic): the mosaic asks each claimer about
-// a click before holding it, and stops one that's claimed as it would one it held, but the claimer
-// navigates, and the page it goes to is shown whole, without the blocks.
+// A transition of its own can take a navigation from the mosaic, as the blog's does
+// (src/components/ui/blogTransition/), and /blog's pager (src/components/ui/blogBrowser/blogList.tsx),
+// by claiming it (useMosaic): the mosaic asks each claimer about a click before holding it, and about
+// Back or Forward before its page renders, and the page a claimed navigation goes to is shown whole,
+// without the blocks. A claimed click is stopped as a held one is, and its claimer navigates.
 //
 // The page is drawn through an SVG filter per block size (`filter: url()`), and each frame switches
 // it to the one for its level: changing one filter's attributes each frame took 11 ms. AGENTS.md
@@ -64,11 +65,20 @@ function draw(element: HTMLElement, level: number) {
 }
 
 /**
- * A transition of its own that may take a link's navigation from the mosaic. It's asked about a
- * click on `anchor`, a link to another play page that the mosaic would hold, and returns whether it
- * takes it, in which case it navigates there itself.
+ * A navigation to another play page, at `url`, that the mosaic would draw: a click on `anchor`, a
+ * link that it would hold, or, where `anchor` is null, a traversal of the session's history, Back or
+ * Forward, which has already changed the address.
  */
-export type MosaicClaimer = (anchor: HTMLAnchorElement) => boolean;
+export interface MosaicNavigation {
+    url: URL;
+    anchor: HTMLAnchorElement | null;
+}
+
+/**
+ * A transition of its own that may take a navigation from the mosaic, which it returns whether it
+ * takes. It navigates to a link it takes itself, and shows the page either goes to.
+ */
+export type MosaicClaimer = (navigation: MosaicNavigation) => boolean;
 
 export interface MosaicClaims {
     /** Asks `claimer` about each click the mosaic would hold, until the function it returns is called. */
@@ -97,6 +107,12 @@ interface Run {
     grown?: ReturnType<typeof setTimeout>;
     /** The address a claimer took the last navigation to, whose page is shown whole when it commits. */
     claimed?: string;
+}
+
+/** The address of `url`, a page's, as the driver tells one page from another: its path and its query. */
+function addressOf(url: URL) {
+    const query = url.searchParams.toString();
+    return query ? `${url.pathname}?${query}` : url.pathname;
 }
 
 /** Stops whatever `state` was doing, and lets go of a held navigation without replaying it. */
@@ -185,8 +201,21 @@ function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElem
         const document = element.ownerDocument;
         const state = run.current;
         const reducedMotion = () => document.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches ?? false;
-        const here = () => document.location.pathname + document.location.search;
+        const here = () => addressOf(new URL(document.location.href));
         let replaying = false;
+
+        /** Asks the claimers about `navigation`, and leaves the page it goes to to the one that takes it. */
+        const claimed = (navigation: MosaicNavigation) => {
+            for (const claimer of claimers) {
+                if (!claimer(navigation)) continue;
+                // In place of a navigation held before it.
+                halt(state);
+                Object.assign(state, { phase: "idle", level: 0, claimed: addressOf(navigation.url) });
+                draw(element, 0);
+                return true;
+            }
+            return false;
+        };
 
         /** Holds `event`'s navigation while the blocks grow, then `replay`s it. */
         const hold = (event: Event, replay: () => void) => {
@@ -233,20 +262,28 @@ function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElem
             // browser's or <FragmentLink>'s.
             if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
             const url = new URL(anchor.href);
-            const address = url.pathname + url.search;
-            if (url.origin !== document.location.origin || address === here()) return;
-            for (const claimer of claimers) {
-                if (!claimer(anchor)) continue;
-                // Stopped as a held click is, but its claimer navigates, and in place of a navigation
-                // held before it.
+            if (url.origin !== document.location.origin || addressOf(url) === here()) return;
+            if (claimed({ url, anchor })) {
+                // Stopped as a held click is, but its claimer navigates.
                 event.preventDefault();
                 event.stopPropagation();
-                halt(state);
-                Object.assign(state, { phase: "idle", level: 0, claimed: address });
-                draw(element, 0);
                 return;
             }
             hold(event, () => anchor.click());
+        };
+        // Back or Forward to another page: a claimer that takes it shows that page, and otherwise it
+        // starts at the grown blocks (below). A traversal to a fragment of the page, which keeps its
+        // address, is the browser's. It's heard by the Navigation API's `navigate`, which comes before
+        // `popstate`: React renders a transition that a `popstate` listener starts as soon as the
+        // listener returns (shouldAttemptEagerTransition, react-dom 19.3.1), and Next.js's listener,
+        // added before any of the page's, runs first, even against one that captures (Chrome 158,
+        // 2026-12-08), so the new page had committed before the claimers were asked. Without the
+        // Navigation API, Back and Forward go through the mosaic.
+        const traverse = (event: NavigateEvent) => {
+            if (event.navigationType !== "traverse" || !event.destination.sameDocument || reducedMotion()) return;
+            const url = new URL(event.destination.url);
+            if (addressOf(url) === here()) return;
+            claimed({ url, anchor: null });
         };
         const submit = (event: SubmitEvent) => {
             const form = event.target;
@@ -256,7 +293,7 @@ function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElem
             for (const [name, value] of new FormData(form, event.submitter)) {
                 if (typeof value === "string") url.searchParams.append(name, value);
             }
-            if (url.origin !== document.location.origin || url.pathname + url.search === here()) return;
+            if (url.origin !== document.location.origin || addressOf(url) === here()) return;
             const submitter = event.submitter;
             hold(event, () => form.requestSubmit(submitter));
         };
@@ -272,10 +309,13 @@ function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElem
         document.addEventListener("click", click, { capture: true });
         document.addEventListener("submit", submit, { capture: true });
         document.defaultView?.addEventListener("pageshow", show);
+        const navigation = document.defaultView && "navigation" in document.defaultView ? document.defaultView.navigation : undefined;
+        navigation?.addEventListener("navigate", traverse);
         return () => {
             document.removeEventListener("click", click, { capture: true });
             document.removeEventListener("submit", submit, { capture: true });
             document.defaultView?.removeEventListener("pageshow", show);
+            navigation?.removeEventListener("navigate", traverse);
             halt(state);
         };
     }, [page, claimers]);
