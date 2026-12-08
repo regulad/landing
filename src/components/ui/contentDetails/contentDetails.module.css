@@ -1,0 +1,31 @@
+/* A page's tags (ContentTags), each a flex item, with a middle dot hanging in the gap before it,
+   outside its box. A tag that starts a line has its dot left of the paragraph, which clips it, so
+   no line starts or ends with a dot (Parker, 2026-12-08). It clips only across (overflow-x), so
+   the outline that a title background gives the text (MetadataBlock) isn't clipped above and
+   below. */
+.tags {
+    /* The space, dot and space written between the tags before them, in Tinos: its space is 512 and
+       its middle dot 682 of its 2048 units per em, measured in Chrome 158 by canvas measureText at
+       2048px (2026-12-08). */
+    --tag-separator: calc(1706em / 2048);
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--tag-separator);
+    overflow-x: clip;
+}
+
+.tag {
+    position: relative;
+}
+
+.tag::before {
+    /* The dot has no alternative text, so a screen reader reads only the tags. Takumi 2.22.1
+       doesn't parse the alternative text, and keeps the declaration before it, so the OpenGraph
+       images draw the dot too. */
+    content: "\b7";
+    content: "\b7" / "";
+    position: absolute;
+    right: 100%;
+    width: var(--tag-separator);
+    text-align: center;
+}

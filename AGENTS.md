@@ -261,7 +261,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   <!-- LTeX: rules#=THE_SUPERLATIVE -->
 - The page draws its `title` as its first heading, an `<h1>` before the file's body, so a file doesn't open with one of
   its own. Its `tags`, a list, each one of `tags` in `src/constants.ts`, which is the list of every tag there is, go
-  in a paragraph under it, between middle dots (`&middot;`). Under them go the days it was written and updated,
+  in a paragraph under it, between middle dots. Each tag is an element of its own, and its stylesheet hangs a dot in
+  the gap before it, which the paragraph clips where a tag starts a line, so no line starts or ends with one
+  (`contentDetails.module.css`, Parker, 2026-12-08). No CSS feature knows where a line breaks, so this is the
+  clipping that separators hidden at a wrap are usually drawn with. Under them go the days it was written and updated,
   `written-date` and `updated-date`, written as `2026-12-06`: `Written:` in an `<h5>`, and `Updated:` in an `<h6>`.
   Both are optional, and a page without one, its key left out or null, doesn't draw its line (Parker, 2026-12-06).
   Parker's old blog (regulad.github.io/old-blog) drew a post's title so, and its date in an `<h6>` under it; the

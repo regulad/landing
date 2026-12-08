@@ -1,8 +1,10 @@
 import { Fragment } from "react";
 import { parseDay, type ContentMetadata } from "@/lib/content";
+import styles from "./contentDetails.module.css";
 
 // What a content page draws under its title, in its metadata block (src/components/ui/metadataBlock/), and /blog under
-// each entry's (BlogBrowser): its tags, between middle dots, and the days it was written and updated,
+// each entry's (BlogBrowser): its tags, between middle dots that no line starts or ends with
+// (contentDetails.module.css), and the days it was written and updated,
 // if it gives them, as Parker's old blog (regulad.github.io/old-blog) drew a post's date under its
 // title, in an <h6>. The update is a size smaller than the writing, which takes an <h5> so that it
 // can be (Parker, 2026-12-06).
@@ -18,12 +20,19 @@ function Day({ date }: Readonly<{ date: string }>) {
     return <time dateTime={date}>{DAY_FORMAT.format(parseDay(date))}</time>;
 }
 
-/** A page's tags, in a paragraph, between middle dots; nothing if it has none. */
+/**
+ * A page's tags, in a paragraph, each an element of its own, between middle dots that its
+ * stylesheet draws; nothing if it has none. The spaces between them, which a flex container
+ * doesn't draw, keep them words apart for Pagefind and a copy of the text.
+ */
 export function ContentTags({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
     return metadata.tags?.length ? (
-        <p>
+        <p className={styles.tags}>
             {metadata.tags.map((tag, index) => (
-                <Fragment key={tag}>{index > 0 && <> &middot; </>}{tag}</Fragment>
+                <Fragment key={tag}>
+                    {index > 0 && " "}
+                    <span className={styles.tag}>{tag}</span>
+                </Fragment>
             ))}
         </p>
     ) : null;
