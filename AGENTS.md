@@ -108,7 +108,16 @@ from `master`. [README.md](README.md) covers running it.
   feedicons.com, under Mozilla's tri-license, MPL 1.1, GPL 2.0 or later, or LGPL 2.1 or later, at the user's choice
   (its `{{MTL}}` template). It's Commons' file byte for byte, whose hashes `feedIcon.tsx` gives, CRLF line endings and
   trailing space included: `.gitattributes` marks it `-text`, and pre-commit's hooks skip it, as they skip
-  `LICENSE.md`.
+  `LICENSE.md`. Only `/blog`'s footer credits it, since no other page draws it (Parker, 2026-12-08), in a line
+  Claude wrote at Parker's direction, an exception to "Prose and the `drafting` branch." It's `blogFooterLines` in
+  `src/constants.ts`. The play layout's footer draws it after every page's lines, from its `footer` slot, a parallel
+  route (`src/app/(play)/@footer/`), whose `blog/page.tsx` draws it. It's rendered on the server and prerendered with
+  the page, with no client component (Parker, 2026-12-08). A client-side navigation leaves a slot as it was where it
+  has no page for the new address. So the slot's `[...catchAll]` draws nothing for every other page, as Next.js's docs
+  close a slot's modal, and its `default.tsx` does the same on a load of the document. With the slot, every page was
+  still prerendered, and only `/blog`'s HTML had the credit, even in its payload. Through `next start`, in Chrome 158
+  (2026-12-08), it was drawn only while the address was `/blog`, through the blog's transition, the mosaic and Back,
+  each a client-side navigation.
 
 ## regulad/brand
 
@@ -267,8 +276,9 @@ from `master`. [README.md](README.md) covers running it.
   `(play)` renders only for a `notFound()` thrown inside that segment, and a URL that matches no route reaches only the
   root's, which renders under the root layout alone. That includes a path under `/c/` that no content file has, since
   `dynamicParams = false` turns it away before it reaches `(play)`. So it renders the play layout itself, importing
-  `(play)/layout.tsx`'s default export, which takes nothing but `children`; a layout export that the play layout
-  starts to depend on, such as `params` or segment config, doesn't reach the 404 that way.
+  `(play)/layout.tsx`'s default export, which it gives nothing but `children`; a layout export that the play layout
+  starts to depend on, such as `params` or segment config, doesn't reach the 404 that way. Nor does its `footer` slot
+  (Licenses), which the layout takes as optional, so the 404's footer draws every page's lines alone.
 - A visitor on the work side who follows a broken link or mistypes an address reaches it without the clapboard, the one
   way onto the play side that doesn't go through it.
 - Navigating between it and a play page mounts the play layout afresh, since the root's not-found sits in a different

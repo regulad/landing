@@ -18,7 +18,9 @@ import { Mosaic } from "@/components/ui/mosaic/mosaic";
 import { SearchBox, SearchQueryProvider } from "@/components/ui/searchBox/searchBox";
 import { blogName, footerLines, playFooterLines, webzoneName } from "@/constants";
 
-export default async function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
+// `footer`, a parallel route's slot (./@footer), is the lines a page adds to the footer. The 404 renders this layout
+// with its children alone (src/app/not-found.tsx), so it adds none.
+export default async function Layout({children, footer}: Readonly<{ children: React.ReactNode; footer?: React.ReactNode }>) {
     const navigation = await navLinks();
     // we treat htmlSurrogate the same as an html for the purpose of applying the IE9 style after the style reset
     return (
@@ -96,6 +98,9 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                                         <FooterLine segments={line} fLinks />
                                     </p>
                                 ))}
+                                {/* The lines a page adds, from the footer slot (./@footer): /blog's credit for the
+                                    feed icon, which no other page draws (Parker, 2026-12-08). */}
+                                {footer}
                             </Mosaic>
                         </div>
                     </div>

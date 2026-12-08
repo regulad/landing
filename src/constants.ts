@@ -356,3 +356,21 @@ export const playFooterLines = [
     "'s license for fan art.",
   ],
 ] satisfies FooterSegment[][];
+
+/**
+ * The lines the play side's footer adds on /blog alone, after `playFooterLines`, from the play layout's footer slot
+ * (src/app/(play)/@footer/blog/page.tsx): the credit for the feed icon beside its heading (FeedIcon; AGENTS.md,
+ * "Licenses"), which no other page draws, by Parker (2026-12-08), in words Claude
+ * wrote at his direction. The licenses are Mozilla's tri-license, as Wikimedia Commons gives it for the icon.
+ */
+export const blogFooterLines = [
+  [
+    "The feed icon is by the Mozilla Foundation, under the ",
+    { text: "MPL 1.1", url: "https://www.mozilla.org/MPL/1.1/" },
+    ", the ",
+    { text: "GPL 2.0", url: "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" },
+    " or later, or the ",
+    { text: "LGPL 2.1", url: "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html" },
+    " or later.",
+  ],
+] satisfies FooterSegment[][];
