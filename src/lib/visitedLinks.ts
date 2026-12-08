@@ -34,10 +34,22 @@ function record(path: string): void {
   }
 }
 
-/** Gives each link in `root` to a page of this site the visitor has viewed `data-visited`, and takes it from every other link. */
+/**
+ * Marks an island in the page whose links its own useVisitedLinks marks, rather than the page's: one inside a
+ * Suspense boundary, such as /blog's entries (BlogList), which React hydrates after the page around it, so that
+ * marking its links when the page's effects run would give them an attribute React's hydration doesn't expect.
+ */
+export const VISITED_ISLAND_ATTRIBUTE = "data-visited-island";
+
+/**
+ * Gives each link in `root` to a page of this site the visitor has viewed `data-visited`, and takes it from every
+ * other link, but for those in an island inside `root`, which its own useVisitedLinks marks.
+ */
 function mark(root: HTMLElement): void {
   const visited = load();
   for (const link of root.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+    const island = link.closest(`[${VISITED_ISLAND_ATTRIBUTE}]`);
+    if (island && island !== root && root.contains(island)) continue;
     link.toggleAttribute("data-visited", link.origin === location.origin && visited.has(link.pathname));
   }
 }

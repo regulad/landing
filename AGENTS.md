@@ -337,7 +337,26 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   so without the Host that `/og/` draws the page from. A still is in the scheme the visitor's browser prefers, as the
   page is (Parker, 2026-12-07): a `<picture>` whose source for each scheme but the cards' is the still drawn in it
   (`stillImage`'s `?mode`), and whose `<img>` is the OpenGraph image. The browser chooses, without a script, and
-  fetches only the one it shows.
+  fetches only the one it shows. Until it has loaded, which for a still takes seconds the first time, a thumbnail
+  shows a placeholder, blurred (Parker, 2026-12-08): a thumbnail of the entry's own, its import's `blurDataURL`, as
+  next/image's `placeholder="blur"` draws one; a still, which has none until it's drawn, a fake, a play page in blocks,
+  in the page's own colors (`StillPlaceholder`, `src/components/ui/blogTransition/thumbnailPlaceholder.tsx`).
+<!-- LTeX: rules-=SERIAL_COMMA_ON -->
+- `/blog` shows its entries as the URL's query asks (`BlogList`, `src/components/ui/blogBrowser/blogList.tsx`, Parker,
+  2026-12-08): sorted by `sort`, which is `title`, `oldest`, or `newest`, the default, the order `blogEntries` gives;
+  filtered to those with any of its `tag` values; and in pages of `PAGE_SIZE`, 5, at `page`. A value it doesn't take,
+  such as a sort there isn't or a tag no entry has, is left out, and a page past the last is the last. The controls
+  above the entries, a dropdown for the sort and the filter's checkboxes in a `<details>`, are a `<Form>` that goes to
+  `/blog` with them as any of them changes, leaving out the page. The pager below, `« ‹ 1 2 › »`, is links. So each
+  view is an address, and each change navigates as a play page does, through the mosaic. Both leave a default out of
+  the query: the pager's links by `hrefOf`, and the form by deleting the default sort in its `formdata` event, which
+  Next.js's `<Form>` fires by building its URL from `new FormData(form)` (`form-shared.js`, Next.js 16.4.6). The
+  controls are uncontrolled, keyed by their values in the view: a value bound to the view would put the old one back
+  before the mosaic replays the submission. The pager's characters are guillemets, which Tinos has in the slice every
+  page loads, where it has neither `⇤` nor `⏮` (Goals: Reproducibility). `/blog` is prerendered, so reading the query
+  takes a Suspense boundary, whose fallback, the view without a query, is the page's HTML: without a script, the
+  controls and the pager still go to their addresses, which show that view.
+  <!-- LTeX: rules#=SERIAL_COMMA_ON -->
 - A rule on the play side spans the column, as the rest of the page's text does, and only one marked `pageSpanBreak`
   spans the page: the play layout's, under its header and after its page (`classicAddendum.css`, Parker,
   2026-12-07).
@@ -821,7 +840,10 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   `:visited`. Browsers hide `:visited` from scripts, so snapdom, which copies computed styles, drew visited links as
   unvisited, and they changed color when the capture replaced the page. The record, in `localStorage`, holds only the
   paths of this site's pages the visitor has viewed. Links to other sites are never recorded or marked, so a visited one
-  still changes color at the swap.
+  still changes color at the swap. A Suspense boundary's content, which React can hydrate after the surrounding page,
+  marks its own links, as `BlogList`'s does: its root carries `VISITED_ISLAND_ATTRIBUTE`, which the page's marking
+  skips, and calls `useVisitedLinks` itself. Marked with the page's, `/blog`'s links had `data-visited` before React
+  hydrated them under `next dev`, which failed their hydration (2026-12-08).
 <!-- LTeX: rules-=EN_A_VS_AN -->
 - Since Chrome 136, a link to another site is drawn as visited only once it's been followed from this site: Chrome keys
   `:visited` history by the top-level site and the frame's origin as well as the link (Chrome's blog, "Making

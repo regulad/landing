@@ -18,6 +18,7 @@ import {
 import { createPortal } from "react-dom";
 import { OG_VIEWPORT } from "@/lib/og/viewport";
 import { useMosaic } from "../mosaic/mosaic";
+import { StillPlaceholder } from "./thumbnailPlaceholder";
 
 // The blog's transition (Parker, 2026-12-07). A click on a link from /blog to one of its entries,
 // while the entry's thumbnail (BlogThumbnail) is in the window, grows the thumbnail to the window's
@@ -420,26 +421,45 @@ export interface ThumbnailSource {
     srcSet: string;
 }
 
+/** The properties of an <img>'s style that next/image's placeholder sets (get-img-props.js, Next.js 16.4.6). */
+const PLACEHOLDER_STYLE = ["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat"] as const;
+
 /**
  * A blog entry's thumbnail on /blog (BlogBrowser), which a link to the entry's page, at the path
  * `href`, grows from while it's in the window. It's a <picture>, whose `sources` the browser
  * chooses from by their media, and whose <img> takes next/image's props, as the "Art direction" of
  * next/image's docs has it (getImageProps), the image for a browser no source matches. The growth
  * takes the one the browser chose, the <img>'s currentSrc.
+ *
+ * Until its image has loaded, it shows a placeholder (Parker, 2026-12-08): its `blurDataURL`, as
+ * next/image's `placeholder="blur"` draws one, for a thumbnail of the entry's own, or else a fake
+ * for a still (StillPlaceholder). getImageProps leaves taking the placeholder away to its caller,
+ * which it does once the image has loaded, as next/image does, so that it doesn't show through an
+ * image with transparency; an image that doesn't load keeps it.
  */
-export function BlogThumbnail({ href, sources, alt, ...props }: Readonly<ImageProps & { href: string, sources: readonly ThumbnailSource[] }>) {
+export function BlogThumbnail({ href, sources, alt, blurDataURL, ...props }: Readonly<ImageProps & { href: string, sources: readonly ThumbnailSource[] }>) {
     const thumbnails = useContext(BlogTransitionContext);
     if (!thumbnails) throw new Error("BlogThumbnail needs a BlogTransition");
     const image = useRef<HTMLImageElement>(null);
+    const [loaded, setLoaded] = useState(false);
     useEffect(() => {
         if (!image.current) return;
+        // An image that loaded before the page was hydrated, which React fires no onLoad for.
+        if (image.current.complete && image.current.naturalWidth > 0) setLoaded(true);
         return thumbnails.register(href, image.current);
     }, [thumbnails, href]);
-    const { props: imageProps } = getImageProps({ alt, ...props });
+    const { props: { style, ...imageProps } } = getImageProps({
+        alt, ...props, ...(blurDataURL !== undefined && { placeholder: "blur", blurDataURL }),
+    });
+    const imageStyle = { ...style };
+    if (loaded) for (const property of PLACEHOLDER_STYLE) delete imageStyle[property];
     return (
-        <picture className="block">
-            {sources.map(({ media, srcSet }) => <source key={media} media={media} srcSet={srcSet} />)}
-            <img ref={image} {...imageProps} alt={alt} />
-        </picture>
+        <div className="relative">
+            {!loaded && blurDataURL === undefined && <StillPlaceholder />}
+            <picture className="relative block">
+                {sources.map(({ media, srcSet }) => <source key={media} media={media} srcSet={srcSet} />)}
+                <img ref={image} {...imageProps} style={imageStyle} alt={alt} onLoad={() => setLoaded(true)} />
+            </picture>
+        </div>
     );
 }

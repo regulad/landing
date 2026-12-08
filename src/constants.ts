@@ -238,6 +238,20 @@ export const contactText = {
 /** The blog's name: /blog's title and heading, and its link in the play side's navigation. */
 export const blogName = "Blog";
 
+/** The words of /blog's controls above its entries and its pager below them (BlogList), in Parker's words (2026-12-08). */
+export const blogBrowserText = {
+  sort: "Sort",
+  filter: "Filter",
+  /** The sort's options, by the value each gives the query's `sort`, in the order the dropdown lists them. */
+  sorts: { title: "Alphabetical by Title", oldest: "Oldest First", newest: "Newest First" },
+  /**
+   * The pager's links to the first page, the one before, the one after, and the last, in typographic characters rather
+   * than ASCII's `|<` and `<` (Parker, 2026-12-08). They're guillemets because Tinos, which the play side draws text in,
+   * has them in the slice every page loads, and it has neither `⇤` nor `⏮`, which only the device's fonts would draw.
+   */
+  pager: { first: "«", previous: "‹", next: "›", last: "»" },
+};
+
 /** /connect's text, around its address and its list of socials. */
 export const connectText = {
   intro: "Wanna reach out to me? Awesome! The more, the merrier.",
