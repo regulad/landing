@@ -10,6 +10,7 @@ CommonJS
 Cousine
 CRF
 DefinitelyTyped
+desync
 Discordbot
 dpr
 dsn
