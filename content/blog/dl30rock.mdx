@@ -6,10 +6,11 @@ tags:
   - hackathon
   - media
   - network-engineering
-  - homelabbing
+  - homelab
   - blog
+  - timekeeping
 written-date: 2026-12-06
-description: Solving a broadcast engineering problem for the esports broadcaster Deadlock Night Shift
+description: Solving a broadcast engineering problem for the web-based esports broadcaster Deadlock Night Shift
 ---
 
 Much like our very own *Big Apple*, the [*Cursed Apple*](https://www.playdeadlock.com/cityneversleeps) too has a burgeoning television scene. And, just like the networks of yore, the broadcaster [*Deadlock Night Shift*](https://dlns.gg/) has encountered friction in its pipeline. In circumstances like these, it's time for some good old-fashioned broadcast engineering.
@@ -60,7 +61,7 @@ flowchart TD
     DeadlockCompanionC -.->|HTTP| dataagg
 
     subgraph Backend[fas:fa-server DLNS Backend]
-        srtrelay{{c3voc srtrelay}}
+        srtrelay{{fas:fa-arrow-down-up-across-line c3voc srtrelay}}
     end
 
     dataagg{{deadlock-api.com}}
@@ -155,13 +156,15 @@ With an understanding of the DLNS production in hand, it was time to choose a ta
 
 1. Synchronize the clocks of all sources and switches participating in the production
 2. Use the synchronized clocks to timestamp stream sources
-3. Use the timestamped streams TODO
+3. Use the timestamped streams to synchronize the streams for consumers of them (i.e., the replay operator and the technical director)
+4. Use the synchronized and timestamped feeds coming into the replay operator's machine to find the in-game-time of a given point on the stream
+5. Use https://deadlock-api.com to annotate replay clips with what happened at a specific point in game-time
 
-TODO
+
 
 ## Problem #1: Stream Synchronization
 
-Let's return to the TODO
+Let's return to the map
 
 ```mermaid
 flowchart TD
@@ -182,7 +185,7 @@ flowchart TD
     ObserverC srtIngestC@-.->|#quot;observerC#quot;\nUnencrypted SRT| srtrelay
 
     subgraph Backend[fas:fa-server DLNS Backend]
-        srtrelay{{c3voc srtrelay}}
+        srtrelay{{fas:fa-arrow-down-up-across-line c3voc srtrelay}}
     end
 
     subgraph ReplayOperator[fas:fa-computer Replay Operator's PC]
@@ -292,11 +295,11 @@ Run the installer, and it'll set everything up as needed to inject accurate time
 
 ![`class:sizeMedium` OpenClockInject installer's Done step, saying OBS loads the plugin on its next start and then stamps every streamed frame with the computer's time.](@/assets/04/04ff0ee2a1598a8da9270cb3edccab635d3f030765a515b35f750986f9c39426.png)
 
-And, that's it! You don't need to do anything more, but, **you may need to wait up to 15 minutes to let Windows fully synchronize your time with a remote timeserver**. OBS will now inject the MISB ST 0604 timestamps into all AVC/H.264 and HEVC/H.265 streams. You can retain the existing stream profile you had previously setup.
+And, that's it! You don't need to do anything more to have your streams be timestamped, but, **you may need to wait up to 15 minutes to let Windows fully synchronize your time with a remote timeserver**. The plugin will warn you if you attempt to start a stream in OBS before synchronization has completed. You can retain the existing stream profile you had previously setup.
 
 #### Aside: OBS SRT intricacies
 
-At publishing time, OBS will only attempt to send H.264 and H.265 streams down an SRT link. If you have an encoder that outputs media encoded differently than AVC/H.264 or HEVC/H.265 (e.g., AV1, VVC/H.266) it'll change itself to a different encoder. It appears to favor hardware AVC/H.264 encoders.
+At publishing time, OBS will only attempt to send H.264 and H.265 streams down an SRT link, so, I only added H.264/AVC and H.265/HEVC support to the plugin. If you have an encoder that outputs media encoded differently than AVC/H.264 or HEVC/H.265 (e.g., AV1, VVC/H.266) it'll change itself to a different encoder. It appears to favor hardware AVC/H.264 encoders.
 
 [comment]: <> "LTeX: rules-=MORFOLOGIK_RULE_EN_US rules-=COMMA_COMPOUND_SENTENCE_2"
 
@@ -308,9 +311,61 @@ If your production needs an encoder different from the one OBS sets, be sure to 
 
 ### Sysadmin (`srtrelay`)
 
-At publishing time, the functionality that aligns the incoming streams is still pending inclusion in `c3voc`'s distribution of `srtrelay`.
+`c3voc`, the task group that authored `srtrelay`, [prefers to keep `srtrelay` minimal, so the stream-synchronization functionality we added will not be included in upstream distributions](https://github.com/voc/srtrelay/pull/94).
 
-To move your [existing installation of `srtrelay`](https://github.com/voc/srtrelay) to our TODO
+To move your [existing installation of `srtrelay`](https://github.com/voc/srtrelay) to my fork that adds the functionality, simply change the image reference in your `docker-compose` file.
+
+```diff
+    srtrelay:
+-     image: ghcr.io/voc/srtrelay/srtrelay:latest
++     image: ghcr.io/regulad/srtrelay:forktrunk
+      restart: always
+      container_name: srtrelay
+      volumes:
+        - ./srtrelay-config.toml:/home/srtrelay/config.toml
+      ports:
+        - "44560:1337/udp"
+
+```
+
+> If you don't deploy with Docker and instead use a bare binary, [I have also prepared bare binary builds](https://github.com/regulad/srtrelay/actions/workflows/publish.yml).
+
+After switching your install, nothing will immediately change. To enable the relay's synchronization, add the following block to your `config.toml`.
+
+```diff
+ [app]
+ addresses = ["127.0.0.1:5432"]
+ latency = 1337
+ buffersize = 123000
+ syncClients = true
+ packetSize = 1456
+ lossMaxTTL= 50
+ publicAddress = "dontlookmeup:5432"
+
+ [api]
+ enabled = false
+ address = ":1234"
+
+ [auth]
+ type = "http"
+
+ [auth.static]
+ allow = ["play/*"]
+
+ [auth.http]
+ url = "http://localhost:1235/publish"
+ timeout = "5s"
+ application = "foo"
+ passwordParam = "pass"
+
++[misbSync]
++doMisbSync = true
++targetLatency = "5s"
++warnOnUndisciplinedClock = true
++
+```
+
+You can tune `targetLatency` as needed for your production.
 
 ### Technical Director
 
