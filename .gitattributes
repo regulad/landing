@@ -4,3 +4,6 @@
 
 # Written once by scripts/xpCursors.ts: GitHub collapses it in diffs and leaves it out of the language statistics.
 src/app/(play)/xpCursors.css linguist-generated
+
+# GIMP's files (gimp/) are in Git LFS: tens of megabytes each, saved whole again at each change.
+*.xcf filter=lfs diff=lfs merge=lfs -text
