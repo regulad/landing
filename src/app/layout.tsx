@@ -5,7 +5,8 @@ import { GoogleAnalytics } from "@next/third-parties/google"
 import "./globals.css";
 import { clsx } from "clsx";
 import { TileTransitionProvider } from "@/components/ui/tileTransition/tileTransition";
-import { authorName, siteDescription } from "@/constants";
+import { authorName, blogName, siteDescription, tabTitle } from "@/constants";
+import { FEED_PATH, FEED_TYPE } from "@/lib/content";
 
 // The landing property's Google Analytics tag: NEXT_PUBLIC_GA_TAG, which regulad/homelab's
 // tofu/vercel sets from tofu/ga4, read at build time, or the same tag by default.
@@ -45,10 +46,13 @@ const valvePulp = localFont({ src: "./fonts/ValvePulp-Bold.woff2", weight: "700"
 
 export const metadata: Metadata = {
   title: {
-    template: `%s | ${authorName}`,
+    template: tabTitle("%s"),
     default: authorName,
   },
   description: siteDescription,
+  // The blog's feed (src/app/rss.xml/route.ts), which a feed reader given any of the site's pages finds by this link,
+  // under the feed's own title. No page sets `alternates` of its own, which would replace it.
+  alternates: { types: { [FEED_TYPE]: [{ url: FEED_PATH, title: tabTitle(blogName) }] } },
   // Tells Dark Reader, and darkening extensions like it, that the site has a dark mode of its own (AGENTS.md,
   // "Dark mode"). It checks only that the tag is there; the content is there because Next.js leaves out a <meta>
   // whose content is empty.

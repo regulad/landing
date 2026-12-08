@@ -2,6 +2,10 @@
 # byte-identical to the FSF's copy.
 * text=auto eol=lf
 
+# Wikimedia Commons' File:Feed-icon.svg as Commons serves it, CRLF line endings included, so that its hashes are the
+# ones Commons gives (src/components/ui/feedIcon/feedIcon.tsx).
+src/components/ui/feedIcon/Feed-icon.svg -text
+
 # Written once by scripts/xpCursors.ts: GitHub collapses it in diffs and leaves it out of the language statistics.
 src/app/(play)/xpCursors.css linguist-generated
 

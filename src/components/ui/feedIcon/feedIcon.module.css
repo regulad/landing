@@ -1,0 +1,15 @@
+/* The feed icon (feedIcon.tsx): inline, as tall as the text's capitals, on its baseline, a quarter of an em after the
+   text before it, so that a link's underline doesn't run under the gap. classic.css aligns every image on the play side
+   to its line's top, !important, which only a more specific !important rule outweighs.
+
+   Its height is `1cap`, after 0.6546em, Tinos' cap height, which Chrome 158 drew `1cap` at in /blog's heading: 20.946px
+   of 32px (2026-12-08). The OpenGraph images' Takumi doesn't know the `cap` unit, and drew the icon at its own 128px
+   without the em, so it takes the em; a browser takes `1cap`, the cap height of whichever face draws the text. */
+:global(#htmlSurrogate) img.icon {
+    display: inline;
+    width: auto;
+    height: 0.6546em;
+    height: 1cap;
+    margin-left: 0.25em;
+    vertical-align: baseline !important;
+}

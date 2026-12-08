@@ -18,9 +18,10 @@
     cursor: var(--xp-cursor-text);
 }
 
-/* A heading in content, whose text is a link to itself (rehype-autolink-headings, next.config.ts): drawn in the heading's
-   own color, whatever the link's state, rather than in a link's, but still underlined and with the hand, as every link
-   is (classic.css, and the rule above), so it shows as one. Two IDs, to outrank classic.css's !important link colors. */
+/* A heading in content, whose text is a link to itself (rehype-autolink-headings, next.config.ts), or /blog's, whose
+   text is a link to the blog's feed (src/app/(play)/blog/page.tsx): drawn in the heading's own color, whatever the
+   link's state, rather than in a link's, but still underlined and with the hand, as every link is (classic.css, and
+   the rule above), so it shows as one. Two IDs, to outrank classic.css's !important link colors. */
 #htmlSurrogate #bodySurrogate a.heading-link {
     color: inherit !important;
 }

@@ -103,6 +103,12 @@ from `master`. [README.md](README.md) covers running it.
   `src/constants.ts`, which `FooterLine` draws only with `fLinks`, as the play side's footer passes it, so no work-side
   page's footer gives it, since the work side never draws the head.
 <!-- LTeX: rules#=EN_A_VS_AN -->
+- The feed icon beside `/blog`'s heading (Content) is under none of them either: it's Wikimedia Commons'
+  `File:Feed-icon.svg`, which Parker chose (2026-12-08), and which Commons gives as the Mozilla Foundation's, from
+  feedicons.com, under Mozilla's tri-license, MPL 1.1, GPL 2.0 or later, or LGPL 2.1 or later, at the user's choice
+  (its `{{MTL}}` template). It's Commons' file byte for byte, whose hashes `feedIcon.tsx` gives, CRLF line endings and
+  trailing space included: `.gitattributes` marks it `-text`, and pre-commit's hooks skip it, as they skip
+  `LICENSE.md`.
 
 ## regulad/brand
 
@@ -166,6 +172,9 @@ from `master`. [README.md](README.md) covers running it.
   the new address commits, so a page that's still loading waits behind them, and a navigation that isn't held, such
   as Back, starts at the grown blocks.
   <!-- LTeX: rules#=EN_A_VS_AN -->
+- A link whose `type` names something other than a page (`text/html`), such as `/blog`'s to the blog's feed, isn't
+  held. A browser may download what it goes to rather than leave the page, as Firefox 160 does the feed (2026-12-08),
+  which would leave the blocks grown, since no new address commits.
 - The page is drawn through an SVG filter (`filter: url()`), one for each of the `LEVELS` block sizes, and each frame
   switches to its level's: changing one filter's attributes each frame took 11 ms a frame in Chrome. A view
   transition's snapshots would have held the page without holding the navigation, but Chrome 158 doesn't apply an SVG
@@ -337,6 +346,23 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   first by `written-date`, and those without one after them (Parker, 2026-12-07). An entry is a page tagged `blog`,
   wherever its file is in `content/` (Parker, 2026-12-07). It finds them through `contentPaths`, so a placeholder
   isn't among them in production. Its link in the play side's navigation follows Connect's.
+- `/rss.xml` (`src/app/rss.xml/route.ts`) is the blog's feed, RSS 2.0, of the entries `/blog` lists, in its order, by
+  `feed` (`jpmonette/feed`; Parker, 2026-12-08). An item is an entry's title, its address at `siteOrigin`, as
+  `og:url` gives it, its `written-date` as its `pubDate`, its tags as categories, and its `description`, the
+  frontmatter's alone, as on `/blog`. A `pubDate` is at noon UTC, which is the day the frontmatter names from UTC-11
+  to UTC+11, where midnight UTC, `parseDay`'s, is the day before anywhere west of Greenwich. The channel is titled as
+  `/blog`'s tab is (`tabTitle` in `src/constants.ts`), and described by `siteDescription`, as `/blog` is. Its
+  `lastBuildDate` is the latest day an entry was written or updated, so a build of the same content writes the same
+  file. It's prerendered (`dynamic = "force-static"`), as `application/rss+xml`, and every page's head links to it, by
+  the root layout's `alternates`, so a feed reader given any of the site's addresses finds it. `feed`'s README and
+  releases make no SemVer statement (checked 2026-12-08), so it's pinned exactly, at 6.0.0.
+- `/blog`'s heading is a link to the feed: the blog's name, drawn as a content heading's link to itself is
+  (`heading-link`), and the feed icon after it (`FeedIcon`, `src/components/ui/feedIcon/`; Parker, 2026-12-08), as
+  tall as the text's capitals and on its baseline. The icon's height is `1cap` after an em, Tinos' cap height, since
+  the OpenGraph images' Takumi doesn't know the `cap` unit, and drew the icon at its own 128 px. It has no alt text,
+  so the link's name is the blog's. It's a plain `<a>`, with the feed's `type`, which the mosaic leaves to the browser
+  (The play side's mosaic): Chrome 158 shows the feed as text, and Firefox 160 downloads it and stays on `/blog`
+  (2026-12-08).
 - Each entry in `BlogBrowser` is its title, a link to its page, over its tags and days, as its page draws them
   (`ContentDetails`, `src/components/ui/contentDetails/`), and its `description`, beside a thumbnail. Rules, which
   span the column, are the browser's bars, above its entries and below them, and go between each entry and the next
@@ -615,6 +641,12 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   HTML has the class and the CSS doesn't, until the file is saved again. An edit to a second file 40 ms after a first
   lost the second file's class every time (2026-12-07), as an agent's edits can. That TODO tracks it, so it has no
   issue upstream (Parker, 2026-12-07): before taking a missing class for a bug in the code, save its file again.
+- `next dev` can keep a module as it was before an edit for a route handler while a page has it as it is: `/rss.xml`'s
+  handler read `FEED_PATH` and `FEED_TYPE`, which were new in `src/lib/content.ts`, as `undefined`, through a save of
+  the file, while `/blog`'s page read them, and the handler's compiled chunk had them (Next.js 16.4.6, 2026-12-08).
+  The dev server had served `/sitemap.xml`, a route handler that imports `content.ts` too, before they were added.
+  `next build` gave the handler them. Before taking such a value for a bug in the code, check a build, or restart
+  `next dev`.
 - An LTeX+ magic comment in MDX is a link reference definition, `[comment]: <> "LTeX: ..."`, which compiles to nothing,
   so one on its own line beside a photo grid leaves the grid a paragraph of nothing but images (`@mdx-js/mdx` 3.1.1,
   checked 2026-12-05).
@@ -753,7 +785,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   prerendered at build, rather than a package such as `next-sitemap`. The sitemap lists every page, each at its
   address at `siteOrigin` on every deployment, as `og:url` gives it: the clapboard's pairs (`src/lib/pairs.ts`, which
   `vtwrapper.tsx` reads too), `/blog`, and every content page (`contentPaths`). A new page outside them adds itself there. The
-  404, the redirects and the images' routes aren't pages, and aren't listed.
+  404, the redirects, the images' routes and the blog's feed aren't pages, and aren't listed.
 - A content page's `lastmod` is its `updated-date`, or else its `written-date`. The paired pages and `/blog` give none: Google uses
   a `lastmod` only if it's accurate, and its docs ask for one left out over one guessed. Google ignores `changefreq`
   and `priority`, so no page gives either ("Build and submit a sitemap," checked 2026-12-07).

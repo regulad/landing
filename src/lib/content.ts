@@ -222,6 +222,12 @@ export async function navLinks(): Promise<{ href: string; title: string }[]> {
 /** The blog's page, src/app/(play)/blog/, which lists its entries (blogEntries). */
 export const BLOG_PATH = "/blog";
 
+/** The blog's feed, RSS 2.0, of its entries (src/app/rss.xml/route.ts), at the path Next.js's docs give one. */
+export const FEED_PATH = "/rss.xml";
+
+/** The feed's media type, which its response, its link in every page's head, and /blog's link to it give. */
+export const FEED_TYPE = "application/rss+xml";
+
 /**
  * The blog's entries, the pages tagged `blog`, wherever they are in content/ (Parker, 2026-12-07), each
  * with its address and its metadata: newest first by `written-date`, then by title, and those without

@@ -58,6 +58,7 @@ subgraph
 Suchow
 Takumi
 Tinos
+tri-license
 tsconfig
 tsParticles
 unobserve

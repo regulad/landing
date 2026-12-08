@@ -211,6 +211,11 @@ export const socials = [
 /** Parker's name, as the site gives it: after each tab's title, and as a content page's author unless its frontmatter names another. */
 export const authorName = "Parker Wahle";
 
+/** A page's title as its tab gives it, `title` and then Parker's name: the root layout's template, and the blog's feed's title. */
+export function tabTitle(title: string): string {
+  return `${title} | ${authorName}`;
+}
+
 /**
  * Where the site is served (AGENTS.md, "Domains"): a page's canonical address, which its og:url gives
  * on every deployment. Next.js would leave og:url relative, without a metadataBase, and one would also

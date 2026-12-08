@@ -11,9 +11,11 @@ import { OMIT_ATTRIBUTE } from "@/lib/og/markers";
 // (Parker, 2026-12-07). Each block takes the color of its top-left pixel, as the console's mosaic
 // does, so thin strokes such as text drop out as the blocks grow.
 //
-// A link's click or a form's submission that would navigate is held while the blocks grow: it's
-// stopped before it reaches Next.js's <Link> or <Form>, and replayed once they're grown, so that each
-// navigates as it would have. The blocks stay grown until the new page's address commits, so a page
+// A link's click or a form's submission that would navigate to a page is held while the blocks grow:
+// it's stopped before it reaches Next.js's <Link> or <Form>, and replayed once they're grown, so that
+// each navigates as it would have. A link whose `type` names something else, such as the blog's feed,
+// is left to the browser, which may download what it goes to rather than leave the page (Firefox 160,
+// 2026-12-08). The blocks stay grown until the new page's address commits, so a page
 // that's still loading waits behind them. A navigation that isn't held, such as Back, starts at the
 // grown blocks and shrinks them. A document's load or reload, an arrival through the clapboard, and
 // the 404 mount the play layout afresh and show the page at once, and a visitor who prefers reduced
@@ -261,8 +263,11 @@ function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElem
             if (!holding() || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
             // A link that opens elsewhere, or goes to another site, or to a fragment of this page, is the
-            // browser's or <FragmentLink>'s.
+            // browser's or <FragmentLink>'s. So is one whose type names something other than a page, such as
+            // /blog's to the blog's feed, which a browser may download, leaving the blocks grown over a page
+            // that no new address replaces.
             if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
+            if (anchor.type && !/^text\/html\s*(?:;|$)/i.test(anchor.type)) return;
             const url = new URL(anchor.href);
             if (url.origin !== document.location.origin || addressOf(url) === here()) return;
             if (claimed({ url, trigger: anchor })) {
