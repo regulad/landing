@@ -143,11 +143,11 @@ from `master`. [README.md](README.md) covers running it.
 - Only a navigation that changes the play page's address, its path or its query, goes through it. A document's load or
   reload, an arrival through the clapboard, and the 404 (above) mount the play layout afresh and show the page at
   once, and a fragment link keeps the address. A visitor who prefers reduced motion gets every page at once.
-- Another transition can take a link's navigation from the mosaic, as the blog's does (below), by claiming it: a
-  claimer that registers through `useMosaic` is asked about each click the mosaic would hold, and navigates itself
-  when it takes one. The mosaic cancels and stops a claimed click as it does one it holds, and shows the page it goes
-  to whole. It asks no claimer about a click it wouldn't hold, so a visitor who prefers reduced motion gets no
-  claimer's transition either.
+- Another transition can take a link's navigation from the mosaic, as the blog's does, and the swipe of `/blog`'s
+  pager (both below), by claiming it: a claimer that registers through `useMosaic` is asked about each click the
+  mosaic would hold, and navigates itself when it takes one. The mosaic cancels and stops a claimed click as it does
+  one it holds, and shows the page it goes to whole. It asks no claimer about a click it wouldn't hold, so a visitor
+  who prefers reduced motion gets no claimer's transition either.
 <!-- LTeX: rules-=EN_A_VS_AN -->
 - A link's click or a form's submission that would navigate is held while the blocks grow: a listener on the document,
   in the capture phase, cancels it and stops it before it reaches Next.js's `<Link>` or `<Form>`, and replays it once
@@ -358,7 +358,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   such as a sort there isn't or a tag no entry has, is left out, and a page past the last is the last. The controls,
   the filter's checkboxes in a `<details>` and then a dropdown for the sort, are a `<Form>` that goes to `/blog` with
   them as any of them changes, leaving out the page. The pager below, `« ‹ 1 2 › »`, is links. So each
-  view is an address, and each change navigates as a play page does, through the mosaic. Both leave a default out of
+  view is an address. A change the controls make navigates as a play page does, through the mosaic, and one the
+  pager makes swipes (below). Both leave a default out of
   the query: the pager's links by `hrefOf`, and the form by deleting the default sort in its `formdata` event, which
   Next.js's `<Form>` fires by building its URL from `new FormData(form)` (`form-shared.js`, Next.js 16.4.6). The
   controls are uncontrolled, keyed by their values in the view: a value bound to the view would put the old one back
@@ -376,6 +377,21 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   rather than moving them. It closes as a dropdown's list does, at a press outside it or at Escape, but stays open
   while its checkboxes change the view. Its triangle is after its text, in its summary's `::after` rather than its
   `::marker`, drawn as Chrome draws a disclosure marker, by Chromium's own geometry (`blogList.module.css`).
+- A page the pager goes to swipes in, rather than going through the mosaic (`BlogView`, Parker, 2026-12-08): it slides
+  in beside the one it replaces, from the right for a later page and from the left for an earlier one, pushing it out,
+  in `SWIPE_SECONDS` by `SWIPE_EASING`, which Parker tunes. The list's height goes from the old page's to the new
+  one's with it, moving the bar and the pager below. `BlogView` claims the pager's links from the mosaic, and pushes
+  the page without scrolling, as the links themselves do for a visitor whose clicks it doesn't swipe. Each page is a
+  pane on a track, at a slot, and the list shows the track from its position, so a click during a swipe goes on from
+  where the track is: going back to the page it swiped from, it swipes back. The list clips the pages while more than
+  one is on it, and the ones it swiped from are `inert`, and go once it's still. Any other change of the view, the
+  controls' or Back and Forward, still goes through the mosaic, and a visitor who prefers reduced motion, about whose
+  clicks the mosaic asks no claimer, sees each page at once.
+- The render holds the list at the height it had as the swipe started, in the same commit as the new page, and the
+  layout effect measures the new page's own box rather than the list's. Laid out once at the new page's height, the
+  list shortened the page under a window scrolled to its bottom, and Chrome 158 clamped the window's scroll to the
+  shorter page before the swipe began, from 891 px to 0 (2026-12-08). Held, the window scrolls up only as the list
+  shortens, and a page shorter than the window ends at the top.
 - A rule on the play side spans the column, as the rest of the page's text does, and only one marked `pageSpanBreak`
   spans the page: the play layout's, under its header and after its page (`classicAddendum.css`, Parker,
   2026-12-07).
