@@ -11,7 +11,8 @@ import { OG_SIZE, PAGE_SCALE } from "./viewport";
 // The OpenGraph image of a page with no counterpart on the other side, so no card between the two
 // (pairCard.ts): the page itself, still, as PNG, as next/og draws its images, or as JPEG for a
 // request that takes no PNG. It's drawn as the cards draw their pages (pageImage.ts), at their size
-// and scale, in their colour scheme.
+// and scale, in their scheme, or in another that its URL's ?mode asks for, as /blog's thumbnails do
+// (BlogBrowser).
 //
 // /og/<path> serves it for the page at <path> (src/app/og/[...path]/route.ts), and a page points to
 // it in its metadata (stillImage). It can't be an opengraph-image.tsx beside such a page: Next.js
@@ -34,24 +35,27 @@ export async function pageStill(origin: string, path: string, format: StillForma
 const STILL_FORMATS: readonly StillFormat[] = ["png", "jpeg"];
 
 /**
- * The page at `path` of the site answering this request, still, as an HTTP response (cardResponse)
- * in the format the request takes best of STILL_FORMATS, or a 406 for one that takes neither.
+ * The page at `path` of the site answering this request, still, drawn as a browser preferring
+ * `colorScheme` shows it, as an HTTP response (cardResponse) in the format the request takes best
+ * of STILL_FORMATS, or a 406 for one that takes neither.
  */
-export async function stillResponse(path: string): Promise<Response> {
+export async function stillResponse(path: string, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Response> {
     const startedMs = performance.now();
     const format = await acceptedFormat(STILL_FORMATS);
     if (!format) return notAcceptable(STILL_FORMATS);
-    return cardResponse(await pageStill(await requestOrigin(), path, format as StillFormat), `${path}'s OpenGraph image`, format, startedMs);
+    const still = await pageStill(await requestOrigin(), path, format as StillFormat, colorScheme);
+    return cardResponse(still, `${path}'s ${colorScheme} OpenGraph image`, format, startedMs);
 }
 
 /**
  * The OpenGraph image of the play side's page at `path`, titled `title`, a still of it, for its
- * metadata's `openGraph.images`. Its size and type are given, so a scraper such as Discord's
- * needn't fetch it to measure it.
+ * metadata's `openGraph.images`, which draws it as the cards are drawn. Its size and type are
+ * given, so a scraper such as Discord's needn't fetch it to measure it. In another `colorScheme`,
+ * its URL asks for that by its ?mode (src/app/og/[...path]/route.ts).
  */
-export function stillImage(path: string, title: string) {
+export function stillImage(path: string, title: string, colorScheme: ColorScheme = CARD_COLOR_SCHEME) {
     return {
-        url: `/og${path}`,
+        url: colorScheme === CARD_COLOR_SCHEME ? `/og${path}` : `/og${path}?mode=${colorScheme}`,
         width: OG_SIZE.width,
         height: OG_SIZE.height,
         type: CARD_TYPES.png,

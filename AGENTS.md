@@ -61,8 +61,9 @@ from `master`. [README.md](README.md) covers running it.
   crosshair turn white in dark mode (`xpCursors.css`), over the dark page.
 - An inversion (`filter: invert(1)`, with media inverted back) was tried first and dropped: it turned links yellow
   and green, and inverted text selection too.
-- The OpenGraph cards draw the dark pages (`CARD_COLOR_SCHEME` in `pairCard.ts`), and only `/_github` can be asked
-  for the light ones. Takumi's core can match `prefers-color-scheme: dark`, but `takumi-js` 2.22.1's render options can't
+- The OpenGraph cards draw the dark pages (`CARD_COLOR_SCHEME` in `pairCard.ts`), and only `/_github` and the stills
+  at `/og/` can be asked for the light ones, by their `?mode` (`requestedScheme`), as `/blog`'s thumbnails ask for the
+  scheme a visitor's browser prefers (Content). Takumi's core can match `prefers-color-scheme: dark`, but `takumi-js` 2.22.1's render options can't
   ask it to (`kane50613/takumi#2798`), so `pageImage.ts` swaps the stylesheets' `prefers-color-scheme` queries instead,
   which reaches everything here that changes with the mode, since none of it uses `light-dark()` or system colors.
   Where a page has no background, the card shows a browser's own canvas for the scheme, white or Chrome's dark #121212.
@@ -166,15 +167,31 @@ from `master`. [README.md](README.md) covers running it.
   goes through the blog's transition rather than the mosaic (`src/components/ui/blogTransition/`, whose header gives the
   details; Parker, 2026-12-07). The thumbnail grows to the window's size, stretched to the window's shape, while the
   entry's page loads. Once the page commits, it fades in over the thumbnail, where the thumbnail is, and grows on from
-  there, however far that was; a page that commits after the growth's end shows whole at once. `FADE_IN_SECONDS`,
-  `GROW_SECONDS` and `GROW_EASING`, which Parker tunes, are the fade's length and the growth's length and easing.
-- The page is laid out in a viewport that starts as its OpenGraph still's, 800 by 420 CSS pixels (`OG_VIEWPORT` in
-  `src/lib/og/viewport.ts`), which is how the thumbnail shows it, and grows to the window's in step with the growth
-  (Parker, 2026-12-07). `#htmlSurrogate` takes its width, and `--play-viewport-width` and `--play-viewport-height` its
-  size, which the column (`classicAddendum.css`) and a photo's height (`mdx-components.tsx`) take in place of `100vw`
-  and `100vh`, which they fall back to; the OpenGraph stills drawn with the fallbacks were the same to the byte as
-  those drawn before them (2026-12-07). Each frame of the growth lays the page out again: on `/c/blog/dl30rock`,
-  10,106 px tall, a median of 0.2 ms and at most 2.2 ms in Chrome 158 (2026-12-07).
+  there, however far that was; a page that commits after the growth's end fades in at the window's size.
+  `FADE_IN_SECONDS`, `FADE_BLUR_PIXELS`, `GROW_SECONDS` and `GROW_EASING`, which Parker tunes, are the fade's length
+  and blur, and the growth's length and easing.
+- What tells the page from the thumbnail is made to agree, or hidden (Parker, 2026-12-07):
+  - Layout: the page is laid out in a viewport that's its OpenGraph still's when it takes over, 800 by 420 CSS pixels
+    (`OG_VIEWPORT` in `src/lib/og/viewport.ts`), which is how the thumbnail shows it, and grows to the window's by the
+    growth's end, from however far the growth had come (`--blog-swap`). It grew with the whole growth at first, from
+    the click, so a page that committed partway was laid out wider than the still, and its text drawn smaller than the
+    thumbnail's. `#htmlSurrogate` takes the viewport's width, and `--play-viewport-width` and `--play-viewport-height`
+    its size, which the column (`classicAddendum.css`) and a photo's height (`mdx-components.tsx`) take in place of
+    `100vw` and `100vh`, which they fall back to; the OpenGraph stills drawn with the fallbacks were the same to the
+    byte as those drawn before them (2026-12-07). Each frame lays the page out again: on `/c/blog/dl30rock`, 10,106 px
+    tall, a median of 0.2 ms and at most 2.2 ms in Chrome 158 (2026-12-07).
+  - Colors: the thumbnail is in the scheme the visitor's browser prefers, as the page is (Content). It was always
+    dark, as the cards are, so a visitor preferring light saw a dark page turn light.
+  - Fine detail: the fade blurs the thumbnail as it goes, and the page from the same blur to none, as Apple's "blur
+    replace" does (SwiftUI's `.blurReplace`), so that the text and rules of Takumi's still and Chrome's page, which
+    miss each other by a pixel, don't show doubled. Each blur is scaled by its box's transform, so both are the same
+    in the window. In Chrome 158, with the growth lengthened to 60 s so that the page's viewport held still (2026-12-07),
+    the page's heading, details, paragraphs, and table of contents lay on the thumbnail's through the fade, but for
+    the end of a line Takumi breaks differently. The blur cost nothing measurable: over four fades with it and four
+    without, interleaved, on a Radeon 8060S at 180 Hz, each drew 27 to 29 frames in its 0.16 s, at a median of 5.6 ms.
+  - The swap itself: the growth eases out, fastest at its start, when a page that was prefetched commits, since a
+    change to something moving fast is much harder to see than to something still (Suchow and Alvarez, "Motion
+    silences awareness of visual change," Current Biology, 2011).
 - `BlogBrowser` draws each thumbnail with `BlogThumbnail`, which registers its image with `BlogTransition`. The play
   layout puts `BlogTransition` around the page, inside the mosaic, which it claims the click from (above). A click on
   an entry's link while one is under way is dropped.
@@ -185,12 +202,16 @@ from `master`. [README.md](README.md) covers running it.
   shares of the box they grow, as `translate()`'s percentages, so they grow the group as they grow the image. The
   root's old snapshot, `/blog`, stays as it is, and its new one, the entry's page, which is live, is drawn where the
   thumbnail's group is. How far the growth has come is `--blog-growth`, a registered custom property animated on
-  `<html>` from the same start with the same timing, from the page's commit. By it, the component's stylesheet lays
-  the page out, scales its viewport onto the group, and clips the snapshot to it. Measured in Chrome 158 under
-  `next dev`, with the growth lengthened to 4 s (2026-12-07): the group and the page's viewport were the same box to
-  the pixel in every frame; at the swap, the thumbnail went from 363 by 204 px in the last frame before the view
-  transition to 375 by 212 in the first after it was ready, 69 ms later, at the pace it had grown before; and the page
-  was laid out 814 px wide when the view transition was ready, 5.7% through, and 1,037 px, the window's, at its end.
+  `<html>` from the same start with the same timing, from the page's commit. How far it had come at the swap is
+  `--blog-swap`, which the arrival sets as the page commits and again as the view transition's first frame is drawn.
+  By them, the component's stylesheet lays the page out, scales its viewport onto the group, and clips the snapshot
+  to it. How far the fade has come is `--blog-fade`, animated on the view transition's root pseudo-element, whose
+  descendants inherit it: a view transition lasts while an animation of one of its pseudo-elements runs, and on
+  `<html>`, it let the view transition finish before the fade did, for a page that committed after the growth's end.
+  Measured in Chrome 158 under `next dev`, with the growth lengthened to 4 s (2026-12-07), the group and the page's
+  viewport were the same box to the pixel in every frame. At the swap, the thumbnail went from 363 by 204 px in the
+  last frame before the view transition to 375 by 212 in the first after it was ready, 69 ms later, at the pace it
+  had grown before. With it at 3 s, the page was laid out 801 px wide in that first frame, 37% through the growth.
 - A navigation between play pages starts no view transition, since the `main` `<ViewTransition>` is `"none"` there
   (`vtwrapper.tsx`). So `BlogTransition` mounts a `<ViewTransition>` as the entry's page commits, which React counts as
   entering whatever its class (`trackEnterViewTransitions` in `react-dom` 19.3.1), and starts one for. React then cancels
@@ -263,6 +284,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   `classicAddendum.css`): the fallback for an entry without a thumbnail of its own, which none has yet (Parker,
   2026-12-07). It's drawn as it is, not through next/image's optimizer, which fetches a local image without the
   request's headers since Next.js 15.4.5 (CVE-2025-57752's fix), so without the Host that `/og/` draws the page from.
+  It's in the scheme the visitor's browser prefers, as the page is (Parker, 2026-12-07): a `<picture>` whose source
+  for each scheme but the cards' is the still drawn in it (`stillImage`'s `?mode`), and whose `<img>` is the OpenGraph
+  image. The browser chooses, without a script, and fetches only the one it shows.
 - A rule on the play side spans the column, as the rest of the page's text does, and only one marked `pageSpanBreak`
   spans the page: the play layout's, under its header and after its page (`classicAddendum.css`, Parker,
   2026-12-07).
@@ -919,7 +943,8 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
 <!-- LTeX: rules-=EN_A_VS_AN -->
 - A page outside the four pairs, such as a content page under `/c/`, gets a still PNG of itself, as `next/og` makes
   PNGs, or a JPEG for a request that takes no PNG, rather than a card (`src/lib/og/pageStill.ts`). `/og/<path>` serves
-  it for any page of the site, a 404 for a path that isn't one, and a page points to it with
+  it for any page of the site, a 404 for a path that isn't one, drawn in the scheme its `?mode` asks for, as
+  `/_github`'s does, and a 400 for any other query. A page points to it with
   `openGraph: { images: [stillImage(path)] }` in its metadata, as `/c/[...path]`'s `generateMetadata` does for every
   content page; a new static page does the same. It can't be an `opengraph-image.tsx`: a root one can't know which page
   it's for, and Next.js refuses one under a catch-all segment ("Catch-all must be the last part of the URL"), which

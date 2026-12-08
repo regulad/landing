@@ -4,7 +4,7 @@ import Negotiator from "negotiator";
 import sharp from "sharp";
 import { AnimationWriter, encodeStill } from "./animation";
 import { CardTiles } from "./cardTiles";
-import type { ColorScheme } from "./colorScheme";
+import { COLOR_SCHEMES, isColorScheme, type ColorScheme } from "./colorScheme";
 import { CARD_TYPES, isStill, type CardFormat } from "./formats";
 import { CARD_BYTE_LIMIT, FETCH_TIME_LIMIT_MS, networkMs } from "./limits";
 import { loadPage, requestOrigin, type Page } from "./pageImage";
@@ -25,7 +25,8 @@ import { OG_SIZE, PAGE_SCALE } from "./viewport";
 // WebP, or in another format for a request that takes no WebP (animation.ts, pairCardResponse).
 //
 // The pages are drawn dark (CARD_COLOR_SCHEME), as a browser preferring dark shows them; only
-// /_github takes another scheme, by its ?mode. /_github's card alone has an outline too, drawn
+// /_github, and a still (pageStill.ts), take another scheme, by their ?mode (requestedScheme).
+// /_github's card alone has an outline too, drawn
 // around it (OUTLINE_PIXELS), which makes the image bigger than CARD_SIZE: the card inside is drawn
 // as every card is.
 //
@@ -50,8 +51,17 @@ export const CARD_SIZE = { width: Math.round(OG_SIZE.width / RENDER_DIVISOR), he
 /** The pixels of a card to a CSS pixel of its pages: PAGE_SCALE, RENDER_DIVISOR times smaller. */
 const PAGE_DENSITY = PAGE_SCALE / RENDER_DIVISOR;
 
-/** The colour scheme the cards draw the pages in, unless /_github is asked for another. */
+/** The colour scheme the cards draw the pages in, unless /_github, or a still, is asked for another (requestedScheme). */
 export const CARD_COLOR_SCHEME: ColorScheme = "dark";
+
+/**
+ * The scheme a request for /_github or a still asks for by its ?mode, CARD_COLOR_SCHEME without
+ * one, or a 400 for a mode that isn't a ColorScheme.
+ */
+export function requestedScheme(query: URLSearchParams): ColorScheme | Response {
+    const mode = query.get("mode") ?? CARD_COLOR_SCHEME;
+    return isColorScheme(mode) ? mode : new Response(`mode must be ${COLOR_SCHEMES.join(" or ")}`, { status: 400 });
+}
 
 /**
  * How long each frame of a page shows, outside the tile transition: 150 ms, about 6.7 a second.

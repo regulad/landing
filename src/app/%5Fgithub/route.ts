@@ -1,6 +1,5 @@
 import type { NextRequest } from "next/server";
-import { COLOR_SCHEMES, type ColorScheme } from "@/lib/og/colorScheme";
-import { CARD_COLOR_SCHEME, pairCardResponse } from "@/lib/og/pairCard";
+import { pairCardResponse, requestedScheme } from "@/lib/og/pairCard";
 
 // /_github: /'s card (src/lib/og/pairCard.ts) at a fixed address, for regulad/regulad's README.md,
 // Parker's GitHub profile, in an outline of the colour opposite its scheme's (OUTLINE_PIXELS).
@@ -15,9 +14,7 @@ import { CARD_COLOR_SCHEME, pairCardResponse } from "@/lib/og/pairCard";
 
 export async function GET(request: NextRequest) {
     // Every scheme (COLOR_SCHEMES), which scripts/ogTimes.ts measures it in.
-    const mode = request.nextUrl.searchParams.get("mode") ?? CARD_COLOR_SCHEME;
-    if (!COLOR_SCHEMES.includes(mode as ColorScheme)) {
-        return new Response(`mode must be ${COLOR_SCHEMES.join(" or ")}`, { status: 400 });
-    }
-    return pairCardResponse("/", "/play", `/_github's ${mode} card`, { colorScheme: mode as ColorScheme, outline: true });
+    const colorScheme = requestedScheme(request.nextUrl.searchParams);
+    if (colorScheme instanceof Response) return colorScheme;
+    return pairCardResponse("/", "/play", `/_github's ${colorScheme} card`, { colorScheme, outline: true });
 }

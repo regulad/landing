@@ -1,9 +1,8 @@
 "use client";
 
-import Image from "next/image";
+import { getImageProps, type ImageProps } from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
-    type ComponentPropsWithoutRef,
     createContext,
     type ReactNode,
     type RefObject,
@@ -24,12 +23,22 @@ import { useMosaic } from "../mosaic/mosaic";
 // while the entry's thumbnail (BlogThumbnail) is in the window, grows the thumbnail to the window's
 // size, stretched to the window's shape, while the entry's page loads. Once the page commits, it
 // fades in over FADE_IN_SECONDS where the thumbnail is, at the size the thumbnail had grown to, and
-// grows on from there, however far that was. The page is laid out in a viewport that starts as its
-// OpenGraph still's (OG_VIEWPORT), which the thumbnail is, and grows to the window's in step with the
-// growth, so that the page takes over from the thumbnail laid out as the thumbnail shows it, as far
-// as the growth lets it. It's in place of the mosaic, which it claims the navigation from
-// (useMosaic). A visitor who prefers reduced motion, about whose clicks the mosaic asks no claimer,
-// goes to the page at once.
+// grows on from there, however far that was. It's in place of the mosaic, which it claims the
+// navigation from (useMosaic). A visitor who prefers reduced motion, about whose clicks the mosaic
+// asks no claimer, goes to the page at once.
+//
+// What's left to tell the page from the thumbnail, it's made to agree with or hidden:
+// - Its layout: the page is laid out in a viewport that's its OpenGraph still's (OG_VIEWPORT), which
+//   the thumbnail is, when it takes over, and grows to the window's by the growth's end
+//   (alongViewport), so that it's laid out as the thumbnail shows it at the swap, however late.
+// - Its colors: the thumbnail is drawn in the scheme the visitor's browser prefers (BlogBrowser),
+//   as the page is.
+// - Its fine detail: the fade blurs the thumbnail as it goes, and the page from the same blur to
+//   none, as Apple's "blur replace" does (SwiftUI's .blurReplace). A fade's tell is its edges, the
+//   text and rules of two renderings, Takumi's still and Chrome's page, that miss each other by a
+//   pixel and show doubled, and the blur takes out the detail they're in.
+// - The swap itself: the growth is fastest at its start (GROW_EASING), when a prefetched page
+//   commits, and a change to what moves fast is hard to see.
 //
 // The thumbnail grows as an image of its own in the body, over the page (GrowingThumbnail). The page
 // takes over in a view transition. The navigation carries BLOG_TRANSITION_TYPE, and a
@@ -39,8 +48,10 @@ import { useMosaic } from "../mosaic/mosaic";
 // its own above the root's, which grows on by the thumbnail's keyframes, from its start on the
 // document's timeline, and fades out over the page, which is under it in the same place: the page
 // fading in. The root's new snapshot, the page, is live. GROWTH_PROPERTY, animated on <html> from
-// the same start with the same timing, is how far the growth has come, by which VIEW_TRANSITION_STYLE
-// lays the page out in its viewport and draws that viewport where the thumbnail is.
+// the same start with the same timing, is how far the growth has come, and SWAP_PROPERTY how far it
+// had come at the swap, by which VIEW_TRANSITION_STYLE lays the page out in its viewport and draws
+// that viewport where the thumbnail is. FADE_PROPERTY, animated on the view transition's root
+// pseudo-element from its start, is how far the fade has come.
 //
 // React cancels the root's snapshot in a view transition that changes nothing outside a
 // <ViewTransition>, unless <html> has a view-transition-name in its own style
@@ -54,11 +65,22 @@ export const BLOG_TRANSITION_TYPE = "blog";
 /** How long the thumbnail, and then the page, take to grow to the window's size, in seconds. Parker tunes it. */
 const GROW_SECONDS = 0.5;
 
-/** How the growth eases. Parker tunes it. */
-const GROW_EASING = "ease-in-out";
+/**
+ * How the growth eases: fastest at its start (Parker, 2026-12-07), when a page that was prefetched
+ * commits, so that the page takes over from the thumbnail while it moves its fastest. A change to
+ * something moving fast is much harder to see than to something still (Suchow and Alvarez, "Motion
+ * silences awareness of visual change," Current Biology, 2011). Parker tunes it.
+ */
+const GROW_EASING = "ease-out";
 
 /** How long the page takes to fade in over the thumbnail once it commits, in seconds. Parker tunes it. */
 const FADE_IN_SECONDS = 0.15;
+
+/**
+ * How blurred the thumbnail is at the fade's end, and the page at its start, in CSS pixels of the
+ * window, a Gaussian's standard deviation, as blur() takes it. Parker tunes it.
+ */
+const FADE_BLUR_PIXELS = 3;
 
 const GROWTH_TIMING: KeyframeAnimationOptions = { duration: GROW_SECONDS * 1000, easing: GROW_EASING, fill: "both" };
 
@@ -67,6 +89,15 @@ const THUMBNAIL_NAME = "blog-thumbnail";
 
 /** How far the growth has come, from 0 to 1, as the thumbnail's easing has it: a custom property of <html>. */
 const GROWTH_PROPERTY = "--blog-growth";
+
+/** How far the fade has come, from 0 to 1: a custom property of the view transition's pseudo-elements. */
+const FADE_PROPERTY = "--blog-fade";
+
+/**
+ * How far the growth had come when the page took over from the thumbnail, from which the page's
+ * viewport grows: a custom property of <html>.
+ */
+const SWAP_PROPERTY = "--blog-swap";
 
 /** The custom properties of <html> that tell VIEW_TRANSITION_STYLE where the thumbnail was and the window's size, in CSS pixels. */
 const FLIGHT_PROPERTIES = {
@@ -90,18 +121,42 @@ const PLAY_VIEWPORT_PROPERTIES = { width: "--play-viewport-width", height: "--pl
 /** `from`, a length, as far toward `to` as the growth has come. */
 const alongGrowth = (from: string, to: string) => `calc(${from} + (${to} - ${from}) * var(${GROWTH_PROPERTY}))`;
 
+/**
+ * `from`, a length, as far toward `to` as the growth has come since the page took over
+ * (SWAP_PROPERTY), as a share of what was left of it then: `from` at the swap, and `to` at the
+ * growth's end, so that the page's viewport is the thumbnail's at the swap, however late it is.
+ */
+const alongViewport = (from: string, to: string) =>
+    `calc(${from} + (${to} - ${from}) * (var(${GROWTH_PROPERTY}) - var(${SWAP_PROPERTY})) / (1 - var(${SWAP_PROPERTY})))`;
+
 const during = `:root:active-view-transition-type(${BLOG_TRANSITION_TYPE})`;
 const { thumbnailX, thumbnailY, thumbnailWidth, thumbnailHeight, windowWidth, windowHeight } = FLIGHT_PROPERTIES;
 
+/** How wide the thumbnail is in the window, as far as the growth has come. */
+const thumbnailExtent = alongGrowth(`var(${thumbnailWidth})`, `var(${windowWidth})`);
+
+/**
+ * A blur of `share` of FADE_BLUR_PIXELS in the window, for a box `width` wide, drawn
+ * thumbnailExtent wide: what the box's transform scales to the window's blur, which is the same for
+ * the thumbnail's group and the page, which are scaled differently. The lengths divide each other,
+ * as CSS's typed arithmetic allows (classicAddendum.css); a browser without it draws neither blurred.
+ */
+const fadeBlur = (share: string, width: string) => `blur(calc(${FADE_BLUR_PIXELS}px * ${share} * ${width} / ${thumbnailExtent}))`;
+
 // None of the UA's crossfade: Arrival animates the thumbnail's group, and the page follows the
-// growth. GROWTH_PROPERTY is 1 until Arrival animates it, as the page commits, which leaves the play
-// page's viewport the window's. The page's viewport is invalid until Arrival gives <html> the window's size, which leaves
-// #htmlSurrogate its own width, so neither changes /blog's old snapshot.
+// growth. The page's viewport, and the play page's, are invalid until Arrival gives <html> the
+// window's size and SWAP_PROPERTY, which leaves #htmlSurrogate its own width, and the play page's
+// viewport the window's, so neither changes /blog's old snapshot.
 const VIEW_TRANSITION_STYLE = `
 @property ${GROWTH_PROPERTY} {
   syntax: "<number>";
   inherits: true;
   initial-value: 1;
+}
+@property ${FADE_PROPERTY} {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
 }
 ${during}::view-transition-group(*),
 ${during}::view-transition-image-pair(*),
@@ -110,10 +165,10 @@ ${during}::view-transition-new(*) {
   animation: none;
 }
 ${during} {
-  ${PAGE_PROPERTIES.width}: ${alongGrowth(`${OG_VIEWPORT.width}px`, `var(${windowWidth})`)};
-  ${PAGE_PROPERTIES.height}: ${alongGrowth(`${OG_VIEWPORT.height}px`, `var(${windowHeight})`)};
-  ${PLAY_VIEWPORT_PROPERTIES.width}: ${alongGrowth(`${OG_VIEWPORT.width}px`, "100vw")};
-  ${PLAY_VIEWPORT_PROPERTIES.height}: ${alongGrowth(`${OG_VIEWPORT.height}px`, "100vh")};
+  ${PAGE_PROPERTIES.width}: ${alongViewport(`${OG_VIEWPORT.width}px`, `var(${windowWidth})`)};
+  ${PAGE_PROPERTIES.height}: ${alongViewport(`${OG_VIEWPORT.height}px`, `var(${windowHeight})`)};
+  ${PLAY_VIEWPORT_PROPERTIES.width}: ${alongViewport(`${OG_VIEWPORT.width}px`, "100vw")};
+  ${PLAY_VIEWPORT_PROPERTIES.height}: ${alongViewport(`${OG_VIEWPORT.height}px`, "100vh")};
 }
 ${during} #htmlSurrogate {
   width: var(${PAGE_PROPERTIES.width});
@@ -123,10 +178,15 @@ ${during}::view-transition-new(root) {
   transform:
     translate(${alongGrowth(`var(${thumbnailX})`, "0px")}, ${alongGrowth(`var(${thumbnailY})`, "0px")})
     scale(
-      calc(${alongGrowth(`var(${thumbnailWidth})`, `var(${windowWidth})`)} / var(${PAGE_PROPERTIES.width})),
+      calc(${thumbnailExtent} / var(${PAGE_PROPERTIES.width})),
       calc(${alongGrowth(`var(${thumbnailHeight})`, `var(${windowHeight})`)} / var(${PAGE_PROPERTIES.height}))
     );
   clip-path: inset(0 calc(100% - var(${PAGE_PROPERTIES.width})) calc(100% - var(${PAGE_PROPERTIES.height})) 0);
+  filter: ${fadeBlur(`(1 - var(${FADE_PROPERTY}))`, `var(${PAGE_PROPERTIES.width})`)};
+}
+${during}::view-transition-old(${THUMBNAIL_NAME}) {
+  opacity: calc(1 - var(${FADE_PROPERTY}));
+  filter: ${fadeBlur(`var(${FADE_PROPERTY})`, `var(${windowWidth})`)};
 }
 `;
 
@@ -304,24 +364,40 @@ function Arrival({ growthRef, onLanded }: Readonly<{ growthRef: RefObject<Growth
             const animation = root.animate(keyframes, { ...GROWTH_TIMING, pseudoElement });
             animation.startTime = grown.startTime;
             animations.push(animation);
+            return animation;
         };
         // The page's growth, from its commit, so that it's laid out as far as the growth has come from the first: an
         // animation of <html> itself, which needs none of the view transition's pseudo-elements.
-        follow([{ [GROWTH_PROPERTY]: 0 }, { [GROWTH_PROPERTY]: 1 }], null);
+        const growth = follow([{ [GROWTH_PROPERTY]: 0 }, { [GROWTH_PROPERTY]: 1 }], null);
+        /**
+         * Lays the page out in the thumbnail's viewport as the growth stands, from which it grows to the window's by
+         * the growth's end (alongViewport). Past the end, the page's viewport is the window's from the first.
+         */
+        const swap = () => {
+            const swapped = growth.effect?.getComputedTiming().progress ?? 0;
+            root.style.setProperty(SWAP_PROPERTY, String(swapped < 1 ? swapped : 0));
+        };
+        // As the page commits, so that it's laid out about as it will be shown from the first.
+        swap();
         let current = true;
         transition.ready.then(() => {
             if (!current) return;
+            // Again as the view transition's first frame is drawn, which is when the page takes over.
+            swap();
             // The thumbnail's, whose group is there once the view transition is ready.
             follow(grown.keyframes, `::view-transition-group(${THUMBNAIL_NAME})`);
-            animations.push(root.animate([{ opacity: 1 }, { opacity: 0 }], {
+            // The fade, from the view transition's first frame, on its root pseudo-element, whose descendants inherit
+            // it: a view transition lasts as long as an animation of one of its pseudo-elements runs, so it lasts the
+            // fade, though the page commits too near the growth's end, or after it, for the growth to last it.
+            animations.push(root.animate([{ [FADE_PROPERTY]: 0 }, { [FADE_PROPERTY]: 1 }], {
                 duration: FADE_IN_SECONDS * 1000,
                 fill: "both",
-                pseudoElement: `::view-transition-old(${THUMBNAIL_NAME})`,
+                pseudoElement: "::view-transition",
             }));
         }, () => {});
         const restore = () => {
             for (const animation of animations.splice(0)) animation.cancel();
-            for (const property of Object.keys(flight)) root.style.removeProperty(property);
+            for (const property of [...Object.keys(flight), SWAP_PROPERTY]) root.style.removeProperty(property);
             root.style.viewTransitionName = name;
         };
         const finish = () => {
@@ -338,11 +414,20 @@ function Arrival({ growthRef, onLanded }: Readonly<{ growthRef: RefObject<Growth
     return null;
 }
 
+/** One of a BlogThumbnail's <source>s: the image at `srcSet` for a browser that `media` matches. */
+export interface ThumbnailSource {
+    media: string;
+    srcSet: string;
+}
+
 /**
- * A blog entry's thumbnail on /blog (BlogBrowser), next/image's <Image> with its props, which a link
- * to the entry's page, at the path `href`, grows from while it's in the window.
+ * A blog entry's thumbnail on /blog (BlogBrowser), which a link to the entry's page, at the path
+ * `href`, grows from while it's in the window. It's a <picture>, whose `sources` the browser
+ * chooses from by their media, and whose <img> takes next/image's props, as the "Art direction" of
+ * next/image's docs has it (getImageProps), the image for a browser no source matches. The growth
+ * takes the one the browser chose, the <img>'s currentSrc.
  */
-export function BlogThumbnail({ href, alt, ...props }: Readonly<ComponentPropsWithoutRef<typeof Image> & { href: string }>) {
+export function BlogThumbnail({ href, sources, alt, ...props }: Readonly<ImageProps & { href: string, sources: readonly ThumbnailSource[] }>) {
     const thumbnails = useContext(BlogTransitionContext);
     if (!thumbnails) throw new Error("BlogThumbnail needs a BlogTransition");
     const image = useRef<HTMLImageElement>(null);
@@ -350,5 +435,11 @@ export function BlogThumbnail({ href, alt, ...props }: Readonly<ComponentPropsWi
         if (!image.current) return;
         return thumbnails.register(href, image.current);
     }, [thumbnails, href]);
-    return <Image ref={image} alt={alt} {...props} />;
+    const { props: imageProps } = getImageProps({ alt, ...props });
+    return (
+        <picture className="block">
+            {sources.map(({ media, srcSet }) => <source key={media} media={media} srcSet={srcSet} />)}
+            <img ref={image} {...imageProps} alt={alt} />
+        </picture>
+    );
 }
