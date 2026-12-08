@@ -1,0 +1,7 @@
+// What scripts/importPhotos.ts read from this video's original, which src/mdx-components.tsx shows as its tooltip,
+// and the video's size, which the page lays it out by (src/lib/photoStore.ts). Edit what it read by hand if it's
+// wrong: importing the original again leaves it as it is. scripts/checkPhotoStore.ts checks the size against the video.
+{
+    width: 3840,
+    height: 1080,
+}
