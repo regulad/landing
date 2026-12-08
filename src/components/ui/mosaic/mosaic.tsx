@@ -2,7 +2,7 @@
 
 import { animate } from "framer-motion";
 import { usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, type RefObject, Suspense, useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, type ReactNode, type RefObject, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { OMIT_ATTRIBUTE } from "@/lib/og/markers";
 
 // Navigating between play pages goes through a mosaic, as a Super Nintendo's does between scenes:
@@ -18,6 +18,11 @@ import { OMIT_ATTRIBUTE } from "@/lib/og/markers";
 // grown blocks and shrinks them. A document's load or reload, an arrival through the clapboard, and
 // the 404 mount the play layout afresh and show the page at once, and a visitor who prefers reduced
 // motion gets every page at once.
+//
+// A transition of its own can take a link's navigation from the mosaic, as the blog's does
+// (src/components/ui/blogTransition/), by claiming it (useMosaic): the mosaic asks each claimer about
+// a click before holding it, and stops one that's claimed as it would one it held, but the claimer
+// navigates, and the page it goes to is shown whole, without the blocks.
 //
 // The page is drawn through an SVG filter per block size (`filter: url()`), and each frame switches
 // it to the one for its level: changing one filter's attributes each frame took 11 ms. AGENTS.md
@@ -35,7 +40,7 @@ const MAX_BLOCK = 48;
 const IN_SECONDS = 0.1;
 
 /** How long the new page's blocks shrink, in seconds (Parker, 2026-12-07). */
-const OUT_SECONDS = 0.15;
+const OUT_SECONDS = 0.25;
 
 /**
  * The side of the dot that picks a block's pixel, in CSS pixels. At a density such as 1.75, a block
@@ -58,6 +63,27 @@ function draw(element: HTMLElement, level: number) {
     element.style.filter = whole > 0 ? `url(#${filterId(whole)})` : "";
 }
 
+/**
+ * A transition of its own that may take a link's navigation from the mosaic. It's asked about a
+ * click on `anchor`, a link to another play page that the mosaic would hold, and returns whether it
+ * takes it, in which case it navigates there itself.
+ */
+export type MosaicClaimer = (anchor: HTMLAnchorElement) => boolean;
+
+export interface MosaicClaims {
+    /** Asks `claimer` about each click the mosaic would hold, until the function it returns is called. */
+    claim(claimer: MosaicClaimer): () => void;
+}
+
+const MosaicContext = createContext<MosaicClaims | null>(null);
+
+/** The mosaic the caller's page is drawn through, which another transition claims a navigation from. */
+export function useMosaic(): MosaicClaims {
+    const claims = useContext(MosaicContext);
+    if (!claims) throw new Error("useMosaic needs a Mosaic");
+    return claims;
+}
+
 type Phase = "idle" | "growing" | "grown" | "shrinking";
 
 /** Where a mosaic stands, which the effects share. */
@@ -69,6 +95,8 @@ interface Run {
     replay?: () => void;
     /** When the blocks are grown, and `replay` goes. */
     grown?: ReturnType<typeof setTimeout>;
+    /** The address a claimer took the last navigation to, whose page is shown whole when it commits. */
+    claimed?: string;
 }
 
 /** Stops whatever `state` was doing, and lets go of a held navigation without replaying it. */
@@ -82,8 +110,17 @@ function halt(state: Run) {
 /** The play page below its header, `children`, drawn through the mosaic when a navigation leaves or reaches it. */
 export function Mosaic({ children }: Readonly<{ children: ReactNode }>) {
     const page = useRef<HTMLDivElement>(null);
+    const [claimers] = useState(() => new Set<MosaicClaimer>());
+    const claims = useMemo<MosaicClaims>(() => ({
+        claim: (claimer) => {
+            claimers.add(claimer);
+            return () => {
+                claimers.delete(claimer);
+            };
+        },
+    }), [claimers]);
     return (
-        <>
+        <MosaicContext value={claims}>
             {/* Page chrome, left out of the OpenGraph cards' pages. */}
             <svg aria-hidden="true" className="absolute size-0" {...{ [OMIT_ATTRIBUTE]: "" }}>
                 {BLOCKS.map((block, index) => {
@@ -128,13 +165,13 @@ export function Mosaic({ children }: Readonly<{ children: ReactNode }>) {
             </div>
             {/* The page's address includes its query, which only a client render reads. */}
             <Suspense fallback={null}>
-                <MosaicDriver page={page} />
+                <MosaicDriver page={page} claimers={claimers} />
             </Suspense>
-        </>
+        </MosaicContext>
     );
 }
 
-function MosaicDriver({ page }: Readonly<{ page: RefObject<HTMLDivElement | null> }>) {
+function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElement | null>, claimers: ReadonlySet<MosaicClaimer> }>) {
     const pathname = usePathname();
     const query = useSearchParams().toString();
     const address = query ? `${pathname}?${query}` : pathname;
@@ -196,7 +233,19 @@ function MosaicDriver({ page }: Readonly<{ page: RefObject<HTMLDivElement | null
             // browser's or <FragmentLink>'s.
             if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
             const url = new URL(anchor.href);
-            if (url.origin !== document.location.origin || url.pathname + url.search === here()) return;
+            const address = url.pathname + url.search;
+            if (url.origin !== document.location.origin || address === here()) return;
+            for (const claimer of claimers) {
+                if (!claimer(anchor)) continue;
+                // Stopped as a held click is, but its claimer navigates, and in place of a navigation
+                // held before it.
+                event.preventDefault();
+                event.stopPropagation();
+                halt(state);
+                Object.assign(state, { phase: "idle", level: 0, claimed: address });
+                draw(element, 0);
+                return;
+            }
             hold(event, () => anchor.click());
         };
         const submit = (event: SubmitEvent) => {
@@ -229,7 +278,7 @@ function MosaicDriver({ page }: Readonly<{ page: RefObject<HTMLDivElement | null
             document.defaultView?.removeEventListener("pageshow", show);
             halt(state);
         };
-    }, [page]);
+    }, [page, claimers]);
 
     // A layout effect, so that the new page's first paint is the grown blocks.
     useLayoutEffect(() => {
@@ -239,7 +288,10 @@ function MosaicDriver({ page }: Readonly<{ page: RefObject<HTMLDivElement | null
         const state = run.current;
         // A navigation that wasn't held, such as Back, while one was growing goes in its place.
         halt(state);
-        if (element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        // The page a claimer took the navigation to is the claimer's to show.
+        const claimed = state.claimed === address;
+        state.claimed = undefined;
+        if (claimed || element.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             Object.assign(state, { phase: "idle", level: 0 });
             draw(element, 0);
             return;

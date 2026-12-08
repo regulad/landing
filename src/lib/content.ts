@@ -155,3 +155,22 @@ export async function navLinks(): Promise<{ href: string; title: string }[]> {
     // Infinity - Infinity is NaN, which falls through to the titles.
     return links.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.title.localeCompare(b.title));
 }
+
+/** The blog's page, src/app/(play)/blog/, which lists its entries (blogEntries). */
+export const BLOG_PATH = "/blog";
+
+/**
+ * The blog's entries, the pages tagged `blog`, wherever they are in content/ (Parker, 2026-12-07), each
+ * with its address and its metadata: newest first by `written-date`, then by title, and those without
+ * one after them, by title.
+ */
+export async function blogEntries(): Promise<({ href: string } & ContentMetadata)[]> {
+    const pages = await Promise.all(
+        (await contentPaths()).map(async (path) => ({ href: contentHref(path), ...(await loadContent(path)).metadata })),
+    );
+    const entries = pages.filter((page) => page.tags?.includes("blog"));
+    // A page without a day is at -Infinity, after the rest, and -Infinity - -Infinity is NaN, which falls through to
+    // the titles.
+    const written = (entry: ContentMetadata) => parseDay(entry["written-date"])?.getTime() ?? -Infinity;
+    return entries.sort((a, b) => written(b) - written(a) || a.title.localeCompare(b.title));
+}

@@ -235,6 +235,9 @@ export const contactText = {
   afterEmail: ", or on any of the social media platforms linked below.",
 };
 
+/** The blog's name: /blog's title and heading, and its link in the play side's navigation. */
+export const blogName = "Blog";
+
 /** /connect's text, around its address and its list of socials. */
 export const connectText = {
   intro: "Wanna reach out to me? Awesome! The more, the merrier.",
@@ -265,7 +268,10 @@ export const tags = [
   "hackathon",
   "media",
   "network-engineering",
-  "homelabbing",
+  "homelab",
+  "llm",
+  "timekeeping",
+  // A page with it is one of the blog's entries, which /blog lists (blogEntries, src/lib/content.ts).
   "blog",
   // A page with it doesn't exist when NODE_ENV is production (contentPaths, src/lib/content.ts).
   "placeholder",

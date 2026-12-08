@@ -8,6 +8,7 @@ import type { ColorScheme } from "./colorScheme";
 import { CARD_TYPES, isStill, type CardFormat } from "./formats";
 import { CARD_BYTE_LIMIT, FETCH_TIME_LIMIT_MS, networkMs } from "./limits";
 import { loadPage, requestOrigin, type Page } from "./pageImage";
+import { OG_SIZE, PAGE_SCALE } from "./viewport";
 
 // The OpenGraph card of a page paired with one on the other side (the clapboard's pairs,
 // src/lib/pairs.ts): an animation that holds on the page, goes to its counterpart by the clapboard's
@@ -34,8 +35,6 @@ import { loadPage, requestOrigin, type Page } from "./pageImage";
 // as weighing under CARD_BYTE_LIMIT, it has to be drawn quickly enough that the whole fetch takes
 // less than FETCH_TIME_LIMIT_MS.
 
-/** OpenGraph's usual card: the size the cards' look is tuned at (PAGE_SCALE). */
-export const OG_SIZE = { width: 1200, height: 630 } as const;
 /**
  * How many times smaller than OG_SIZE a card is drawn, each way: half, by Parker's choice
  * (2026-11-29), so a card has a quarter of the pixels to draw and encode. Its pages are laid out in
@@ -48,13 +47,6 @@ export const OG_SIZE = { width: 1200, height: 630 } as const;
 const RENDER_DIVISOR = 2;
 /** A card's size in pixels: OG_SIZE, RENDER_DIVISOR times smaller. */
 export const CARD_SIZE = { width: Math.round(OG_SIZE.width / RENDER_DIVISOR), height: Math.round(OG_SIZE.height / RENDER_DIVISOR) } as const;
-/**
- * How many times its size each page is drawn at OG_SIZE, as on a screen of that pixel density: each
- * is laid out in a viewport this many times smaller than OG_SIZE, which fills it. Any value of 1 or
- * more works. Up to 1.5625 the viewport is 768 pixels wide or more, Tailwind's md breakpoint, and the
- * work side lays out wide; above it, narrow. A card draws its pages RENDER_DIVISOR times smaller.
- */
-export const PAGE_SCALE = 1.5;
 /** The pixels of a card to a CSS pixel of its pages: PAGE_SCALE, RENDER_DIVISOR times smaller. */
 const PAGE_DENSITY = PAGE_SCALE / RENDER_DIVISOR;
 

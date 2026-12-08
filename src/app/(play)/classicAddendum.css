@@ -60,19 +60,21 @@ body:has(#htmlSurrogate) {
     }
 }
 
-/* The play layout's text, everything in its body but the rules: a centred column, while the rules span the page.
+/* The play layout's text, everything in its body, a rule included: a centred column. A rule marked pageSpanBreak,
+   such as the layout's under its header and after its page, spans the page instead (Parker, 2026-12-07).
    It fills the window up to Tailwind's sm breakpoint, then grows with the window, from sm's width in a window of sm's
    to lg's in a window of xl's, and stays lg's width beyond. The slope, (lg − sm) / (xl − sm), divides a length by a
    length, which CSS's typed arithmetic allows (Chrome 140, Safari 26, Firefox 158), and so does Takumi, which draws
    the OpenGraph cards; a browser without it leaves the column filling the window. Two IDs, to outrank classic.css's
    !important margins on p, h1, ul and the rest, whose left and right this replaces. The body's part below its header
    is in the mosaic's wrapper (mosaic.tsx), whose children take the column in its place, so that the rule after the
-   page spans it still. */
-#htmlSurrogate #bodySurrogate > :not(hr):not([data-mosaic]),
-#htmlSurrogate #bodySurrogate > [data-mosaic] > :not(hr) {
+   page spans it still. The window's width is --play-viewport-width's, the play page's viewport, which is the
+   window's, 100vw, but while the blog's transition grows a page from the OpenGraph image's (blogTransition.tsx). */
+#htmlSurrogate #bodySurrogate > :not(.pageSpanBreak):not([data-mosaic]),
+#htmlSurrogate #bodySurrogate > [data-mosaic] > :not(.pageSpanBreak) {
     max-width: clamp(
         --theme(--breakpoint-sm),
-        --theme(--breakpoint-sm) + (100vw - --theme(--breakpoint-sm)) *
+        --theme(--breakpoint-sm) + (var(--play-viewport-width, 100vw) - --theme(--breakpoint-sm)) *
             ((--theme(--breakpoint-lg) - --theme(--breakpoint-sm)) / (--theme(--breakpoint-xl) - --theme(--breakpoint-sm))),
         --theme(--breakpoint-lg)
     );
@@ -118,6 +120,14 @@ body:has(#htmlSurrogate) {
     bottom: 0;
     inset-inline-start: 0;
     width: calc(2 * var(--classic-rule-border));
+    border-width: var(--classic-rule-border);
+    border-style: solid;
+    border-color: var(--classic-border-inset);
+}
+
+/* A box framed by the hr's sunken border (classic.css), as a blog entry's thumbnail is (BlogBrowser, Parker,
+   2026-12-07). On an image's link rather than the image, whose border classic.css takes away. */
+#htmlSurrogate .sunkenBorder {
     border-width: var(--classic-rule-border);
     border-style: solid;
     border-color: var(--classic-border-inset);

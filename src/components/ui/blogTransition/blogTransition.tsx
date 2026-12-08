@@ -1,0 +1,354 @@
+"use client";
+
+import Image from "next/image";
+import { usePathname, useRouter } from "next/navigation";
+import {
+    type ComponentPropsWithoutRef,
+    createContext,
+    type ReactNode,
+    type RefObject,
+    useCallback,
+    useContext,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    ViewTransition,
+} from "react";
+import { createPortal } from "react-dom";
+import { OG_VIEWPORT } from "@/lib/og/viewport";
+import { useMosaic } from "../mosaic/mosaic";
+
+// The blog's transition (Parker, 2026-12-07). A click on a link from /blog to one of its entries,
+// while the entry's thumbnail (BlogThumbnail) is in the window, grows the thumbnail to the window's
+// size, stretched to the window's shape, while the entry's page loads. Once the page commits, it
+// fades in over FADE_IN_SECONDS where the thumbnail is, at the size the thumbnail had grown to, and
+// grows on from there, however far that was. The page is laid out in a viewport that starts as its
+// OpenGraph still's (OG_VIEWPORT), which the thumbnail is, and grows to the window's in step with the
+// growth, so that the page takes over from the thumbnail laid out as the thumbnail shows it, as far
+// as the growth lets it. It's in place of the mosaic, which it claims the navigation from
+// (useMosaic). A visitor who prefers reduced motion, about whose clicks the mosaic asks no claimer,
+// goes to the page at once.
+//
+// The thumbnail grows as an image of its own in the body, over the page (GrowingThumbnail). The page
+// takes over in a view transition. The navigation carries BLOG_TRANSITION_TYPE, and a
+// <ViewTransition> that enters as the entry's page commits (Arrival) has React start one, as React
+// does for any that enters, whatever its class (trackEnterViewTransitions in react-dom-client). The
+// root's old snapshot, /blog, stays as it is. The thumbnail, named THUMBNAIL_NAME, has a group of
+// its own above the root's, which grows on by the thumbnail's keyframes, from its start on the
+// document's timeline, and fades out over the page, which is under it in the same place: the page
+// fading in. The root's new snapshot, the page, is live. GROWTH_PROPERTY, animated on <html> from
+// the same start with the same timing, is how far the growth has come, by which VIEW_TRANSITION_STYLE
+// lays the page out in its viewport and draws that viewport where the thumbnail is.
+//
+// React cancels the root's snapshot in a view transition that changes nothing outside a
+// <ViewTransition>, unless <html> has a view-transition-name in its own style
+// (commitAfterMutationEffectsOnFiber, react-dom 19.3.1). Arrival gives it `root`, which the UA's
+// stylesheet gives it anyway, in its layout effect, which React runs in the view transition's update
+// before that check, and takes it away once the view transition is finished.
+
+/** The type the blog's navigation carries (Next.js's transitionTypes), by which its view transition is told. */
+export const BLOG_TRANSITION_TYPE = "blog";
+
+/** How long the thumbnail, and then the page, take to grow to the window's size, in seconds. Parker tunes it. */
+const GROW_SECONDS = 0.5;
+
+/** How the growth eases. Parker tunes it. */
+const GROW_EASING = "ease-in-out";
+
+/** How long the page takes to fade in over the thumbnail once it commits, in seconds. Parker tunes it. */
+const FADE_IN_SECONDS = 0.15;
+
+const GROWTH_TIMING: KeyframeAnimationOptions = { duration: GROW_SECONDS * 1000, easing: GROW_EASING, fill: "both" };
+
+/** The growing thumbnail's view-transition-name, which gives it a group of its own. */
+const THUMBNAIL_NAME = "blog-thumbnail";
+
+/** How far the growth has come, from 0 to 1, as the thumbnail's easing has it: a custom property of <html>. */
+const GROWTH_PROPERTY = "--blog-growth";
+
+/** The custom properties of <html> that tell VIEW_TRANSITION_STYLE where the thumbnail was and the window's size, in CSS pixels. */
+const FLIGHT_PROPERTIES = {
+    thumbnailX: "--blog-thumbnail-x",
+    thumbnailY: "--blog-thumbnail-y",
+    thumbnailWidth: "--blog-thumbnail-width",
+    thumbnailHeight: "--blog-thumbnail-height",
+    windowWidth: "--blog-window-width",
+    windowHeight: "--blog-window-height",
+} as const;
+
+/** The viewport the page is laid out in, as the growth has it, which VIEW_TRANSITION_STYLE gives <html>. */
+const PAGE_PROPERTIES = { width: "--blog-page-width", height: "--blog-page-height" } as const;
+
+/**
+ * The play page's viewport, which classicAddendum.css's column and a photo's height in content
+ * (src/mdx-components.tsx) take the window's size from, falling back to 100vw and 100vh.
+ */
+const PLAY_VIEWPORT_PROPERTIES = { width: "--play-viewport-width", height: "--play-viewport-height" } as const;
+
+/** `from`, a length, as far toward `to` as the growth has come. */
+const alongGrowth = (from: string, to: string) => `calc(${from} + (${to} - ${from}) * var(${GROWTH_PROPERTY}))`;
+
+const during = `:root:active-view-transition-type(${BLOG_TRANSITION_TYPE})`;
+const { thumbnailX, thumbnailY, thumbnailWidth, thumbnailHeight, windowWidth, windowHeight } = FLIGHT_PROPERTIES;
+
+// None of the UA's crossfade: Arrival animates the thumbnail's group, and the page follows the
+// growth. GROWTH_PROPERTY is 1 until Arrival animates it, as the page commits, which leaves the play
+// page's viewport the window's. The page's viewport is invalid until Arrival gives <html> the window's size, which leaves
+// #htmlSurrogate its own width, so neither changes /blog's old snapshot.
+const VIEW_TRANSITION_STYLE = `
+@property ${GROWTH_PROPERTY} {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+${during}::view-transition-group(*),
+${during}::view-transition-image-pair(*),
+${during}::view-transition-old(*),
+${during}::view-transition-new(*) {
+  animation: none;
+}
+${during} {
+  ${PAGE_PROPERTIES.width}: ${alongGrowth(`${OG_VIEWPORT.width}px`, `var(${windowWidth})`)};
+  ${PAGE_PROPERTIES.height}: ${alongGrowth(`${OG_VIEWPORT.height}px`, `var(${windowHeight})`)};
+  ${PLAY_VIEWPORT_PROPERTIES.width}: ${alongGrowth(`${OG_VIEWPORT.width}px`, "100vw")};
+  ${PLAY_VIEWPORT_PROPERTIES.height}: ${alongGrowth(`${OG_VIEWPORT.height}px`, "100vh")};
+}
+${during} #htmlSurrogate {
+  width: var(${PAGE_PROPERTIES.width});
+}
+${during}::view-transition-new(root) {
+  transform-origin: 0 0;
+  transform:
+    translate(${alongGrowth(`var(${thumbnailX})`, "0px")}, ${alongGrowth(`var(${thumbnailY})`, "0px")})
+    scale(
+      calc(${alongGrowth(`var(${thumbnailWidth})`, `var(${windowWidth})`)} / var(${PAGE_PROPERTIES.width})),
+      calc(${alongGrowth(`var(${thumbnailHeight})`, `var(${windowHeight})`)} / var(${PAGE_PROPERTIES.height}))
+    );
+  clip-path: inset(0 calc(100% - var(${PAGE_PROPERTIES.width})) calc(100% - var(${PAGE_PROPERTIES.height})) 0);
+}
+`;
+
+/** A blog transition under way, from the click until the entry's page has grown to the window's size. */
+interface Flight {
+    /** The path it leaves, /blog's. */
+    from: string;
+    /** The path of the entry's page, which it goes to. */
+    to: string;
+    /** The thumbnail's image's source. */
+    src: string;
+    /** Where the thumbnail's image was in the window at the click. */
+    rect: DOMRectReadOnly;
+    /** The body the growing thumbnail is put in. */
+    body: HTMLElement;
+}
+
+/** The growth the thumbnail goes through, which the page follows. */
+interface Growth {
+    keyframes: Keyframe[];
+    /** When it started, on the document's timeline. */
+    startTime: CSSNumberish | null;
+    /** Where the thumbnail was. */
+    thumbnail: DOMRectReadOnly;
+    /** The window's layout viewport, without its scrollbar, which it grows to. */
+    viewport: DOMRectReadOnly;
+    /** The document it's in. */
+    document: Document;
+}
+
+/**
+ * Keyframes that grow a box the window's size, `viewport`, from `thumbnail`'s place in it to the
+ * whole of it. The place is in shares of the box's own size, as a translate()'s percentages are, so
+ * that the same keyframes grow the thumbnail's group in the view transition, which is the box's size.
+ */
+function growthFrom(thumbnail: DOMRectReadOnly, viewport: DOMRectReadOnly): Keyframe[] {
+    const share = (part: number, whole: number) => `${(part / whole) * 100}%`;
+    const x = share(thumbnail.left - viewport.left, viewport.width);
+    const y = share(thumbnail.top - viewport.top, viewport.height);
+    const scale = `${thumbnail.width / viewport.width}, ${thumbnail.height / viewport.height}`;
+    return [
+        { transformOrigin: "0 0", transform: `translate(${x}, ${y}) scale(${scale})` },
+        { transformOrigin: "0 0", transform: "none" },
+    ];
+}
+
+interface BlogThumbnails {
+    /** Registers `image` as the thumbnail of the entry at the path `href`, until the function it returns is called. */
+    register(href: string, image: HTMLImageElement): () => void;
+}
+
+const BlogTransitionContext = createContext<BlogThumbnails | null>(null);
+
+/** The play page, `children`, from which a link to a blog entry may go through the blog's transition. */
+export function BlogTransition({ children }: Readonly<{ children: ReactNode }>) {
+    const router = useRouter();
+    const pathname = usePathname();
+    const mosaic = useMosaic();
+    const [thumbnails] = useState(() => new Map<string, HTMLImageElement>());
+    const registry = useMemo<BlogThumbnails>(() => ({
+        register: (href, image) => {
+            thumbnails.set(href, image);
+            return () => {
+                if (thumbnails.get(href) === image) thumbnails.delete(href);
+            };
+        },
+    }), [thumbnails]);
+    const [flight, setFlight] = useState<Flight | null>(null);
+    const land = useCallback(() => setFlight(null), []);
+    // The flight at the last commit, for the claimer.
+    const flying = useRef<Flight | null>(null);
+    useLayoutEffect(() => {
+        flying.current = flight;
+    });
+    // The thumbnail's growth, which GrowingThumbnail starts and Arrival carries on.
+    const growth = useRef<Growth | null>(null);
+
+    // A navigation elsewhere while it's under way, such as Back, ends it.
+    if (flight && pathname !== flight.from && pathname !== flight.to) setFlight(null);
+
+    useEffect(() => mosaic.claim((anchor) => {
+        const url = new URL(anchor.href);
+        const image = thumbnails.get(url.pathname);
+        if (!image) return false;
+        // A click on an entry's link while one is under way is dropped, rather than starting it again.
+        if (flying.current) return true;
+        const document = image.ownerDocument;
+        const rect = image.getBoundingClientRect();
+        const { clientWidth, clientHeight } = document.documentElement;
+        if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= clientHeight || rect.left >= clientWidth) return false;
+        // The source it's drawn from, or, while it's still loading, the one it's loading.
+        const src = image.currentSrc || image.src;
+        setFlight({ from: document.location.pathname, to: url.pathname, src, rect, body: document.body });
+        router.push(url.pathname + url.search + url.hash, { transitionTypes: [BLOG_TRANSITION_TYPE] });
+        return true;
+    }), [mosaic, thumbnails, router]);
+
+    const arrived = flight !== null && pathname === flight.to;
+    return (
+        <BlogTransitionContext value={registry}>
+            <style href="blog-transition" precedence="default">
+                {VIEW_TRANSITION_STYLE}
+            </style>
+            {children}
+            {flight && !arrived && createPortal(<GrowingThumbnail flight={flight} growthRef={growth} />, flight.body)}
+            {flight && arrived && (
+                <ViewTransition default="none">
+                    <Arrival growthRef={growth} onLanded={land} />
+                </ViewTransition>
+            )}
+        </BlogTransitionContext>
+    );
+}
+
+/** The thumbnail, growing from its place to the window's size, while the entry's page loads. */
+function GrowingThumbnail({ flight, growthRef }: Readonly<{ flight: Flight, growthRef: RefObject<Growth | null> }>) {
+    const box = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const element = box.current;
+        if (!element) return;
+        const document = element.ownerDocument;
+        const viewport = element.getBoundingClientRect();
+        const keyframes = growthFrom(flight.rect, viewport);
+        const animation = element.animate(keyframes, GROWTH_TIMING);
+        animation.startTime = document.timeline.currentTime;
+        growthRef.current = { keyframes, startTime: animation.startTime, thumbnail: flight.rect, viewport, document };
+        return () => animation.cancel();
+    }, [flight, growthRef]);
+    return (
+        // Over the page, as the tile transition's overlay is, and the size of the window without its scrollbar, which
+        // the page's viewport grows to.
+        <div
+            ref={box}
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-40"
+            style={{ viewTransitionName: THUMBNAIL_NAME }}
+        >
+            {/* eslint-disable-next-line @next/next/no-img-element -- the thumbnail's image, drawn already */}
+            <img src={flight.src} alt="" decoding="sync" className="block size-full" />
+        </div>
+    );
+}
+
+/**
+ * The entry's page taking the thumbnail's place, as it commits, in the view transition React starts
+ * for the <ViewTransition> this enters in: the thumbnail grows on and fades out over the page, which
+ * follows the growth. Without one, as in a browser without view transitions or their types, the
+ * page shows at once.
+ */
+function Arrival({ growthRef, onLanded }: Readonly<{ growthRef: RefObject<Growth | null>, onLanded: () => void }>) {
+    useLayoutEffect(() => {
+        const grown = growthRef.current;
+        const transition = grown?.document.activeViewTransition;
+        if (!grown || !transition?.types?.has(BLOG_TRANSITION_TYPE)) {
+            onLanded();
+            return;
+        }
+        const root = grown.document.documentElement;
+        const name = root.style.viewTransitionName;
+        // Keeps React from cancelling the root's snapshot (above).
+        root.style.viewTransitionName = "root";
+        const { thumbnail, viewport } = grown;
+        const flight: Record<string, number> = {
+            [FLIGHT_PROPERTIES.thumbnailX]: thumbnail.left - viewport.left,
+            [FLIGHT_PROPERTIES.thumbnailY]: thumbnail.top - viewport.top,
+            [FLIGHT_PROPERTIES.thumbnailWidth]: thumbnail.width,
+            [FLIGHT_PROPERTIES.thumbnailHeight]: thumbnail.height,
+            [FLIGHT_PROPERTIES.windowWidth]: viewport.width,
+            [FLIGHT_PROPERTIES.windowHeight]: viewport.height,
+        };
+        for (const [property, pixels] of Object.entries(flight)) root.style.setProperty(property, `${pixels}px`);
+        const animations: Animation[] = [];
+        /** Grows on by `keyframes`, from the thumbnail's start. */
+        const follow = (keyframes: Keyframe[], pseudoElement: string | null) => {
+            const animation = root.animate(keyframes, { ...GROWTH_TIMING, pseudoElement });
+            animation.startTime = grown.startTime;
+            animations.push(animation);
+        };
+        // The page's growth, from its commit, so that it's laid out as far as the growth has come from the first: an
+        // animation of <html> itself, which needs none of the view transition's pseudo-elements.
+        follow([{ [GROWTH_PROPERTY]: 0 }, { [GROWTH_PROPERTY]: 1 }], null);
+        let current = true;
+        transition.ready.then(() => {
+            if (!current) return;
+            // The thumbnail's, whose group is there once the view transition is ready.
+            follow(grown.keyframes, `::view-transition-group(${THUMBNAIL_NAME})`);
+            animations.push(root.animate([{ opacity: 1 }, { opacity: 0 }], {
+                duration: FADE_IN_SECONDS * 1000,
+                fill: "both",
+                pseudoElement: `::view-transition-old(${THUMBNAIL_NAME})`,
+            }));
+        }, () => {});
+        const restore = () => {
+            for (const animation of animations.splice(0)) animation.cancel();
+            for (const property of Object.keys(flight)) root.style.removeProperty(property);
+            root.style.viewTransitionName = name;
+        };
+        const finish = () => {
+            if (!current) return;
+            restore();
+            onLanded();
+        };
+        transition.finished.then(finish, finish);
+        return () => {
+            current = false;
+            restore();
+        };
+    }, [growthRef, onLanded]);
+    return null;
+}
+
+/**
+ * A blog entry's thumbnail on /blog (BlogBrowser), next/image's <Image> with its props, which a link
+ * to the entry's page, at the path `href`, grows from while it's in the window.
+ */
+export function BlogThumbnail({ href, alt, ...props }: Readonly<ComponentPropsWithoutRef<typeof Image> & { href: string }>) {
+    const thumbnails = useContext(BlogTransitionContext);
+    if (!thumbnails) throw new Error("BlogThumbnail needs a BlogTransition");
+    const image = useRef<HTMLImageElement>(null);
+    useEffect(() => {
+        if (!image.current) return;
+        return thumbnails.register(href, image.current);
+    }, [thumbnails, href]);
+    return <Image ref={image} alt={alt} {...props} />;
+}

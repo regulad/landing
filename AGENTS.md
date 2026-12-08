@@ -126,6 +126,11 @@ from `master`. [README.md](README.md) covers running it.
 - Only a navigation that changes the play page's address, its path or its query, goes through it. A document's load or
   reload, an arrival through the clapboard, and the 404 (above) mount the play layout afresh and show the page at
   once, and a fragment link keeps the address. A visitor who prefers reduced motion gets every page at once.
+- Another transition can take a link's navigation from the mosaic, as the blog's does (below), by claiming it: a
+  claimer that registers through `useMosaic` is asked about each click the mosaic would hold, and navigates itself
+  when it takes one. The mosaic cancels and stops a claimed click as it does one it holds, and shows the page it goes
+  to whole. It asks no claimer about a click it wouldn't hold, so a visitor who prefers reduced motion gets no
+  claimer's transition either.
 <!-- LTeX: rules-=EN_A_VS_AN -->
 - A link's click or a form's submission that would navigate is held while the blocks grow: a listener on the document,
   in the capture phase, cancels it and stops it before it reaches Next.js's `<Link>` or `<Form>`, and replays it once
@@ -150,10 +155,54 @@ from `master`. [README.md](README.md) covers running it.
   twice the display's 5.6 ms.
 - Chrome 158 and Firefox 160 draw it. Safari's drawing of it is unverified, since Safari can't run on Parker's machine.
 - What's filtered is a wrapper in `#bodySurrogate`, after the header. `classicAddendum.css` makes the body's children
-  but its rules the page's column, and the wrapper's children instead of the wrapper, so that the rule after the page
-  still spans it, in the browser and in the OpenGraph cards alike. While the mosaic runs, its filter makes the wrapper
+  the page's column, but for the rules marked `pageSpanBreak`, and the wrapper's children instead of the wrapper, so
+  that the rule after the page still spans it, in the browser and in the OpenGraph cards alike. While the mosaic runs, its filter makes the wrapper
   the containing block of a `position: fixed` element inside it, which no play page has. The clapboard is outside it,
   so it's never filtered.
+
+## The blog's transition
+
+- A click on a link from `/blog` to one of its entries, while the entry's thumbnail is in the window, even in part,
+  goes through the blog's transition rather than the mosaic (`src/components/ui/blogTransition/`, whose header gives the
+  details; Parker, 2026-12-07). The thumbnail grows to the window's size, stretched to the window's shape, while the
+  entry's page loads. Once the page commits, it fades in over the thumbnail, where the thumbnail is, and grows on from
+  there, however far that was; a page that commits after the growth's end shows whole at once. `FADE_IN_SECONDS`,
+  `GROW_SECONDS` and `GROW_EASING`, which Parker tunes, are the fade's length and the growth's length and easing.
+- The page is laid out in a viewport that starts as its OpenGraph still's, 800 by 420 CSS pixels (`OG_VIEWPORT` in
+  `src/lib/og/viewport.ts`), which is how the thumbnail shows it, and grows to the window's in step with the growth
+  (Parker, 2026-12-07). `#htmlSurrogate` takes its width, and `--play-viewport-width` and `--play-viewport-height` its
+  size, which the column (`classicAddendum.css`) and a photo's height (`mdx-components.tsx`) take in place of `100vw`
+  and `100vh`, which they fall back to; the OpenGraph stills drawn with the fallbacks were the same to the byte as
+  those drawn before them (2026-12-07). Each frame of the growth lays the page out again: on `/c/blog/dl30rock`,
+  10,106 px tall, a median of 0.2 ms and at most 2.2 ms in Chrome 158 (2026-12-07).
+- `BlogBrowser` draws each thumbnail with `BlogThumbnail`, which registers its image with `BlogTransition`. The play
+  layout puts `BlogTransition` around the page, inside the mosaic, which it claims the click from (above). A click on
+  an entry's link while one is under way is dropped.
+- The thumbnail grows as an image of its own, put in the body through a portal, over the page, as big as the window
+  without its scrollbar, which the page's viewport grows to. The page takes over in a view transition. The thumbnail is
+  named, so it has a group of its own above the root's, which grows on by the thumbnail's keyframes, from the
+  thumbnail's start on the document's timeline, and fades out over the page. The keyframes place the thumbnail in
+  shares of the box they grow, as `translate()`'s percentages, so they grow the group as they grow the image. The
+  root's old snapshot, `/blog`, stays as it is, and its new one, the entry's page, which is live, is drawn where the
+  thumbnail's group is. How far the growth has come is `--blog-growth`, a registered custom property animated on
+  `<html>` from the same start with the same timing, from the page's commit. By it, the component's stylesheet lays
+  the page out, scales its viewport onto the group, and clips the snapshot to it. Measured in Chrome 158 under
+  `next dev`, with the growth lengthened to 4 s (2026-12-07): the group and the page's viewport were the same box to
+  the pixel in every frame; at the swap, the thumbnail went from 363 by 204 px in the last frame before the view
+  transition to 375 by 212 in the first after it was ready, 69 ms later, at the pace it had grown before; and the page
+  was laid out 814 px wide when the view transition was ready, 5.7% through, and 1,037 px, the window's, at its end.
+- A navigation between play pages starts no view transition, since the `main` `<ViewTransition>` is `"none"` there
+  (`vtwrapper.tsx`). So `BlogTransition` mounts a `<ViewTransition>` as the entry's page commits, which React counts as
+  entering whatever its class (`trackEnterViewTransitions` in `react-dom` 19.3.1), and starts one for. React then cancels
+  the root's snapshot, since nothing outside a `<ViewTransition>` changed, unless `<html>` has a `view-transition-name`
+  in its own style (`commitAfterMutationEffectsOnFiber`). So the arrival's layout effect, which React runs within the
+  view transition's update and before that check, gives it `root`, which the UA's stylesheet gives it anyway, and takes
+  it away once the view transition is finished. Both rest on React's internals, which an upgrade of React could
+  change; the page would then show at once, without growing.
+- React holds the new page's passive effects (`useEffect`) until a view transition is finished, so an entry's page
+  runs them once it's grown. The arrival's work is in a layout effect for that reason.
+- In a browser without view transitions, their types, or `document.activeViewTransition`, the page shows at once as it
+  commits.
 
 ## The 404 page
 
@@ -183,9 +232,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - Every page but `/play` opens with YAML frontmatter, whose keys are `ContentMetadata`'s (`src/lib/content.ts`), with
   a `title` at least. `loadContent` checks it, and a key it doesn't take, likelier a typo than not,
   or a value of the wrong kind fails the build (Parker, 2026-12-06). The files directly in `content/nav/` are the play
-  side's navigation too, after the title and Connect (`/connect` stays a page of its own, paired with `/contact` for
-  the clapboard): the `title` is also the link's, and an `order`, such as `order: 1`, places it, lowest first, then by
-  title.
+  side's navigation too, after the title, Connect and Blog (`/connect` stays a page of its own, paired with `/contact`
+  for the clapboard, and `/blog` is one of its own, below): the `title` is also the link's, and an `order`, such as
+  `order: 1`, places it, lowest first, then by title.
   <!-- LTeX: rules#=THE_SUPERLATIVE -->
 - The page draws its `title` as its first heading, an `<h1>` before the file's body, so a file doesn't open with one of
   its own. Its `tags`, a list, each one of `tags` in `src/constants.ts`, which is the list of every tag there is, go
@@ -193,12 +242,31 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   `written-date` and `updated-date`, written as `2026-12-06`: `Written:` in an `<h5>`, and `Updated:` in an `<h6>`.
   Both are optional, and a page without one, its key left out or null, doesn't draw its line (Parker, 2026-12-06).
   Parker's old blog (regulad.github.io/old-blog) drew a post's title so, and its date in an `<h6>` under it; the
-  update is a heading smaller than the writing, which takes an `<h5>` so that it can be. Days are drawn in the old
-  blog's format, `6 December 2026`.
+  update is a heading smaller than the writing, which takes an `<h5>` so that it can be. Days are drawn in full
+  American style, `Monday, December 7, 2026` (Parker, 2026-12-07).
 - A page tagged `placeholder` doesn't exist when `NODE_ENV` is `production`, as under `next build`, a preview
   deployment's included, and `next start`: `contentPaths` leaves it out, so it has no route, navigation link, sitemap
   entry or diagram, and its address is a 404 (Parker, 2026-12-07). Under `next dev` it's a page like any other. Its
   file is still compiled, so its photos are still emitted with the build's other media.
+<!-- LTeX: rules-=THE_SUPERLATIVE -->
+- `/blog` (`src/app/(play)/blog/page.tsx`) is the blog: its name, `blogName` in `src/constants.ts`, over `BlogBrowser`
+  (`src/components/ui/blogBrowser/`), which lists the blog's entries (`blogEntries` in `src/lib/content.ts`), newest
+  first by `written-date`, and those without one after them (Parker, 2026-12-07). An entry is a page tagged `blog`,
+  wherever its file is in `content/` (Parker, 2026-12-07). It finds them through `contentPaths`, so a placeholder
+  isn't among them in production. Its link in the play side's navigation follows Connect's.
+- Each entry in `BlogBrowser` is its title, a link to its page, over its tags and days, as its page draws them
+  (`ContentDetails`, `src/components/ui/contentDetails/`), and its `description`, beside a thumbnail. Rules, which
+  span the column, are the browser's bars, above its entries and below them, and go between each entry and the next
+  (Parker, 2026-12-07). The description is the frontmatter's alone:
+  never prose from the entry, and never a summary of it, a machine's least of all (Parker, 2026-12-07). The thumbnail
+  is the page's OpenGraph image, a still of the page (`stillImage`), in the hr's sunken border (`sunkenBorder` in
+  `classicAddendum.css`): the fallback for an entry without a thumbnail of its own, which none has yet (Parker,
+  2026-12-07). It's drawn as it is, not through next/image's optimizer, which fetches a local image without the
+  request's headers since Next.js 15.4.5 (CVE-2025-57752's fix), so without the Host that `/og/` draws the page from.
+- A rule on the play side spans the column, as the rest of the page's text does, and only one marked `pageSpanBreak`
+  spans the page: the play layout's, under its header and after its page (`classicAddendum.css`, Parker,
+  2026-12-07).
+  <!-- LTeX: rules#=THE_SUPERLATIVE -->
 - A page's metadata is an article's (`generateMetadata` in `src/app/(play)/c/[...path]/page.tsx`), with as much of
   OpenGraph's data as the frontmatter fills (Parker, 2026-12-06): its `description`, which is optional, and without
   which the page takes the site's (`siteDescription`); its tags as `keywords` and `article:tag`; its days as
@@ -449,9 +517,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - `/sitemap.xml` (`src/app/sitemap.ts`) and `/robots.txt` (`src/app/robots.ts`) are Next.js's own metadata routes,
   prerendered at build, rather than a package such as `next-sitemap`. The sitemap lists every page, each at its
   address at `siteOrigin` on every deployment, as `og:url` gives it: the clapboard's pairs (`src/lib/pairs.ts`, which
-  `vtwrapper.tsx` reads too) and every content page (`contentPaths`). A new page outside them adds itself there. The
+  `vtwrapper.tsx` reads too), `/blog`, and every content page (`contentPaths`). A new page outside them adds itself there. The
   404, the redirects and the images' routes aren't pages, and aren't listed.
-- A content page's `lastmod` is its `updated-date`, or else its `written-date`. The paired pages give none: Google uses
+- A content page's `lastmod` is its `updated-date`, or else its `written-date`. The paired pages and `/blog` give none: Google uses
   a `lastmod` only if it's accurate, and its docs ask for one left out over one guessed. Google ignores `changefreq`
   and `priority`, so no page gives either ("Build and submit a sitemap," checked 2026-12-07).
 - `robots.txt` lets every crawler crawl everything, as having none did, and names the sitemap. Vercel sends a preview
@@ -514,7 +582,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   the site's runs alone; a local `vercel build` uses Vercel's only with `NEXT_ENABLE_ADAPTER=1` in its environment.
 - Pagefind leaves a page's `<nav>` and `<footer>`, and its scripts and forms, out of the index by itself. Anything else
   that isn't the page's own text carries `data-pagefind-ignore`: the play side's footer lines, which aren't in a
-  `<footer>`, and the clapboard. A result's title is the page's first `<h1>`, or its `<title>` if it has none. `/play`
+  `<footer>`, the clapboard, and `/blog`'s list of entries, whose titles are their own pages'. A result's title is the page's first `<h1>`, or its `<title>` if it has none. `/play`
   has none, and its `<title>` carries the template's `| Parker Wahle`, so it gives Pagefind the play side's name alone
   in a `<meta data-pagefind-meta="title[content]">` (Parker, 2026-12-07).
 - `pagefind` is pinned exactly, at 1.6.0: neither its README nor its releases make a SemVer statement (checked
@@ -741,7 +809,9 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   no stylesheets, so it needed hand-made copies of the pages. Satori 0.63 renders the real pages, but only at a variable
   font's default instance, which lost Libre Franklin's weights. Takumi applies `font-weight` to a variable font's axis.
 - `PAGE_SCALE` sets how big the pages are drawn: each is laid out in a viewport that many times smaller than
-  1200 × 630 (`OG_SIZE`), as a screen of that pixel density shows it. Parker tunes it by eye. `RENDER_DIVISOR` sets
+  1200 × 630 (`OG_SIZE`), as a screen of that pixel density shows it. Parker tunes it by eye. Both are in
+  `src/lib/og/viewport.ts` rather than `pairCard.ts`, which imports Node.js's modules, so that the browser can take
+  them too, for the blog's transition (above). `RENDER_DIVISOR` sets
   how many times smaller than 1200 × 630 a card is drawn, in pixels (`CARD_SIZE`): its pages keep that viewport at a
   lower pixel density, and the tile transition's grid with them, so a card looks the same, only less sharp. Parker
   tunes it too. At 2, a card is 600 × 315,

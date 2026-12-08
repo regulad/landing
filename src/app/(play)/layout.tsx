@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { navLinks } from "@/lib/content";
+import { BLOG_PATH, navLinks } from "@/lib/content";
 import "./classic.css";
 import "./classicAddendum.css"
 // GitHub's colors for a highlighted code block's tokens (src/lib/rehypeHighlight.ts), light and dark by
@@ -10,12 +10,13 @@ import "@wooorm/starry-night/style/both";
 // classicAddendum.css's rules use them, and so do the clapboard and the busy cursor (tileTransition.tsx), which fall
 // back to the device's cursors on the work side.
 import "./xpCursors.css";
+import { BlogTransition } from "@/components/ui/blogTransition/blogTransition";
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
 import { FooterLine } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
 import { Mosaic } from "@/components/ui/mosaic/mosaic";
 import { SearchBox, SearchQueryProvider } from "@/components/ui/searchBox/searchBox";
-import { footerLines, webzoneName } from "@/constants";
+import { blogName, footerLines, webzoneName } from "@/constants";
 
 export default async function Layout({children}: Readonly<{ children: React.ReactNode; }>) {
     const navigation = await navLinks();
@@ -26,7 +27,8 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
             <VTClapboardWrapper classic>
                 <main lang="en" className="mb-32">
                     <div id="htmlSurrogate">
-                        {/* Its text is a centred column, the rules spanning the page (classicAddendum.css). */}
+                        {/* Its text is a centred column, but for the rules marked pageSpanBreak, which span the page
+                            (classicAddendum.css). */}
                         <div id="bodySurrogate">
                             <nav>
                                 {/* The links on the left and the search box on the right, where Windows' hourglass
@@ -53,6 +55,12 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                                                 Connect
                                             </Link>
                                         </span>
+                                        &#8203;
+                                        <span className="ml-2">
+                                            <Link href={BLOG_PATH}>
+                                                {blogName}
+                                            </Link>
+                                        </span>
                                         {/* The pages in content/nav/, found at build (src/lib/content.ts) */}
                                         {navigation.map(({ href, title }) => (
                                             <Fragment key={href}>
@@ -70,11 +78,15 @@ export default async function Layout({children}: Readonly<{ children: React.Reac
                                     </div>
                                 </div>
                             </nav>
-                            <hr />
-                            {/* Below the header, navigating between play pages goes through a mosaic (mosaic.tsx). */}
+                            <hr className="pageSpanBreak" />
+                            {/* Below the header, navigating between play pages goes through a mosaic (mosaic.tsx), but
+                                from /blog to an entry whose thumbnail is in view, which goes through the blog's
+                                transition (blogTransition.tsx). */}
                             <Mosaic>
-                                {children}
-                                <hr />
+                                <BlogTransition>
+                                    {children}
+                                </BlogTransition>
+                                <hr className="pageSpanBreak" />
                                 {/* Left out of the search index, which takes a page's own text (src/lib/searchAdapter.ts):
                                     Pagefind leaves out a <nav> or <footer> by itself, but these lines are neither. */}
                                 {footerLines.map((line, index) => (

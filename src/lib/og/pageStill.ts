@@ -5,7 +5,8 @@ import { encodeStill } from "./animation";
 import { CARD_TYPES, type StillFormat } from "./formats";
 import type { ColorScheme } from "./colorScheme";
 import { loadPage, requestOrigin } from "./pageImage";
-import { acceptedFormat, CARD_COLOR_SCHEME, cardResponse, notAcceptable, OG_SIZE, PAGE_SCALE } from "./pairCard";
+import { acceptedFormat, CARD_COLOR_SCHEME, cardResponse, notAcceptable } from "./pairCard";
+import { OG_SIZE, PAGE_SCALE } from "./viewport";
 
 // The OpenGraph image of a page with no counterpart on the other side, so no card between the two
 // (pairCard.ts): the page itself, still, as PNG, as next/og draws its images, or as JPEG for a

@@ -117,12 +117,14 @@ function ContentImage({ src, alt: written = "", title, photo, diagram, width, he
         const drawnHeight = sizeHeight ?? Math.round((src.height * drawnWidth) / src.width);
         // A photo across the column is never taller than the window (Parker, 2026-12-06), so it's no wider than the
         // window's height at its aspect ratio either. Its link takes that width, so as not to be wider than the photo,
-        // which fills it.
-        const widthForWindowHeight = `100vh * ${src.width} / ${src.height}`;
-        if (across) box = { maxWidth: `min(100%, ${widthForWindowHeight})` };
+        // which fills it. The window's height is --play-viewport-height's, the play page's viewport, which is the
+        // window's, 100vh, but while the blog's transition grows a page from the OpenGraph image's
+        // (blogTransition.tsx).
+        const widthForHeight = (height: string) => `${height} * ${src.width} / ${src.height}`;
+        if (across) box = { maxWidth: `min(100%, ${widthForHeight("var(--play-viewport-height, 100vh)")})` };
         // It's as wide as the column, which grows with the window up to COLUMN_WIDTH, or as the window's height lets it
-        // be, whichever is less, so the browser chooses from next/image's widths for that.
-        const sizes = across ? `min(${COLUMN_WIDTH}px, 100vw, ${widthForWindowHeight})` : undefined;
+        // be, whichever is less, so the browser chooses from next/image's widths for that. A size takes no var().
+        const sizes = across ? `min(${COLUMN_WIDTH}px, 100vw, ${widthForHeight("100vh")})` : undefined;
         // next/image blurs no GIF and no animated picture, whose import has no blurDataURL, and throws if asked to.
         const placeholder = src.blurDataURL ? "blur" : "empty";
         image = <Image src={src} alt={alt} title={tip} width={drawnWidth} height={drawnHeight} sizes={sizes} placeholder={placeholder} className={className} />;

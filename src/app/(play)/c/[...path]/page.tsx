@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { Fragment } from "react";
+import { ContentDetails } from "@/components/ui/contentDetails/contentDetails";
 import { authorName, siteOrigin, webzoneName } from "@/constants";
-import { contentHref, contentPaths, loadContent, parseDay } from "@/lib/content";
+import { contentHref, contentPaths, loadContent } from "@/lib/content";
 import { stillImage } from "@/lib/og/pageStill";
 
 // A page for every MDX file in content/ but index.mdx, at its path there (src/lib/content.ts).
@@ -46,39 +46,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * A day in a page's frontmatter as Parker's old blog drew its posts' (regulad.github.io/old-blog):
- * `20 May 2021`. The page is prerendered, so the build's Node.js formats it, not the visitor's locale.
- */
-const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** A day in a page's frontmatter, already checked (parseDay, src/lib/content.ts). */
-function Day({ date }: Readonly<{ date: string }>) {
-    return <time dateTime={date}>{DAY_FORMAT.format(parseDay(date))}</time>;
-}
-
-/**
- * The page: its title as its first heading, so the file doesn't open with one; its tags under it,
- * between middle dots; and the days it was written and updated, if it gives them, as the old blog
- * drew a post's title and its date, in an <h6>. The update is a size smaller than the writing, which
- * takes an <h5> so that it can be (Parker, 2026-12-06).
+ * The page: its title as its first heading, so the file doesn't open with one, and under it its tags
+ * and the days it was written and updated (ContentDetails).
  */
 export default async function ContentPage({ params }: Props) {
     const { path } = await params;
     const { Content, metadata } = await loadContent(path);
-    const written = metadata["written-date"];
-    const updated = metadata["updated-date"];
     return (
         <>
             <h1>{metadata.title}</h1>
-            {metadata.tags?.length ? (
-                <p>
-                    {metadata.tags.map((tag, index) => (
-                        <Fragment key={tag}>{index > 0 && <> &middot; </>}{tag}</Fragment>
-                    ))}
-                </p>
-            ) : null}
-            {written != null && <h5>Written: <Day date={written} /></h5>}
-            {updated != null && <h6>Updated: <Day date={updated} /></h6>}
+            <ContentDetails metadata={metadata} />
             <Content />
         </>
     );
