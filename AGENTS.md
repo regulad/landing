@@ -97,7 +97,11 @@ from `master`. [README.md](README.md) covers running it.
 <!-- LTeX: rules-=EN_A_VS_AN dictionary+=Aurélio dictionary+=Heckert -->
 - The GNU head that an `FLink` to GNU's site draws (Content) is Aurélio A. Heckert's Bold GNU Head, from Simple Icons
   through `react-icons`, under CC BY-SA 2.0 by Simple Icons' data, which gnu.org offers it under among others. It's
-  also the GNU Project's trademark, which the FSF lets a link to GNU's site use.
+  also the GNU Project's trademark, which the FSF lets a link to GNU's site use. Every play-side page's footer credits
+  it, after a semicolon in the line that links to the GNU AGPL (Parker, 2026-12-08), in a clause Claude wrote at
+  Parker's direction, an exception to "Prose and the `drafting` branch." It's a `withFLinks` run of `footerLines` in
+  `src/constants.ts`, which `FooterLine` draws only with `fLinks`, as the play side's footer passes it, so no work-side
+  page's footer gives it, since the work side never draws the head.
 <!-- LTeX: rules#=EN_A_VS_AN -->
 
 ## regulad/brand

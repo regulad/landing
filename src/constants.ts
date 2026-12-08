@@ -293,8 +293,15 @@ export const tags = [
 
 export type Tag = (typeof tags)[number];
 
-/** A run of a footer line: plain text, a link, or text with classes of its own. */
-export type FooterSegment = string | { text: string; url: string } | { text: string; className: string };
+/**
+ * A run of a footer line: plain text, a link, text with classes of its own, or runs drawn only where the footer's links
+ * are FLinks, as the play side's are, such as the credit for an icon that only an FLink draws.
+ */
+export type FooterSegment =
+  | string
+  | { text: string; url: string }
+  | { text: string; className: string }
+  | { withFLinks: readonly FooterSegment[] };
 
 /** The footer both sides draw (`FooterLine`), one paragraph per line. */
 export const footerLines = [
@@ -306,6 +313,14 @@ export const footerLines = [
     { text: "GNU AGPL", url: "https://www.gnu.org/licenses/agpl-3.0.html" },
     ", version 3 or later; its source is at ",
     { text: "github.com/regulad/landing", url: "https://github.com/regulad/landing" },
+    // The credit for the GNU head that an FLink to GNU's site draws, as "GNU AGPL" has (fLink.tsx; AGENTS.md,
+    // "Licenses"), after a semicolon in this line, by Parker (2026-12-08), in words Claude wrote at his direction.
+    {
+      withFLinks: [
+        "; the GNU head is by Aurélio A. Heckert, under ",
+        { text: "CC BY-SA 2.0", url: "https://creativecommons.org/licenses/by-sa/2.0/" },
+      ],
+    },
     ".",
   ],
   [
