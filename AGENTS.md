@@ -916,7 +916,9 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; so are comments, since `ultrahtml` 1.7.0's
   parser, which Takumi bundles, drops the text just before one (`natemoo-re/ultrahtml#104`, `kane50613/takumi#2948`),
   and React writes `<!-- -->` between text nodes that
-  sit together, which left a content page's tags line only its last tag (2026-12-08); `:link` becomes `[href]`; an image takes the
+  sit together, which left a content page's tags line only its last tag (2026-12-08); a closed `<details>` keeps only
+  its `<summary>`, and a drop-down `<select>` only its selected `<option>`, since Takumi draws every child of both,
+  which drew `/blog`'s filter open over its first entry (2026-12-08); `:link` becomes `[href]`; an image takes the
   `srcset` candidate a browser would at the density it's drawn at (`candidateFor`), on a card always the smallest,
   which Parker asked for once `/play` had photos (2026-11-29), or of a `srcset` of widths, a photo's drawn across the
   column, the narrowest as wide as the image it's drawn in, which no photo is wider than; and `text-decoration`

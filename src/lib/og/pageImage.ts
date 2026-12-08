@@ -39,6 +39,9 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 //   as a content page's tags are, so only the last tag was drawn (2026-12-08). Without the
 //   comments, those text nodes are written out as one. Once a Takumi release parses them
 //   (https://github.com/kane50613/takumi/issues/2948), this patch can go.
+// - A closed <details> keeps only its <summary>, and a drop-down <select> only its selected <option>,
+//   which is what a browser draws of them. Takumi 2.22.1 draws every child of both, so /blog's still
+//   had its filter's box open over its first entry, and its sort's options side by side (2026-12-08).
 // - URLs become absolute, so Takumi fetches fonts and images from the page's own origin, and an
 //   image takes the candidate from its srcset that a browser would at the density it's drawn at,
 //   the smallest on a card (candidateFor).
@@ -287,6 +290,13 @@ export async function loadPage(
         const found: Comment[] = [];
         while (comments.nextNode()) found.push(comments.currentNode as Comment);
         for (const comment of found) comment.remove();
+        // What a browser draws of a closed <details> and a drop-down <select> (the header).
+        for (const details of document.querySelectorAll("details:not([open])")) {
+            details.replaceChildren(...details.querySelectorAll(":scope > summary:first-of-type"));
+        }
+        for (const select of document.querySelectorAll("select")) {
+            if (!select.multiple && select.size <= 1) select.replaceChildren(...Array.from(select.selectedOptions).slice(0, 1));
+        }
         for (const image of document.querySelectorAll("img")) {
             // The candidate a browser would take at this density, alone: Takumi doesn't choose from
             // a srcset (candidateFor).
