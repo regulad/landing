@@ -348,8 +348,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   isn't among them in production. Its link in the play side's navigation follows Connect's.
 - `/rss.xml` (`src/app/rss.xml/route.ts`) is the blog's feed, RSS 2.0, of the entries `/blog` lists, in its order, by
   `feed` (`jpmonette/feed`; Parker, 2026-12-08). An item is an entry's title, its address at `siteOrigin`, as
-  `og:url` gives it, its `written-date` as its `pubDate`, its tags as categories, and its `description`, the
-  frontmatter's alone, as on `/blog`. A `pubDate` is at noon UTC, which is the day the frontmatter names from UTC-11
+  `og:url` gives it, its `written-date` as its `pubDate`, its tags as categories, its `description`, the
+  frontmatter's alone, as on `/blog`, and its `opengraphThumbnail`, if it has one, as an image `enclosure`, at
+  `siteOrigin` too, which feed readers show as the item's picture, and nothing for an entry without one, rather than
+  a still of its page (Parker, 2026-12-08). Never the entry's text (Parker, 2026-12-08). A `pubDate` is at noon UTC, which is the day the frontmatter names from UTC-11
   to UTC+11, where midnight UTC, `parseDay`'s, is the day before anywhere west of Greenwich. The channel is titled as
   `/blog`'s tab is (`tabTitle` in `src/constants.ts`), and described by `siteDescription`, as `/blog` is. Its
   `lastBuildDate` is the latest day an entry was written or updated, so a build of the same content writes the same

@@ -1,4 +1,5 @@
-import { Feed, type Item } from "feed";
+import { Feed, type Enclosure, type Item } from "feed";
+import type { StaticImageData } from "next/image";
 import { blogName, siteDescription, siteOrigin, tabTitle } from "@/constants";
 import { BLOG_PATH, FEED_PATH, FEED_TYPE, blogEntries, parseDay } from "@/lib/content";
 
@@ -6,8 +7,9 @@ import { BLOG_PATH, FEED_PATH, FEED_TYPE, blogEntries, parseDay } from "@/lib/co
 // /blog lists them, by `feed` (jpmonette/feed). Every page's head links to it (the root layout's `alternates`), and
 // /blog's heading does (src/app/(play)/blog/page.tsx). It's titled as /blog's tab is, and described as /blog is, by the
 // site's description. Each entry is its title, its address at siteOrigin, as og:url and the sitemap give it, the day
-// it was written, its tags, and its description, which is its frontmatter's alone, as on /blog (AGENTS.md, "Content").
-// It's prerendered at build, as /blog is, since nothing in it depends on a request.
+// it was written, its tags, its description, which is its frontmatter's alone, as on /blog, and its thumbnail, if it
+// has one of its own (AGENTS.md, "Content"). It's prerendered at build, as /blog is, since nothing in it depends on a
+// request.
 
 export const dynamic = "force-static";
 
@@ -19,6 +21,19 @@ export const dynamic = "force-static";
 function dayTime(date: unknown): Date | undefined {
     const day = parseDay(date);
     return day && new Date(day.getTime() + 12 * 60 * 60 * 1000);
+}
+
+/**
+ * An entry's thumbnail of its own (`opengraphThumbnail`), its OpenGraph image, as the item's enclosure, which feed
+ * readers show as its picture, at siteOrigin, as the item's link is; nothing for an entry without one, rather than a
+ * still of its page (Parker, 2026-12-08). `feed` gives the enclosure a length of 0, which the RSS Advisory Board's RSS
+ * Best Practices Profile asks for "when an enclosure's size cannot be determined," and the type `image/` and the
+ * file's extension, which is the image's media type but for a JPEG's `.jpg`.
+ */
+function thumbnail(image: StaticImageData | undefined): Enclosure | undefined {
+    if (!image) return undefined;
+    const url = new URL(image.src, siteOrigin).href;
+    return { url, ...(url.endsWith(".jpg") && { type: "image/jpeg" }) };
 }
 
 export async function GET() {
@@ -48,6 +63,7 @@ export async function GET() {
             ...(written && { date: written }),
             ...(entry.description !== undefined && { description: entry.description }),
             category: entry.tags?.map((name) => ({ name })),
+            image: thumbnail(entry.opengraphThumbnail),
         };
         feed.addItem(item as Item);
     }
