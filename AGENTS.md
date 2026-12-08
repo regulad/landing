@@ -528,6 +528,31 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - A canceled paste lets the import finish rather than stopping it, since `importPhotos.ts` stopped partway can leave
   a photo's copy in the store before it's stripped.
 
+## GIMP's files
+
+- `gimp/` holds GIMP's files, the images a page takes from them: a page's thumbnails, drawn on the canvas of
+  `thumbnail-and-opengraph_TEMPLATE.xcf`. A file whose name ends in `_TEMPLATE` is one to start others from, and
+  isn't exported.
+- `scripts/exportXcf.ts` exports each to PNGs in `gimp/dist/`, which is gitignored: itself, and a thumbnail's
+  OpenGraph image and YouTube thumbnail (Parker, 2026-12-07). Its header gives the details. A page imports them by the
+  `@gimp/` alias in `tsconfig.json`, which `next dev`'s Turbopack and `next build`'s webpack resolve, from TypeScript
+  and from MDX alike (checked 2026-12-07).
+- `pnpm dev` runs `next dev` and the script's `--watch` side by side, as `dev:next` and `dev:gimp`, so that every file
+  is exported as it starts, and each again as GIMP saves it (Parker, 2026-12-07). It exports every file at the start,
+  rather than those newer than their PNGs, since a PNG's time can't tell that the export itself has changed. They run by pnpm's regex form of `run`,
+  `pnpm run "/^dev:/"`, which runs every script it matches at once, prefixes each line with its script's name, hands
+  each the arguments it's given, such as `--port`, and stops the rest when one fails (pnpm 12.23.0, checked
+  2026-12-07). `pnpm run a b` would hand `b` to `a` instead. So the watcher logs a file it can't export rather than
+  failing. `next dev` alone doesn't export.
+- GIMP draws them, since nothing in Node.js draws an XCF as GIMP does. The one maintained reader,
+  `@theprogrammingiantpanda/xcfreader` 1.1.0, drew `dl30rock.xcf`'s single opaque layer to the pixel, but not layers
+  that blend, measured against GIMP 3.2's own export (2026-12-07): two Normal layers at partial opacity left 86,500 of
+  240,000 pixels off by up to 44 of 255; ten blend modes, and a group with a layer mask, were off by up to 192, the mask ignored; and
+  a text layer's edges were off by up to 26. It reads XCF up to version 12, where GIMP 3.2 saved the blend modes'
+  test as version 23 and the text layer's as 19.
+- So a deployment has no `gimp/dist/`, since Vercel's build can't run GIMP: a page that imports from `@gimp/` builds
+  only where the script has run.
+
 ## Domains
 
 - The site is served at `regulad.net`. regulad/homelab's Cloudflare `redirect` Worker sends `www.regulad.net`,
@@ -645,14 +670,15 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
 
 ## Scripts
 
-- `scripts/` holds scripts that are run by hand, with no package script, and that neither the build nor CI runs. Three
-  are run by something else too: `checkPhotoStore.ts` by pre-commit, and `importPhotos.ts` and `altText.ts` by the
-  photo-paste extension. Each one's header says how to run it.
+- `scripts/` holds scripts that are run by hand, and that neither the build nor CI runs. Four are run by something
+  else too: `checkPhotoStore.ts` by pre-commit, `importPhotos.ts` and `altText.ts` by the photo-paste extension, and
+  `exportXcf.ts` by `pnpm dev`, the one with a package script (GIMP's files). Each one's header says how to run it.
   - `xpCursors.ts` is a generator, run once: it wrote `src/app/(play)/xpCursors.css`, which `.gitattributes` marks
     `linguist-generated`.
   - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).
   - `importPhotos.ts`, `filmAnnotate.ts` and `checkPhotoStore.ts` keep the photo store (above), and share
     `exiftool.ts`. `altText.ts` writes a photo's alt text (The photo-paste extension, above).
+  - `exportXcf.ts` exports GIMP's files (above).
   - Node.js runs them as TypeScript as they are, so their imports of `src/` end in `.ts`, which `tsconfig.json` allows
     (`allowImportingTsExtensions`), and reach only modules that import nothing Node.js can't load by itself, such as
     `src/lib/og/limits.ts`.

@@ -30,6 +30,10 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      // The PNGs scripts/exportXcf.ts exports from GIMP's files.
+      "@gimp/*": [
+        "./gimp/dist/*"
       ]
     },
     // As regulad/doppelganger's web app has it. It only sets what type-checking allows (noEmit):

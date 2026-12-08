@@ -52,3 +52,6 @@ next-env.d.ts
 
 # The search index, which the build writes as next build completes (src/lib/searchAdapter.ts)
 /public/pagefind/
+
+# The PNGs scripts/exportXcf.ts exports from GIMP's files, which pages import as @gimp/
+/gimp/dist/

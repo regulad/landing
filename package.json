@@ -5,7 +5,9 @@
   "private": true,
   "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "dev": "next dev",
+    "dev": "pnpm run \"/^dev:/\"",
+    "dev:next": "next dev",
+    "dev:gimp": "node scripts/exportXcf.ts --watch",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint --config .config/eslint.config.ts --max-warnings 0 src",
