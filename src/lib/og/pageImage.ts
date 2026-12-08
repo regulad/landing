@@ -41,7 +41,9 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 //   (https://github.com/kane50613/takumi/issues/2948), this patch can go.
 // - A closed <details> keeps only its <summary>, and a drop-down <select> only its selected <option>,
 //   which is what a browser draws of them. Takumi 2.22.1 draws every child of both, so /blog's still
-//   had its filter's box open over its first entry, and its sort's options side by side (2026-12-08).
+//   had its filter's box open over its first entry, and its sort's options side by side (2026-12-08;
+//   https://github.com/kane50613/takumi/issues/2958, https://github.com/kane50613/takumi/issues/2959).
+//   Once a Takumi release fixes one, its half of this patch can go.
 // - URLs become absolute, so Takumi fetches fonts and images from the page's own origin, and an
 //   image takes the candidate from its srcset that a browser would at the density it's drawn at,
 //   the smallest on a card (candidateFor).
