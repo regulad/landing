@@ -268,9 +268,9 @@ export function BlogTransition({ children }: Readonly<{ children: ReactNode }>) 
     // A navigation elsewhere while it's under way, such as Back, ends it.
     if (flight && pathname !== flight.from && pathname !== flight.to) setFlight(null);
 
-    useEffect(() => mosaic.claim(({ url, anchor }) => {
-        // A click on an entry's link, rather than Back or Forward.
-        const image = anchor && thumbnails.get(url.pathname);
+    useEffect(() => mosaic.claim(({ url, trigger }) => {
+        // A click on an entry's link, rather than a form's submission, or Back or Forward.
+        const image = trigger instanceof HTMLAnchorElement && thumbnails.get(url.pathname);
         if (!image) return false;
         // A click on an entry's link while one is under way is dropped, rather than starting it again.
         if (flying.current) return true;

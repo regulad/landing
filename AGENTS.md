@@ -143,12 +143,13 @@ from `master`. [README.md](README.md) covers running it.
 - Only a navigation that changes the play page's address, its path or its query, goes through it. A document's load or
   reload, an arrival through the clapboard, and the 404 (above) mount the play layout afresh and show the page at
   once, and a fragment link keeps the address. A visitor who prefers reduced motion gets every page at once.
-- Another transition can take a navigation from the mosaic, as the blog's does, and the swipe of `/blog`'s pager (both
-  below), by claiming it: a claimer that registers through `useMosaic` is asked about each click the mosaic would
-  hold, and navigates itself when it takes one, and about each Back or Forward to another address
-  (`MosaicNavigation`, whose `anchor` is null for those). The mosaic cancels and stops a claimed click as it does one
-  it holds, and shows the page a claimed navigation goes to whole. It asks no claimer about a click it wouldn't hold,
-  or about Back or Forward for a visitor who prefers reduced motion, who gets no claimer's transition either.
+- Another transition can take a navigation from the mosaic, as the blog's does, and `/blog`'s swipe and move (both
+  below), by claiming it: a claimer that registers through `useMosaic` is asked about each click or submission the
+  mosaic would hold, and navigates itself to its address when it takes one, and about each Back or Forward to another
+  address (`MosaicNavigation`, whose `trigger`, the link or the form, is null for those). The mosaic cancels and
+  stops a claimed click or submission as it does one it holds, and shows the page a claimed navigation goes to whole.
+  It asks no claimer about a click or a submission it wouldn't hold, or about Back or Forward for a visitor who
+  prefers reduced motion, who gets no claimer's transition either.
 - It hears Back and Forward through the Navigation API's `navigate` event, which comes before `popstate`. React
   renders a transition that a `popstate` listener starts as soon as the listener returns
   (`shouldAttemptEagerTransition`, `react-dom` 19.3.1). Next.js's listener, added before any of the page's, ran
@@ -365,12 +366,12 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   such as a sort there isn't or a tag no entry has, is left out, and a page past the last is the last. The controls,
   the filter's checkboxes in a `<details>` and then a dropdown for the sort, are a `<Form>` that goes to `/blog` with
   them as any of them changes, leaving out the page. The pager below, `« ‹ 1 2 › »`, is links. So each
-  view is an address. A change the controls make navigates as a play page does, through the mosaic, and one the
-  pager makes swipes (below). Both leave a default out of
+  view is an address. A change the controls make moves the entries into their places, and one the pager makes swipes
+  (both below). Both leave a default out of
   the query: the pager's links by `hrefOf`, and the form by deleting the default sort in its `formdata` event, which
-  Next.js's `<Form>` fires by building its URL from `new FormData(form)` (`form-shared.js`, Next.js 16.4.6). The
-  controls are uncontrolled, keyed by their values in the view: a value bound to the view would put the old one back
-  before the mosaic replays the submission. The pager's characters are guillemets, which Tinos has in the slice every
+  Next.js's `<Form>` fires by building its URL from `new FormData(form)` (`form-shared.js`, Next.js 16.4.6), as the
+  mosaic does to find a submission's address. The controls are uncontrolled, keyed by their values in the view: a
+  value bound to the view would put the old one back until the navigation commits. The pager's characters are guillemets, which Tinos has in the slice every
   page loads, where it has neither `⇤` nor `⏮` (Goals: Reproducibility). `/blog` is prerendered, so reading the query
   takes a Suspense boundary, whose fallback, the view without a query, is the page's HTML: without a script, the
   controls and the pager still go to their addresses, which show that view.
@@ -388,13 +389,39 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   does one that Back or Forward goes to from another page of the same view (Parker, 2026-12-08): it slides in beside
   the one it replaces, from the right for a later page and from the left for an earlier one, pushing it out, in
   `SWIPE_SECONDS` by `SWIPE_EASING`, which Parker tunes. The list's height goes from the old page's to the new one's
-  with it, moving the bar and the pager below. `BlogView` claims those navigations from the mosaic, and pushes the
-  pager's page without Next.js's scroll, as the pager's links themselves do. Each page is a pane on a track, at a
-  slot, and the list shows the track from its position, so a click during a swipe goes on from where the track is:
-  going back to the page it swiped from, it swipes back. The list clips the pages while more than one is on it, and
-  the ones it swiped from are `inert`, and go once it's still. Any other change of the view, such as the controls',
-  still goes through the mosaic, as does Back or Forward to another view. A visitor who prefers reduced motion, about
-  whose navigations the mosaic asks no claimer, sees each page at once.
+  with it, moving the bar and the pager below. `BlogView` claims those navigations from the mosaic. Each page is a
+  pane on a track, at a slot, and the list shows the track from its position, so a click during a swipe goes on from
+  where the track is: going back to the page it swiped from, it swipes back. The list clips the pages while more than
+  one is on it, and the ones it swiped from are `inert`, and go once it's still. Another view moves the entries
+  instead (below), and any other navigation to `/blog`, such as the play side's navigation's link, still goes through
+  the mosaic. A visitor who prefers reduced motion, about whose navigations the mosaic asks no claimer, sees each page
+  at once.
+- A view the controls go to, or that Back or Forward goes to from another view, moves the entries into their places,
+  rather than going through the mosaic (`BlogView`, Parker, 2026-12-08). The page shown stays, and an entry in both
+  views goes from its place to its new one. One that comes into the view fades in at its place, and one that leaves
+  it fades out at its own. It all takes `SWIPE_SECONDS` by `SWIPE_EASING`, while the list's height goes from the old
+  view's to the new one's, as in the swipe. A rule between entries goes by its place in the page, the first from
+  where the first was to where it is. The animations are framer-motion's (`PaneEntries`). `layout="position"`
+  measures an entry before and after the change, and moves it from one place to the other by a transform.
+  `AnimatePresence`'s `popLayout` takes one that leaves out of the flow, where it was, while it fades, so that the
+  rest go into their places as it does. The controls' move leaves the window where it is.
+- `BlogView` goes to a view it claims by the native `history.pushState`, which Next.js's router follows without asking
+  the server for the page ("Native History API" in Next.js's docs, whose example is a sort): `/blog` is prerendered,
+  the same for every query, which only the client reads. `router.push` asked the server for a query it hadn't
+  prefetched, such as a sort's, and the entries moved 164 ms after the change under `next dev` (2026-12-08). It pushes
+  the address it was asked about, the one the mosaic shows whole: a form's has its query in the form's order, and
+  pushed in `hrefOf`'s, it was another address to the mosaic, which drew its blocks over the move (2026-12-08).
+- A view shown at once, as through the mosaic or for a visitor who prefers reduced motion, has its entries there at
+  once. An entry is measured when its pane's `moves` changes (`layoutDependency`), so a swipe, which moves the pane,
+  doesn't move them. One that comes into the view isn't faded in, and the rest take no time (`AT_ONCE`):
+  framer-motion measures every element of its tree once one changes, as one that leaves does, and moved them all for
+  a visitor who prefers reduced motion though their `moves` hadn't changed (2026-12-08). One that leaves is
+  transparent at framer-motion's next frame, before it's painted, by its exit variant (`gone`), which
+  `AnimatePresence`'s `custom` tells whether the view moved.
+- Measured in Chrome 158 under `next dev` (2026-12-08): a change of sort moved up to 8 entries and rules; the layout a
+  series of moves left was a fresh load's of its address, every entry and rule where it was and as tall; and a move's
+  frames took a median of 5.6 ms at 180 Hz, but for the commit's, about 22 ms, React's render under `next dev`, as in
+  the swipe.
 - The pager's swipe takes the window up with it, to the list's top, where the bar above the entries is a rule's
   margin below the window's top, if the window is below that (Parker, 2026-12-08): from the bottom of `/blog`'s
   first page, 1,221 px down in a window 420 by 560, to 127, while the list went from 1,188 px tall to 175 (Chrome

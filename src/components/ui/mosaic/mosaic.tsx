@@ -20,10 +20,11 @@ import { OMIT_ATTRIBUTE } from "@/lib/og/markers";
 // motion gets every page at once.
 //
 // A transition of its own can take a navigation from the mosaic, as the blog's does
-// (src/components/ui/blogTransition/), and /blog's pager (src/components/ui/blogBrowser/blogList.tsx),
-// by claiming it (useMosaic): the mosaic asks each claimer about a click before holding it, and about
-// Back or Forward before its page renders, and the page a claimed navigation goes to is shown whole,
-// without the blocks. A claimed click is stopped as a held one is, and its claimer navigates.
+// (src/components/ui/blogTransition/), and /blog's list (src/components/ui/blogBrowser/blogList.tsx),
+// by claiming it (useMosaic): the mosaic asks each claimer about a click or a submission before
+// holding it, and about Back or Forward before its page renders, and the page a claimed navigation
+// goes to is shown whole, without the blocks. A claimed click or submission is stopped as a held one
+// is, and its claimer navigates.
 //
 // The page is drawn through an SVG filter per block size (`filter: url()`), and each frame switches
 // it to the one for its level: changing one filter's attributes each frame took 11 ms. AGENTS.md
@@ -65,23 +66,24 @@ function draw(element: HTMLElement, level: number) {
 }
 
 /**
- * A navigation to another play page, at `url`, that the mosaic would draw: a click on `anchor`, a
- * link that it would hold, or, where `anchor` is null, a traversal of the session's history, Back or
- * Forward, which has already changed the address.
+ * A navigation to another play page, at `url`, that the mosaic would draw, by what started it,
+ * `trigger`: a click on a link or a form's submission, which it would hold, or, where it's null, a
+ * traversal of the session's history, Back or Forward, whose page is about to render.
  */
 export interface MosaicNavigation {
     url: URL;
-    anchor: HTMLAnchorElement | null;
+    trigger: HTMLAnchorElement | HTMLFormElement | null;
 }
 
 /**
  * A transition of its own that may take a navigation from the mosaic, which it returns whether it
- * takes. It navigates to a link it takes itself, and shows the page either goes to.
+ * takes. It navigates itself to the address of a link or a form it takes, and shows the page any
+ * navigation it takes goes to.
  */
 export type MosaicClaimer = (navigation: MosaicNavigation) => boolean;
 
 export interface MosaicClaims {
-    /** Asks `claimer` about each click the mosaic would hold, until the function it returns is called. */
+    /** Asks `claimer` about each navigation the mosaic would draw, until the function it returns is called. */
     claim(claimer: MosaicClaimer): () => void;
 }
 
@@ -263,7 +265,7 @@ function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElem
             if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
             const url = new URL(anchor.href);
             if (url.origin !== document.location.origin || addressOf(url) === here()) return;
-            if (claimed({ url, anchor })) {
+            if (claimed({ url, trigger: anchor })) {
                 // Stopped as a held click is, but its claimer navigates.
                 event.preventDefault();
                 event.stopPropagation();
@@ -283,7 +285,7 @@ function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElem
             if (event.navigationType !== "traverse" || !event.destination.sameDocument || reducedMotion()) return;
             const url = new URL(event.destination.url);
             if (addressOf(url) === here()) return;
-            claimed({ url, anchor: null });
+            claimed({ url, trigger: null });
         };
         const submit = (event: SubmitEvent) => {
             const form = event.target;
@@ -294,6 +296,12 @@ function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElem
                 if (typeof value === "string") url.searchParams.append(name, value);
             }
             if (url.origin !== document.location.origin || addressOf(url) === here()) return;
+            if (claimed({ url, trigger: form })) {
+                // Stopped as a held submission is, but its claimer navigates.
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+            }
             const submitter = event.submitter;
             hold(event, () => form.requestSubmit(submitter));
         };
