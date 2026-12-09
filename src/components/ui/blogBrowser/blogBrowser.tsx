@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { tags } from "@/constants";
 import { BlogThumbnail } from "@/components/ui/blogTransition/blogTransition";
+import { MORPH_SCOPE, morphPart } from "@/components/ui/blogTransition/morph";
 import { ContentDetails } from "@/components/ui/contentDetails/contentDetails";
 import { BLOG_PATH, blogEntries, parseDay } from "@/lib/content";
 import { COLOR_SCHEMES } from "@/lib/og/colorScheme";
@@ -63,11 +64,13 @@ export async function BlogBrowser({ heading }: Readonly<{ heading: ReactNode }>)
                         written: parseDay(entry["written-date"])?.getTime() ?? null,
                         tags: entry.tags ?? [],
                         entry: (
-                            // classic.css makes an <article> a block, so the row is inside it.
-                            <article>
+                            // classic.css makes an <article> a block, so the row is inside it. An entry with a thumbnail of
+                            // its own is the scope of its details in the blog's morph (morph.ts), which a link to it goes
+                            // through rather than the zoom, since the thumbnail isn't a still of its page.
+                            <article {...(entry.opengraphThumbnail && MORPH_SCOPE)}>
                                 <div className="flex items-start gap-4">
                                     <div className="min-w-0 flex-1">
-                                        <h2>
+                                        <h2 {...morphPart("title")}>
                                             <Link href={entry.href}>{entry.title}</Link>
                                         </h2>
                                         <ContentDetails metadata={entry} />
@@ -83,8 +86,9 @@ export async function BlogBrowser({ heading }: Readonly<{ heading: ReactNode }>)
                                         {/* The still as it's drawn, unoptimized: next/image's optimizer fetches a local image
                                             through a request with no headers (image-optimizer.js, Next.js 16.4.6), without the
                                             Host that /og/ draws the page from (requestOrigin, src/lib/og/pageImage.ts). A
-                                            thumbnail of its own is drawn the same way. A link to the entry grows it into the
-                                            entry's page while it's in view (blogTransition.tsx). */}
+                                            thumbnail of its own is drawn the same way. A link to the entry grows a still into
+                                            the entry's page while it's in view (blogTransition.tsx), and morphs a thumbnail of
+                                            its own into the page's title background (morph.ts). */}
                                         <BlogThumbnail
                                             href={entry.href}
                                             sources={sources}

@@ -207,14 +207,13 @@ from `master`. [README.md](README.md) covers running it.
 
 - A click on a link from `/blog` to one of its entries, while the entry's thumbnail is in the window, even in part,
   goes through the blog's transition rather than the mosaic (`src/components/ui/blogTransition/`, whose header gives the
-  details; Parker, 2026-12-07). The thumbnail grows to the window's size, stretched to the window's shape, while the
-  entry's page loads. Once the page commits, it fades in over the thumbnail, where the thumbnail is, and grows on from
-  there, however far that was; a page that commits after the growth's end fades in at the window's size.
-  `FADE_IN_SECONDS`, `FADE_BLUR_PIXELS`, `GROW_SECONDS` and `GROW_EASING`, which Parker tunes, are the fade's length
-  and blur, and the growth's length and easing.
-- What tells the page from the thumbnail is made to agree, or hidden (Parker, 2026-12-07), where the thumbnail is a
-  still of the page. A thumbnail of the entry's own (`opengraphThumbnail`, Content) isn't, and the fade alone hides
-  the swap from it:
+  details; Parker, 2026-12-07): the zoom, for a thumbnail that's a still of the page, and the morph (below) for a
+  thumbnail of the entry's own (`opengraphThumbnail`, Content). In the zoom, the thumbnail grows to the window's size,
+  stretched to the window's shape, while the entry's page loads. Once the page commits, it fades in over the thumbnail,
+  where the thumbnail is, and grows on from there, however far that was; a page that commits after the growth's end
+  fades in at the window's size. `FADE_IN_SECONDS`, `FADE_BLUR_PIXELS`, `GROW_SECONDS` and `GROW_EASING`, which Parker
+  tunes, are the fade's length and blur, and the growth's length and easing.
+- What tells the page from the thumbnail, a still of it, is made to agree, or hidden (Parker, 2026-12-07):
   - Layout: the page is laid out in a viewport that's its OpenGraph still's when it takes over, 800 by 420 CSS pixels
     (`OG_VIEWPORT` in `src/lib/og/viewport.ts`), which is how the thumbnail shows it, and grows to the window's by the
     growth's end, from however far the growth had come (`--blog-swap`). It grew with the whole growth at first, from
@@ -268,6 +267,31 @@ from `master`. [README.md](README.md) covers running it.
   runs them once it's grown. The arrival's work is in a layout effect for that reason.
 - In a browser without view transitions, their types, or `document.activeViewTransition`, the page shows at once as it
   commits.
+- An entry with a thumbnail of its own morphs into its page instead (`morph.ts`, Parker, 2026-12-08): the zoom grew a
+  thumbnail that isn't a still of the page into the page, which didn't work. It's a view transition of elements named
+  the same before and after, which the browser moves and resizes from one box to the other. The entry's title, its tags,
+  the `deadlock` pill on its own, its days, and its thumbnail go into the metadata block's title, tags, pill, days, and
+  title background (Content). They take `MORPH_SECONDS` by `MORPH_EASING`, which Parker tunes, while the rest of
+  `/blog` cross-fades with the rest of the page. A part of text is drawn at its own size, scaled by the ratio of its
+  font sizes, as the title grows from its `<h2>` on `/blog` to the page's `<h1>`, and fades with `FADE_BLUR_PIXELS` of
+  blur. The thumbnail is drawn at its box's width, from its top, and clipped to the box as it takes the title
+  background's shape. An entry with a thumbnail and no title background fades its thumbnail out with `/blog`. Back,
+  like every other way to `/blog`, goes through the mosaic (Parker, 2026-12-08).
+- Its parts are marked with attributes (`morphPart`), in a scope (`MORPH_SCOPE`): on `/blog`, the `<article>` of an
+  entry that morphs, which is how the claim tells the morph from the zoom, and on its page, the metadata block. They're
+  named only for the view transition: the entry's as the click is taken, and the page's in `MorphArrival`'s layout
+  effect as the page commits, which gives `<html>` `root` too, as the zoom's arrival does. A `<ViewTransition>` around
+  each would name them, but React starts a view transition for each one a commit mounts, whatever its class (above).
+  Every navigation to `/blog` or a content page, and every swipe of its pager, would have started one. The title
+  background's fade is a mask on the box it's clipped to, which starts where it does, since a snapshot takes an
+  element's own mask and none of an ancestor's. A browser without `document.activeViewTransition` goes through the
+  mosaic, since it couldn't tell the morph's view transition, which would leave the entry's parts fading out over the
+  page.
+- Measured in headless Chrome 158 under `next dev`, slowed tenfold (2026-12-08): at 1,100 and 560 px wide, the title,
+  tags, pill, day and thumbnail each paired, the root cross-faded, every name was gone once it finished, and Back went
+  through the mosaic without a view transition. `lipsum`, a still, zoomed as before. The metadata block, with its
+  title background's box moved, drew the same as before to the pixel at both widths, but for the pill's groove, and
+  its OpenGraph stills the same to the byte.
 
 ## The 404 page
 

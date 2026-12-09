@@ -18,6 +18,7 @@ import {
 import { createPortal } from "react-dom";
 import { OG_VIEWPORT } from "@/lib/og/viewport";
 import { useMosaic } from "../mosaic/mosaic";
+import { BLOG_MORPH_TYPE, MORPH_SCOPE_SELECTOR, morphName, morphPart, nameParts, type NamedParts, TEXT_PARTS } from "./morph";
 import { StillPlaceholder } from "./thumbnailPlaceholder";
 
 // The blog's transition (Parker, 2026-12-07). A click on a link from /blog to one of its entries,
@@ -59,6 +60,10 @@ import { StillPlaceholder } from "./thumbnailPlaceholder";
 // (commitAfterMutationEffectsOnFiber, react-dom 19.3.1). Arrival gives it `root`, which the UA's
 // stylesheet gives it anyway, in its layout effect, which React runs in the view transition's update
 // before that check, and takes it away once the view transition is finished.
+//
+// An entry with a thumbnail of its own, which isn't a still of its page, morphs into its page
+// instead (morph.ts, Parker, 2026-12-08), in a view transition that MorphArrival has React start in
+// the same way.
 
 /** The type the blog's navigation carries (Next.js's transitionTypes), by which its view transition is told. */
 export const BLOG_TRANSITION_TYPE = "blog";
@@ -79,7 +84,8 @@ const FADE_IN_SECONDS = 0.15;
 
 /**
  * How blurred the thumbnail is at the fade's end, and the page at its start, in CSS pixels of the
- * window, a Gaussian's standard deviation, as blur() takes it. Parker tunes it.
+ * window, a Gaussian's standard deviation, as blur() takes it, and each of the morph's parts of text
+ * as it fades. Parker tunes it.
  */
 const FADE_BLUR_PIXELS = 3;
 
@@ -191,8 +197,70 @@ ${during}::view-transition-old(${THUMBNAIL_NAME}) {
 }
 `;
 
-/** A blog transition under way, from the click until the entry's page has grown to the window's size. */
-interface Flight {
+/** How long the blog's morph takes, in seconds. Parker tunes it. */
+const MORPH_SECONDS = 0.5;
+
+/** How the blog's morph eases. Parker tunes it. */
+const MORPH_EASING = "ease-in-out";
+
+const MORPH_TIMING: KeyframeAnimationOptions = { duration: MORPH_SECONDS * 1000, easing: MORPH_EASING, fill: "both" };
+
+const morphing = `:root:active-view-transition-type(${BLOG_MORPH_TYPE})`;
+
+/**
+ * Selects the pseudo-element `pseudo` of each part of text: for `old`, ::view-transition-old(blog-morph-title), and so
+ * on.
+ */
+const ofText = (pseudo: string) => TEXT_PARTS.map((part) => `${morphing}::view-transition-${pseudo}(${morphName(part)})`).join(",\n");
+
+// Every part, the root among them, takes MORPH_SECONDS by MORPH_EASING. A part of text's snapshots are drawn at their
+// own size, from the top left of its box, rather than stretched to the box, which is a block as wide as its column on
+// /blog and as the measure on the page, and MorphArrival scales them by the ratio of their font sizes. They cross-fade
+// in a pair that's blended as the UA's cross-fade is, and blur as they go, as the zoom's fade does. The picture, a
+// thumbnail on /blog and a title background on the page, is drawn at its box's width and from its top, as the UA draws
+// it, and clipped to the box as the box takes the title background's shape, so that a thumbnail of the same picture
+// lines up with it.
+const MORPH_STYLE = `
+@keyframes blog-morph-out {
+  to { opacity: 0; filter: blur(${FADE_BLUR_PIXELS}px); }
+}
+@keyframes blog-morph-in {
+  from { opacity: 0; filter: blur(${FADE_BLUR_PIXELS}px); }
+}
+${morphing}::view-transition-group(*),
+${morphing}::view-transition-image-pair(*),
+${morphing}::view-transition-old(*),
+${morphing}::view-transition-new(*) {
+  animation-duration: ${MORPH_SECONDS}s;
+  animation-timing-function: ${MORPH_EASING};
+}
+${ofText("image-pair")} {
+  isolation: isolate;
+}
+${ofText("old")},
+${ofText("new")} {
+  inline-size: auto;
+  block-size: auto;
+  transform-origin: 0 0;
+  mix-blend-mode: plus-lighter;
+}
+${ofText("old")} {
+  animation-name: blog-morph-out;
+}
+${ofText("new")} {
+  animation-name: blog-morph-in;
+}
+${morphing}::view-transition-group(${morphName("picture")}) {
+  overflow: clip;
+}
+`;
+
+/** A blog transition under way, from the click until the entry's page has taken over. */
+type Flight = ZoomFlight | MorphFlight;
+
+/** The zoom, from the click until the entry's page has grown to the window's size. */
+interface ZoomFlight {
+    kind: "zoom";
     /** The path it leaves, /blog's. */
     from: string;
     /** The path of the entry's page, which it goes to. */
@@ -203,6 +271,19 @@ interface Flight {
     rect: DOMRectReadOnly;
     /** The body the growing thumbnail is put in. */
     body: HTMLElement;
+}
+
+/** The morph (morph.ts), from the click until the entry's page has taken over. */
+interface MorphFlight {
+    kind: "morph";
+    /** The path it leaves, /blog's. */
+    from: string;
+    /** The path of the entry's page, which it goes to. */
+    to: string;
+    /** The parts of the entry's details on /blog, named from the click. */
+    parts: NamedParts;
+    /** The document it's in. */
+    document: Document;
 }
 
 /** The growth the thumbnail goes through, which the page follows. */
@@ -268,6 +349,11 @@ export function BlogTransition({ children }: Readonly<{ children: ReactNode }>) 
     // A navigation elsewhere while it's under way, such as Back, ends it.
     if (flight && pathname !== flight.from && pathname !== flight.to) setFlight(null);
 
+    // The names of the entry's parts in a morph go once it's over, or once a navigation elsewhere ends it.
+    useEffect(() => {
+        if (flight?.kind === "morph") return flight.parts.restore;
+    }, [flight]);
+
     useEffect(() => mosaic.claim(({ url, trigger }) => {
         // A click on an entry's link, rather than a form's submission, or Back or Forward.
         const image = trigger instanceof HTMLAnchorElement && thumbnails.get(url.pathname);
@@ -278,10 +364,22 @@ export function BlogTransition({ children }: Readonly<{ children: ReactNode }>) 
         const rect = image.getBoundingClientRect();
         const { clientWidth, clientHeight } = document.documentElement;
         if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= clientHeight || rect.left >= clientWidth) return false;
+        const from = document.location.pathname;
+        const href = url.pathname + url.search + url.hash;
+        // An entry whose details are a scope of the morph's, one with a thumbnail of its own (BlogBrowser), morphs.
+        const scope = image.closest(MORPH_SCOPE_SELECTOR);
+        if (scope) {
+            // A browser that can't tell the morph's view transition from another (MorphArrival) goes through the mosaic,
+            // rather than leaving the entry's named parts to fade out over its page.
+            if (!("activeViewTransition" in document)) return false;
+            setFlight({ kind: "morph", from, to: url.pathname, parts: nameParts(scope), document });
+            router.push(href, { transitionTypes: [BLOG_MORPH_TYPE] });
+            return true;
+        }
         // The source it's drawn from, or, while it's still loading, the one it's loading.
         const src = image.currentSrc || image.src;
-        setFlight({ from: document.location.pathname, to: url.pathname, src, rect, body: document.body });
-        router.push(url.pathname + url.search + url.hash, { transitionTypes: [BLOG_TRANSITION_TYPE] });
+        setFlight({ kind: "zoom", from, to: url.pathname, src, rect, body: document.body });
+        router.push(href, { transitionTypes: [BLOG_TRANSITION_TYPE] });
         return true;
     }), [mosaic, thumbnails, router]);
 
@@ -289,13 +387,15 @@ export function BlogTransition({ children }: Readonly<{ children: ReactNode }>) 
     return (
         <BlogTransitionContext value={registry}>
             <style href="blog-transition" precedence="default">
-                {VIEW_TRANSITION_STYLE}
+                {VIEW_TRANSITION_STYLE + MORPH_STYLE}
             </style>
             {children}
-            {flight && !arrived && createPortal(<GrowingThumbnail flight={flight} growthRef={growth} />, flight.body)}
+            {flight?.kind === "zoom" && !arrived && createPortal(<GrowingThumbnail flight={flight} growthRef={growth} />, flight.body)}
             {flight && arrived && (
                 <ViewTransition default="none">
-                    <Arrival growthRef={growth} onLanded={land} />
+                    {flight.kind === "zoom"
+                        ? <Arrival growthRef={growth} onLanded={land} />
+                        : <MorphArrival flight={flight} onLanded={land} />}
                 </ViewTransition>
             )}
         </BlogTransitionContext>
@@ -303,7 +403,7 @@ export function BlogTransition({ children }: Readonly<{ children: ReactNode }>) 
 }
 
 /** The thumbnail, growing from its place to the window's size, while the entry's page loads. */
-function GrowingThumbnail({ flight, growthRef }: Readonly<{ flight: Flight, growthRef: RefObject<Growth | null> }>) {
+function GrowingThumbnail({ flight, growthRef }: Readonly<{ flight: ZoomFlight, growthRef: RefObject<Growth | null> }>) {
     const box = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
         const element = box.current;
@@ -415,6 +515,60 @@ function Arrival({ growthRef, onLanded }: Readonly<{ growthRef: RefObject<Growth
     return null;
 }
 
+/**
+ * The entry's page taking /blog's place as it commits, in the view transition React starts for the <ViewTransition>
+ * this enters in: the page's parts are named as the entry's are, so that each of the entry's moves into its own, and
+ * those of text grow or shrink by the ratio of their font sizes, as the title does from an <h2>'s to an <h1>'s. Without
+ * one, as in a browser without view transitions or their types, the page shows at once.
+ */
+function MorphArrival({ flight, onLanded }: Readonly<{ flight: MorphFlight, onLanded: () => void }>) {
+    useLayoutEffect(() => {
+        const { document, parts: entry } = flight;
+        const transition = document.activeViewTransition;
+        if (!transition?.types?.has(BLOG_MORPH_TYPE)) {
+            onLanded();
+            return;
+        }
+        const root = document.documentElement;
+        const name = root.style.viewTransitionName;
+        // Keeps React from cancelling the root's snapshot (above), in which the rest of /blog fades out and the rest of
+        // the page fades in.
+        root.style.setProperty("view-transition-name", "root");
+        const scope = document.querySelector(MORPH_SCOPE_SELECTOR);
+        const page = scope && nameParts(scope);
+        const animations: Animation[] = [];
+        let current = true;
+        transition.ready.then(() => {
+            if (!current || !page) return;
+            for (const part of TEXT_PARTS) {
+                const ratio = (page.fontSizes.get(part) ?? Number.NaN) / (entry.fontSizes.get(part) ?? Number.NaN);
+                if (!(ratio > 0) || ratio === 1 || !Number.isFinite(ratio)) continue;
+                const on = (side: "old" | "new") => ({ ...MORPH_TIMING, pseudoElement: `::view-transition-${side}(${morphName(part)})` });
+                animations.push(
+                    root.animate([{ transform: "none" }, { transform: `scale(${ratio})` }], on("old")),
+                    root.animate([{ transform: `scale(${1 / ratio})` }, { transform: "none" }], on("new")),
+                );
+            }
+        }, () => {});
+        const restore = () => {
+            for (const animation of animations.splice(0)) animation.cancel();
+            page?.restore();
+            root.style.setProperty("view-transition-name", name);
+        };
+        const finish = () => {
+            if (!current) return;
+            restore();
+            onLanded();
+        };
+        transition.finished.then(finish, finish);
+        return () => {
+            current = false;
+            restore();
+        };
+    }, [flight, onLanded]);
+    return null;
+}
+
 /** One of a BlogThumbnail's <source>s: the image at `srcSet` for a browser that `media` matches. */
 export interface ThumbnailSource {
     media: string;
@@ -426,7 +580,8 @@ const PLACEHOLDER_STYLE = ["backgroundImage", "backgroundSize", "backgroundPosit
 
 /**
  * A blog entry's thumbnail on /blog (BlogBrowser), which a link to the entry's page, at the path
- * `href`, grows from while it's in the window. It's a <picture>, whose `sources` the browser
+ * `href`, grows from while it's in the window, or which morphs into the page's title background, for
+ * an entry that morphs (morph.ts). It's a <picture>, whose `sources` the browser
  * chooses from by their media, and whose <img> takes next/image's props, as the "Art direction" of
  * next/image's docs has it (getImageProps), the image for a browser no source matches. The growth
  * takes the one the browser chose, the <img>'s currentSrc.
@@ -456,7 +611,7 @@ export function BlogThumbnail({ href, sources, alt, blurDataURL, ...props }: Rea
     return (
         <div className="relative">
             {!loaded && blurDataURL === undefined && <StillPlaceholder />}
-            <picture className="relative block">
+            <picture className="relative block" {...morphPart("picture")}>
                 {sources.map(({ media, srcSet }) => <source key={media} media={media} srcSet={srcSet} />)}
                 <img ref={image} {...imageProps} style={imageStyle} alt={alt} onLoad={() => setLoaded(true)} />
             </picture>

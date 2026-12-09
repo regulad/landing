@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import { Fragment } from "react";
+import { morphPart } from "@/components/ui/blogTransition/morph";
 import type { Tag } from "@/constants";
 import { parseDay, type ContentMetadata } from "@/lib/content";
 import styles from "./contentDetails.module.css";
@@ -29,16 +30,17 @@ const PILL_TAG: Tag = "deadlock";
  * A page's tags, in a paragraph, each an element of its own, between middle dots that its
  * stylesheet draws; nothing if it has none. PILL_TAG, if it's one of them, goes first, as a pill
  * on the page's deadlockPillColor, in its deadlockPillStroke. The spaces between them, which a
- * flex container doesn't draw, keep them words apart for Pagefind and a copy of the text.
+ * flex container doesn't draw, keep them words apart for Pagefind and a copy of the text. In the
+ * blog's morph (morph.ts), the pill is a part of its own, so it keeps its shape as it moves.
  */
 export function ContentTags({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
     if (!metadata.tags?.length) return null;
     const pill = metadata.tags.includes(PILL_TAG);
     const { deadlockPillColor: backgroundColor, deadlockPillStroke: color } = metadata;
     return (
-        <p className={styles.tags}>
+        <p className={styles.tags} {...morphPart("tags")}>
             {pill && (
-                <span className={styles.pillRoom}>
+                <span className={styles.pillRoom} {...morphPart("pill")}>
                     <span className={clsx("immune", styles.pill)} style={{ backgroundColor, color }}>{PILL_TAG}</span>
                 </span>
             )}
@@ -58,8 +60,8 @@ export function ContentDays({ metadata }: Readonly<{ metadata: ContentMetadata }
     const updated = metadata["updated-date"];
     return (
         <>
-            {written != null && <h5>Written: <Day date={written} /></h5>}
-            {updated != null && <h6>Updated: <Day date={updated} /></h6>}
+            {written != null && <h5 {...morphPart("written")}>Written: <Day date={written} /></h5>}
+            {updated != null && <h6 {...morphPart("updated")}>Updated: <Day date={updated} /></h6>}
         </>
     );
 }

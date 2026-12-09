@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
+import { MORPH_SCOPE, morphPart } from "@/components/ui/blogTransition/morph";
 import { ContentDays, ContentTags } from "@/components/ui/contentDetails/contentDetails";
 import { COLUMN_WIDTH } from "@/lib/column";
 import type { ContentMetadata } from "@/lib/content";
@@ -52,8 +53,20 @@ const MEASURE = "70ch";
 /** A share of the block's width as a CSS percentage. */
 const percent = (share: number) => `${share * 100}%`;
 
-/** The fade, on a box as wide as the block. */
-const FADE: CSSProperties = { maskImage: `linear-gradient(to right, transparent ${percent(FADE_FROM)}, black ${percent(FADE_TO)})` };
+/**
+ * A share of the block's width as a share of the image's, which is drawn from BACKGROUND_START to the block's right
+ * edge.
+ */
+const ofImage = (share: number) => (share - BACKGROUND_START) / (1 - BACKGROUND_START);
+
+/**
+ * The fade, on the box the image is clipped to, which is as wide as the image and starts where it does, rather than on
+ * a box as wide as the block: the blog's morph takes a snapshot of the box, which has the box's own mask and clip but
+ * none of an ancestor's (CSS View Transitions 1, "Capture rendering characteristics").
+ */
+const FADE: CSSProperties = {
+    maskImage: `linear-gradient(to right, transparent ${percent(ofImage(FADE_FROM))}, black ${percent(ofImage(FADE_TO))})`,
+};
 
 /**
  * Where the title background starts to fade out toward its bottom, as a share of its own height from its top: it's
@@ -79,13 +92,23 @@ const DRAWN_WIDTH = Math.round((1 - BACKGROUND_START) * COLUMN_WIDTH);
 /** The window's width that the title background takes at most, in `vw`: its share of a column as wide as the window. */
 const DRAWN_VW = (1 - BACKGROUND_START) * 100;
 
+/**
+ * A content page's metadata block, the scope of its details in the blog's morph (morph.ts), whose title, tags, days and
+ * title background a /blog entry's morph into.
+ */
 export function MetadataBlock({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
     const background = metadata.titleBackground;
     const width = background && Math.min(background.width, DRAWN_WIDTH);
     return (
-        <div className="relative isolate flow-root -my-(--classic-rule-margin)" style={background && OUTLINE}>
+        <div className="relative isolate flow-root -my-(--classic-rule-margin)" style={background && OUTLINE} {...MORPH_SCOPE}>
             {background && width && (
-                <div className="absolute inset-0 -z-1 overflow-hidden" style={FADE}>
+                // The box the image is clipped to, from BACKGROUND_START to the block's right edge, and from its top to
+                // its bottom, which an entry's thumbnail on /blog morphs into.
+                <div
+                    className="absolute inset-y-0 right-0 -z-1 overflow-hidden"
+                    style={{ left: percent(BACKGROUND_START), ...FADE }}
+                    {...morphPart("picture")}
+                >
                     {/* Decorative, so its alt is empty. Above the fold, so it's fetched at once, and first. Its width and
                         height attributes are the size it's drawn at, at most, and its `sizes` that width, which the
                         column's, and so its own, never exceed, for the browser to choose from next/image's widths. */}
@@ -98,14 +121,14 @@ export function MetadataBlock({ metadata }: Readonly<{ metadata: ContentMetadata
                         loading="eager"
                         fetchPriority="high"
                         placeholder={background.blurDataURL ? "blur" : "empty"}
-                        className="block h-auto"
-                        style={{ marginLeft: percent(BACKGROUND_START), width: percent(1 - BACKGROUND_START), ...BOTTOM_FADE }}
+                        className="block h-auto w-full"
+                        style={BOTTOM_FADE}
                     />
                 </div>
             )}
             {/* At most MEASURE wide, and at the block's left. */}
             <div style={{ maxWidth: MEASURE }}>
-                <h1>{metadata.title}</h1>
+                <h1 {...morphPart("title")}>{metadata.title}</h1>
                 <ContentTags metadata={metadata} />
             </div>
             <ContentDays metadata={metadata} />
