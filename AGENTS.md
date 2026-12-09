@@ -147,6 +147,28 @@ from `master`. [README.md](README.md) covers running it.
   starts the bar inside the navigation's React transition. Other links don't show it.
 - A prefetched page commits in the same render as the click, so the bar paints only when something is loading.
 
+## The play side's logo
+
+- The logo in the play side's header spins around its vertical axis when the pointer crosses it fast enough, and
+  slows under drag (`LogoSpin`, `src/components/ui/logo/logoSpin.tsx`, whose header gives the details; Parker,
+  2026-12-08). Once it has been still for `STILL_MS`, 2,200 ms, it turns back to face the page by the shorter way. A
+  pass takes the spin to the pointer's speed, never more, as a finger brushing a spinner does: a slower pass the same
+  way leaves it, and one the other way reverses it. The drag is framer-motion's `inertia`, which the loading bar
+  brings in. `MIN_SPEED`, `DEGREES_PER_PIXEL`, `DRAG_SECONDS`, `RETURN_SECONDS`, `RETURN_EASING` and `PERSPECTIVE` are
+  Parker's to tune. `Logo`'s `spins` asks for it, which only the play layout passes, so the work side's logo never
+  spins. Neither does a touch, which has no hover, nor anything for a visitor who prefers reduced motion.
+- `framer-motion` 14.14.0 skips an animation to the value a motion value is already at, whatever its `velocity`,
+  unless its `type` is `"spring"` (`canAnimate`, in `motion-dom`'s `can-animate.mjs`). So the spin's target is the angle the drag
+  stops it at, which `inertia` works out for itself and ignores. Passing the `inertia` generator as the `type` instead
+  doesn't help: `isGenerator` takes only a generator with `applyToOptions`, which only `spring` has.
+- The logo's box takes the pointer's events, and a span inside it turns, since a turned box is hit only where it's
+  drawn, and edge on, that's almost nowhere. At rest, the span's transform is `none`, and `/play`'s OpenGraph stills
+  were the same to the byte as before it, in both schemes (2026-12-08).
+- Measured under `next dev` with dispatched pointer events (2026-12-08): in Chrome 158, a pass at 1,353 px/s spun it
+  to 537 degrees, where it rested about 3.5 s after the pass, and 2.2 s later it turned back to 360 degrees, and its
+  transform to `none`. Firefox 160.0.1 decayed the same way. Safari's engine is unverified, since Safari can't run on
+  Parker's machine.
+
 ## The play side's mosaic
 
 - A navigation from one play page to another goes through a mosaic, as a Super Nintendo game's does between scenes

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cn } from "@/lib/utils";
 import styles from "./logo.module.css";
+import { LogoSpin } from "./logoSpin";
 
 // Parker's mark: regulad/brand's Logo Vector, from the submodule. Its markup goes into the page
 // rather than an <img>, so that its stroke can be drawn in the colour of the text around it
@@ -42,9 +43,14 @@ const STROKE_MULTIPLIER = 2.3;
 /**
  * The logo, `height` em tall with its stroke, and as wide as its proportions, slightly wider than
  * tall, make that. `stemWidth`, in em, is the stem width of the text beside it, which its stroke
- * never exceeds on screen.
+ * never exceeds on screen. With `spins`, the pointer spins it (logoSpin.tsx).
  */
-export function Logo({ className, height, stemWidth }: Readonly<{ className?: string; height: number; stemWidth: number }>) {
+export function Logo({
+    className,
+    height,
+    stemWidth,
+    spins = false,
+}: Readonly<{ className?: string; height: number; stemWidth: number; spins?: boolean }>) {
     // The path's height, without the export's stroke, which the viewBox adds back at the stroke
     // drawn.
     const pathHeight = VIEW_HEIGHT - EXPORT_STROKE;
@@ -64,12 +70,16 @@ export function Logo({ className, height, stemWidth }: Readonly<{ className?: st
         .replace(/\sstroke="[^"]*"/g, ' stroke="currentColor"')
         .replace(/\sstroke-width="[^"]*"/g, ` stroke-width="${stroke}"`);
 
+    // Its size comes from `height` and its proportions, so a flex row never squeezes it.
+    const box = {
+        className: cn("inline-block shrink-0", styles.logo, className),
+        style: { height: `${height}em`, aspectRatio: (VIEW_WIDTH + 2 * grow) / viewHeight },
+    };
+    if (spins) return <LogoSpin {...box} height={height} markup={markup} />;
     return (
         <span
             aria-hidden="true"
-            // Its size comes from `height` and its proportions, so a flex row never squeezes it.
-            className={cn("inline-block shrink-0", styles.logo, className)}
-            style={{ height: `${height}em`, aspectRatio: (VIEW_WIDTH + 2 * grow) / viewHeight }}
+            {...box}
             // The SVG from Parker's own repository, with its viewBox grown for the stroke and its
             // stroke drawn in the text's colour, at `stroke`.
             dangerouslySetInnerHTML={{ __html: markup }}

@@ -48,8 +48,9 @@ export default async function Layout({children, footer}: Readonly<{ children: Re
                                         <Link href="/play">
                                             {/* Its centre on the text's, measured against Tinos at this size to within
                                                 half a pixel. stemWidth: Tinos 700's, a lowercase l drawn at 400px in
-                                                Chrome measuring 0.1413em. */}
-                                            <Logo className="mr-2 align-[-0.4em]" height={1.5} stemWidth={0.141} />
+                                                Chrome measuring 0.1413em. It spins when the pointer crosses
+                                                it fast enough (logoSpin.tsx). */}
+                                            <Logo className="mr-2 align-[-0.4em]" height={1.5} stemWidth={0.141} spins />
                                             <b>{webzoneName}</b>
                                         </Link>
                                     </span>
