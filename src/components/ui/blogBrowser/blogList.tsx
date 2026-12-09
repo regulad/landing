@@ -51,6 +51,9 @@ const SORTS = Object.keys(blogBrowserText.sorts) as Sort[];
 /** The sort without a `sort` in the query: blogEntries' own (src/lib/content.ts). */
 const DEFAULT_SORT: Sort = "newest";
 
+/** What the sort shows in place of its value in a window narrower than Tailwind's `xs` (Parker, 2026-12-08). */
+const SORT_AT_REST = "...";
+
 /** How many entries a page shows, at most (Parker, 2026-12-08). */
 const PAGE_SIZE = 5;
 
@@ -521,9 +524,30 @@ function BlogControls({ path, view, offered }: Readonly<ControlsProps & { view: 
             </details>
             <label>
                 {blogBrowserText.sort}{" "}
-                <select key={view.sort} name="sort" defaultValue={view.sort} onChange={submit}>
-                    {SORTS.map((sort) => <option key={sort} value={sort}>{blogBrowserText.sorts[sort]}</option>)}
-                </select>
+                {/* In a window narrower than xs, the sort shows SORT_AT_REST rather than its value, and its list, once
+                    it's opened, shows every value (Parker, 2026-12-08). A second dropdown, inert, whose one option is
+                    SORT_AT_REST, is drawn over it, as the browser draws a dropdown of that option, at its size, and the
+                    sort, transparent, is stretched under it to take the click. It's first, so that it's the label's
+                    control, and its focus shows on the one over it. */}
+                <span className="*:[grid-area:1/1] max-xs:inline-grid max-xs:items-baseline">
+                    <select
+                        key={view.sort}
+                        name="sort"
+                        defaultValue={view.sort}
+                        onChange={submit}
+                        className="peer max-xs:w-0 max-xs:min-w-full max-xs:opacity-0"
+                    >
+                        {SORTS.map((sort) => <option key={sort} value={sort}>{blogBrowserText.sorts[sort]}</option>)}
+                    </select>
+                    <select
+                        inert
+                        aria-hidden
+                        tabIndex={-1}
+                        className="pointer-events-none hidden max-xs:block max-xs:peer-focus-visible:[outline:auto_1px]"
+                    >
+                        <option>{SORT_AT_REST}</option>
+                    </select>
+                </span>
             </label>
         </Form>
     );

@@ -20,6 +20,10 @@
   --font-fullwidth: var(--font-noto_sans_jp);
   --font-valve-pulp: var(--font-valve_pulp);
 
+  /* A breakpoint under Tailwind's sm, for a phone's window (Parker, 2026-12-08): under it, /blog's sort shows "..."
+     rather than its value (blogList.tsx). */
+  --breakpoint-xs: 30rem;
+
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));

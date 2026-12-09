@@ -34,13 +34,25 @@ export async function BlogBrowser({ heading }: Readonly<{ heading: ReactNode }>)
     return (
         <>
             {/* The heading at the left and the controls at the right, on its first line's baseline. A window too
-                narrow for both puts the controls on the next line. A flex container holds its items' margins, so the
-                heading's no longer collapse with the rules' above and below it: the row takes the rules' back
-                (--classic-rule-margin, classic.css), as a content page's metadata block does (metadataBlock.tsx), which
-                leaves the heading where it is on every other page. */}
+                narrow for both puts the controls on the next line, still at the right. A flex container holds its
+                items' margins, so the heading's no longer collapse with the rules' above and below it: the row takes
+                the rules' back (--classic-rule-margin, classic.css), as a content page's metadata block does
+                (metadataBlock.tsx), which leaves the heading as far from them as its own margin. */}
             <div className="-my-(--classic-rule-margin) flex flex-wrap items-baseline justify-between gap-x-4">
-                {heading}
-                <BlogListControls path={BLOG_PATH} offered={offered} />
+                {/* A paragraph's margin around the heading in place of an h1's, so that the row is thinner, since the
+                    heading names a list rather than a page (Parker, 2026-12-08): on a box at the body text's size, where
+                    the paragraph's em is, rather than on the h1, whose em is twice that, and whose own margin it takes
+                    away. */}
+                <div className="my-(--classic-paragraph-margin) *:my-0!">
+                    {heading}
+                </div>
+                {/* As the play layout's search box is in its header (src/app/(play)/layout.tsx), at the right, on the
+                    heading's line or under it, and under it as far above the rule below as the search box is above the
+                    header's, by the rule's margin, which the row took back (Parker, 2026-12-08). On the heading's line,
+                    the heading's margin is deeper. */}
+                <div className="ml-auto mb-(--classic-rule-margin)">
+                    <BlogListControls path={BLOG_PATH} offered={offered} />
+                </div>
             </div>
             {/* Left out of the search index (src/lib/searchAdapter.ts): its text is the entries', from their
                 frontmatter, rather than /blog's own. */}

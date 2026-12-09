@@ -44,6 +44,9 @@
     /* The hr's margin above and below it: 0.5em in IE9, as in HTML's rendering section. A content page's metadata block
        (src/components/ui/metadataBlock/) takes it back, to reach the rules around it. */
     --classic-rule-margin: 0.5em;
+    /* A paragraph's margin above and below it: 1em in IE9, as in HTML's rendering section. /blog's heading
+       (src/components/ui/blogBrowser/), which names a list rather than a page, takes it in place of an h1's. */
+    --classic-paragraph-margin: 1em;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -126,7 +129,7 @@
 
 /* Paragraphs and text - only when html has "classic" class */
 #htmlSurrogate p:not(.immune):not(.immune *) {
-    margin: 1em 0 !important;
+    margin: var(--classic-paragraph-margin) 0 !important;
     font-family: var(--font-tinos) !important;
     font-size: inherit !important;
     line-height: 1.2 !important;

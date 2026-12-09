@@ -444,12 +444,24 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - The controls sit at the right of `/blog`'s heading, on its baseline, with the filter nearer the heading (Parker,
   2026-12-08): `BlogBrowser` takes the page's `<h1>` as its `heading`, and the controls read the query in a Suspense
   boundary of their own (`BlogListControls`). A flex container holds its items' margins, so the row takes the rules'
-  margin back, as the metadata block does (Content), which leaves the heading where it is on other pages. The filter
+  margin back, as the metadata block does (Content). The heading takes a paragraph's margin rather than an `<h1>`'s
+  (`--classic-paragraph-margin`, `classic.css`), since it names a list rather than a page (Parker, 2026-12-08): on a
+  box at the body text's size around it, since an em of the `<h1>` is twice that. In a window too narrow for both, the
+  controls go under the heading, still at the right, as the play layout's search box goes under its links. They're as
+  far above the rule below as that box is above the header's, by the rule's margin (Parker, 2026-12-08). The filter
   offers only the tags some entry carries: `bogey`, in `tags` though no page has it, is left there to show it (Parker,
   2026-12-08). Its checkboxes are in a box that hangs from it, positioned absolutely, so it opens over the entries
   rather than moving them. It closes as a dropdown's list does, at a press outside it or at Escape, but stays open
   while its checkboxes change the view. Its triangle is after its text, in its summary's `::after` rather than its
   `::marker`, drawn as Chrome draws a disclosure marker, by Chromium's own geometry (`blogList.module.css`).
+- In a window narrower than `xs`, a breakpoint of 30rem under Tailwind's `sm` that `globals.css` adds, the sort shows
+  `...` rather than its value, and its list, once it's opened, shows every value (Parker, 2026-12-08). A second
+  dropdown, `inert`, whose one option is `...`, is drawn over it, at the size the browser gives a dropdown of that
+  option, with its arrow and text where the browser draws them. The sort, transparent, is stretched under it to take
+  the click, opens its list at that box, and is the label's control, since it comes first. The one over it draws the
+  sort's focus ring, `outline: auto 1px`, when the sort matches `:focus-visible`. In Chrome 158 at 375 and 479 px wide
+  (2026-12-08), both were 36 by 23 px, a click at their middle landed on the sort, and the form's data held only the
+  sort's value. Under `xs`, the controls fit on the heading's line.
 - A page the pager goes to swipes in, rather than going through the mosaic (`BlogView`, Parker, 2026-12-08), and so
   does one that Back or Forward goes to from another page of the same view (Parker, 2026-12-08): it slides in beside
   the one it replaces, from the right for a later page and from the left for an earlier one, pushing it out, in
