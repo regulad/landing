@@ -1,11 +1,16 @@
 import { webzoneName } from "@/constants";
 import { loadIndex } from "@/lib/content";
+import { cardImage } from "@/lib/og/pairCard";
 
 // The play side's front page, content/index.mdx (src/lib/content.ts).
 
-/** The play side's name, as its title (Parker, 2026-12-07). */
+/**
+ * The play side's name, as its title (Parker, 2026-12-07), and its card, its tiles turning away onto /
+ * (src/app/card/[...path]/route.ts).
+ */
 export const metadata = {
     title: webzoneName,
+    openGraph: { images: [cardImage("/play", `${webzoneName}, its tiles turning away onto its modern counterpart`)] },
 };
 export default async function Play() {
     const Index = await loadIndex();

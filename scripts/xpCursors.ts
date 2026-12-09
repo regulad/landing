@@ -1,5 +1,5 @@
 /**
- * Writes src/app/(play)/xpCursors.css: Windows XP's default cursors as values for CSS's `cursor`, each image inlined
+ * Writes src/app/play/xpCursors.css: Windows XP's default cursors as values for CSS's `cursor`, each image inlined
  * as a PNG `data:` URI, for the play side. It's run by hand, once, and nothing runs it for the build:
  *
  *     node scripts/xpCursors.ts path/to/user32.dll
@@ -26,7 +26,7 @@ import sharp from "sharp";
 /** SHA-256 of user32.dll 5.1.2600.5512 as expanded from the CD above. */
 const USER32_SHA256 = "acd0ae7b4d5f871e148276c6cc4ae3a216e33f67fc78d827c16986e1f945438c";
 
-const OUT = fileURLToPath(new URL("../src/app/(play)/xpCursors.css", import.meta.url));
+const OUT = fileURLToPath(new URL("../src/app/play/xpCursors.css", import.meta.url));
 
 /**
  * Where the properties are set: the document while a play page is in it, so they reach every element of that page

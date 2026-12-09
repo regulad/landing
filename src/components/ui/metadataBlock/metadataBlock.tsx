@@ -5,7 +5,7 @@ import { ContentDays, ContentTags } from "@/components/ui/contentDetails/content
 import { COLUMN_WIDTH } from "@/lib/column";
 import type { ContentMetadata } from "@/lib/content";
 
-// A content page's metadata block (src/app/(play)/c/[...path]/page.tsx): its title, as its first heading, and under it
+// A content page's metadata block (src/app/play/[...path]/page.tsx): its title, as its first heading, and under it
 // its tags (ContentTags), the two no wider than MEASURE, and its days (ContentDays), over its titleBackground, if its
 // frontmatter names one (Parker, 2026-12-08).
 //
@@ -94,7 +94,7 @@ const DRAWN_VW = (1 - BACKGROUND_START) * 100;
 
 /**
  * A content page's metadata block, the scope of its details in the blog's morph (morph.ts), whose title, tags, days and
- * title background a /blog entry's morph into.
+ * title background a /play/blog entry's morph into.
  */
 export function MetadataBlock({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
     const background = metadata.titleBackground;
@@ -103,7 +103,7 @@ export function MetadataBlock({ metadata }: Readonly<{ metadata: ContentMetadata
         <div className="relative isolate flow-root -my-(--classic-rule-margin)" style={background && OUTLINE} {...MORPH_SCOPE}>
             {background && width && (
                 // The box the image is clipped to, from BACKGROUND_START to the block's right edge, and from its top to
-                // its bottom, which an entry's thumbnail on /blog morphs into.
+                // its bottom, which an entry's thumbnail on /play/blog morphs into.
                 <div
                     className="absolute inset-y-0 right-0 -z-1 overflow-hidden"
                     style={{ left: percent(BACKGROUND_START), ...FADE }}

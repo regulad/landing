@@ -16,7 +16,7 @@ from `master`. [README.md](README.md) covers running it.
   - Tailwind's theme families (`--font-sans`, `--font-serif`, `--font-mono` in `globals.css`) point at those faces, so
     its defaults for `<html>` and `code`, `kbd`, `samp` and `pre` don't reach for the device's fonts either.
   - `/play` draws Windows XP's default cursors in place of the device's, and the work side keeps the device's.
-    `src/app/(play)/xpCursors.css` sets them as `--xp-cursor-*` properties only while a play page is showing
+    `src/app/play/xpCursors.css` sets them as `--xp-cursor-*` properties only while a play page is showing
     (`:root:has(#htmlSurrogate)`). A rule on the play side names one, and a rule on both sides falls back from one to
     the device's keyword, as the busy cursor and the clapboard do (`var(--xp-cursor-wait, wait)`).
 - **Speed.** The main thread is never blocked. The target is 240 Hz, which gives each turn of the main thread's loop a
@@ -62,7 +62,7 @@ from `master`. [README.md](README.md) covers running it.
 - An inversion (`filter: invert(1)`, with media inverted back) was tried first and dropped: it turned links yellow
   and green, and inverted text selection too.
 - The OpenGraph cards draw the dark pages (`CARD_COLOR_SCHEME` in `pairCard.ts`), and only `/_github` and the stills
-  at `/og/` can be asked for the light ones, by their `?mode` (`requestedScheme`), as `/blog`'s thumbnails ask for the
+  at `/og/` can be asked for the light ones, by their `?mode` (`requestedScheme`), as `/play/blog`'s thumbnails ask for the
   scheme a visitor's browser prefers (Content). Takumi's core can match `prefers-color-scheme: dark`, but `takumi-js` 2.22.1's render options can't
   ask it to (`kane50613/takumi#2798`), so `pageImage.ts` swaps the stylesheets' `prefers-color-scheme` queries instead,
   which reaches everything here that changes with the mode, since none of it uses `light-dark()` or system colors.
@@ -82,7 +82,7 @@ from `master`. [README.md](README.md) covers running it.
   Every work-side page's footer credits him, from `workFooterLines` in `src/constants.ts`, and no play-side page's
   does.
 - Microsoft's Windows pointers are under none of these licenses: XP's default cursors in
-  `src/app/(play)/xpCursors.css`, whose generator, `scripts/xpCursors.ts`, gives their source and how they were
+  `src/app/play/xpCursors.css`, whose generator, `scripts/xpCursors.ts`, gives their source and how they were
   converted.
 - Valve Pulp, Valve's face for Deadlock, which a `deadlock` tag's pill is drawn in (Content), is under none of them
   either: its copyright is Valve's, and its own license metadata lets anyone use it to make fan art, "as described in
@@ -103,20 +103,30 @@ from `master`. [README.md](README.md) covers running it.
   `src/constants.ts`, which `FooterLine` draws only with `fLinks`, as the play side's footer passes it, so no work-side
   page's footer gives it, since the work side never draws the head.
 <!-- LTeX: rules#=EN_A_VS_AN -->
-- The feed icon beside `/blog`'s heading (Content) is under none of them either: it's Wikimedia Commons'
+- The feed icon beside `/play/blog`'s heading (Content) is under none of them either: it's Wikimedia Commons'
   `File:Feed-icon.svg`, which Parker chose (2026-12-08), and which Commons gives as the Mozilla Foundation's, from
   feedicons.com, under Mozilla's tri-license, MPL 1.1, GPL 2.0 or later, or LGPL 2.1 or later, at the user's choice
   (its `{{MTL}}` template). It's Commons' file byte for byte, whose hashes `feedIcon.tsx` gives, CRLF line endings and
   trailing space included: `.gitattributes` marks it `-text`, and pre-commit's hooks skip it, as they skip
-  `LICENSE.md`. Only `/blog`'s footer credits it, since no other page draws it (Parker, 2026-12-08), in a line
+  `LICENSE.md`. Only `/play/blog`'s footer credits it, since no other page draws it (Parker, 2026-12-08), in a line
   Claude wrote at Parker's direction, an exception to "Prose and the `drafting` branch." It's `blogFooterLines` in
   `src/constants.ts`. The play layout's footer draws it after every page's lines, from its `footer` slot, a parallel
-  route (`src/app/(play)/@footer/`), whose `blog/page.tsx` draws it. It's rendered on the server and prerendered with
+  route (`src/app/play/@footer/`), whose `blog/page.tsx` draws it. It's rendered on the server and prerendered with
   the page, with no client component (Parker, 2026-12-08). A client-side navigation leaves a slot as it was where it
-  has no page for the new address. So the slot's `[...catchAll]` draws nothing for every other page, as Next.js's docs
-  close a slot's modal, and its `default.tsx` does the same on a load of the document. With the slot, every page was
-  still prerendered, and only `/blog`'s HTML had the credit, even in its payload. Through `next start`, in Chrome 158
-  (2026-12-08), it was drawn only while the address was `/blog`, through the blog's transition, the mosaic and Back,
+  has no page for the new address. So the slot's catch-all, `[...path]`, and its `page.tsx`, for `/play` itself,
+  draw nothing for every other play page, as Next.js's docs close a slot's modal, and its `default.tsx` does the same
+  on a load of the document. A slot's catch-all matches every address under its layout's, and `next build`'s strict
+  route matching, on by default in Next.js 16.4.6, turns away a slot with a page for an address where `children` has
+  none, a route handler's included (`normalizeCatchAllRoutes`). While the play side's pages sat at the site's root, in
+  a `(play)` route group, the catch-all matched every address with a path, the work side's `/contact` and the images'
+  routes included, which failed every deployment from `0a60604` to `22cf474` (2026-12-09). So the play side moved under
+  `/play`, and what isn't a page, the cards (`/card/`) and the diagrams (`/diagram/`), moved out from under it
+  (Parker, 2026-12-09): everything under `/play` is a page. The catch-all's parameter is `path`, as content's is, since
+  `next build` turns away two catch-alls at one place whose parameters are named differently, as ambiguous routes.
+  `deprecated.looseRouteMatching` would turn the check off,
+  but Next.js calls what it finds a bug in the routes. With the slot, every page was
+  still prerendered, and only `/play/blog`'s HTML had the credit, even in its payload. Through `next start`, in Chrome 158
+  (2026-12-08), it was drawn only while the address was `/play/blog`, through the blog's transition, the mosaic and Back,
   each a client-side navigation.
 
 ## regulad/brand
@@ -180,7 +190,7 @@ from `master`. [README.md](README.md) covers running it.
 - Only a navigation that changes the play page's address, its path or its query, goes through it. A document's load or
   reload, an arrival through the clapboard, and the 404 (above) mount the play layout afresh and show the page at
   once, and a fragment link keeps the address. A visitor who prefers reduced motion gets every page at once.
-- Another transition can take a navigation from the mosaic, as the blog's does, and `/blog`'s swipe and move (both
+- Another transition can take a navigation from the mosaic, as the blog's does, and `/play/blog`'s swipe and move (both
   below), by claiming it: a claimer that registers through `useMosaic` is asked about each click or submission the
   mosaic would hold, and navigates itself to its address when it takes one, and about each Back or Forward to another
   address (`MosaicNavigation`, whose `trigger`, the link or the form, is null for those). The mosaic cancels and
@@ -203,7 +213,7 @@ from `master`. [README.md](README.md) covers running it.
   the new address commits, so a page that's still loading waits behind them, and a navigation that isn't held, such
   as Back, starts at the grown blocks.
   <!-- LTeX: rules#=EN_A_VS_AN -->
-- A link whose `type` names something other than a page (`text/html`), such as `/blog`'s to the blog's feed, isn't
+- A link whose `type` names something other than a page (`text/html`), such as `/play/blog`'s to the blog's feed, isn't
   held. A browser may download what it goes to rather than leave the page, as Firefox 160 does the feed (2026-12-08),
   which would leave the blocks grown, since no new address commits.
 - The page is drawn through an SVG filter (`filter: url()`), one for each of the `LEVELS` block sizes, and each frame
@@ -227,7 +237,7 @@ from `master`. [README.md](README.md) covers running it.
 
 ## The blog's transition
 
-- A click on a link from `/blog` to one of its entries, while the entry's thumbnail is in the window, even in part,
+- A click on a link from `/play/blog` to one of its entries, while the entry's thumbnail is in the window, even in part,
   goes through the blog's transition rather than the mosaic (`src/components/ui/blogTransition/`, whose header gives the
   details; Parker, 2026-12-07): the zoom, for a thumbnail that's a still of the page, and the morph (below) for a
   thumbnail of the entry's own (`opengraphThumbnail`, Content). In the zoom, the thumbnail grows to the window's size,
@@ -243,7 +253,7 @@ from `master`. [README.md](README.md) covers running it.
     thumbnail's. `#htmlSurrogate` takes the viewport's width, and `--play-viewport-width` and `--play-viewport-height`
     its size, which the column (`classicAddendum.css`) and a photo's height (`mdx-components.tsx`) take in place of
     `100vw` and `100vh`, which they fall back to; the OpenGraph stills drawn with the fallbacks were the same to the
-    byte as those drawn before them (2026-12-07). Each frame lays the page out again: on `/c/blog/dl30rock`, 10,106 px
+    byte as those drawn before them (2026-12-07). Each frame lays the page out again: on `/play/blog/dl30rock`, 10,106 px
     tall, a median of 0.2 ms and at most 2.2 ms in Chrome 158 (2026-12-07).
   - Colors: the thumbnail is in the scheme the visitor's browser prefers, as the page is (Content). It was always
     dark, as the cards are, so a visitor preferring light saw a dark page turn light.
@@ -265,7 +275,7 @@ from `master`. [README.md](README.md) covers running it.
   named, so it has a group of its own above the root's, which grows on by the thumbnail's keyframes, from the
   thumbnail's start on the document's timeline, and fades out over the page. The keyframes place the thumbnail in
   shares of the box they grow, as `translate()`'s percentages, so they grow the group as they grow the image. The
-  root's old snapshot, `/blog`, stays as it is, and its new one, the entry's page, which is live, is drawn where the
+  root's old snapshot, `/play/blog`, stays as it is, and its new one, the entry's page, which is live, is drawn where the
   thumbnail's group is. How far the growth has come is `--blog-growth`, a registered custom property animated on
   `<html>` from the same start with the same timing, from the page's commit. How far it had come at the swap is
   `--blog-swap`, which the arrival sets as the page commits and again as the view transition's first frame is drawn.
@@ -294,17 +304,17 @@ from `master`. [README.md](README.md) covers running it.
   the same before and after, which the browser moves and resizes from one box to the other. The entry's title, its tags,
   the `deadlock` pill on its own, its days, and its thumbnail go into the metadata block's title, tags, pill, days, and
   title background (Content). They take `MORPH_SECONDS` by `MORPH_EASING`, which Parker tunes, while the rest of
-  `/blog` cross-fades with the rest of the page. A part of text is drawn at its own size, scaled by the ratio of its
-  font sizes, as the title grows from its `<h2>` on `/blog` to the page's `<h1>`, and fades with `FADE_BLUR_PIXELS` of
+  `/play/blog` cross-fades with the rest of the page. A part of text is drawn at its own size, scaled by the ratio of its
+  font sizes, as the title grows from its `<h2>` on `/play/blog` to the page's `<h1>`, and fades with `FADE_BLUR_PIXELS` of
   blur. The thumbnail is drawn at its box's width, from its top, and clipped to the box as it takes the title
-  background's shape. An entry with a thumbnail and no title background fades its thumbnail out with `/blog`. Back,
-  like every other way to `/blog`, goes through the mosaic (Parker, 2026-12-08).
-- Its parts are marked with attributes (`morphPart`), in a scope (`MORPH_SCOPE`): on `/blog`, the `<article>` of an
+  background's shape. An entry with a thumbnail and no title background fades its thumbnail out with `/play/blog`. Back,
+  like every other way to `/play/blog`, goes through the mosaic (Parker, 2026-12-08).
+- Its parts are marked with attributes (`morphPart`), in a scope (`MORPH_SCOPE`): on `/play/blog`, the `<article>` of an
   entry that morphs, which is how the claim tells the morph from the zoom, and on its page, the metadata block. They're
   named only for the view transition: the entry's as the click is taken, and the page's in `MorphArrival`'s layout
   effect as the page commits, which gives `<html>` `root` too, as the zoom's arrival does. A `<ViewTransition>` around
   each would name them, but React starts a view transition for each one a commit mounts, whatever its class (above).
-  Every navigation to `/blog` or a content page, and every swipe of its pager, would have started one. The title
+  Every navigation to `/play/blog` or a content page, and every swipe of its pager, would have started one. The title
   background's fade is a mask on the box it's clipped to, which starts where it does, since a snapshot takes an
   element's own mask and none of an ancestor's. A browser without `document.activeViewTransition` goes through the
   mosaic, since it couldn't tell the morph's view transition, which would leave the entry's parts fading out over the
@@ -319,37 +329,42 @@ from `master`. [README.md](README.md) covers running it.
 
 - `src/app/not-found.tsx` is the site's 404, for every URL that matches no page, on either side, and for any
   `notFound()`: a play-side page, by Parker's choice (2026-12-05). It has to be the root's: a `not-found.tsx` in
-  `(play)` renders only for a `notFound()` thrown inside that segment, and a URL that matches no route reaches only the
-  root's, which renders under the root layout alone. That includes a path under `/c/` that no content file has, since
-  `dynamicParams = false` turns it away before it reaches `(play)`. So it renders the play layout itself, importing
-  `(play)/layout.tsx`'s default export, which it gives nothing but `children`; a layout export that the play layout
+  `src/app/play/` renders only for a `notFound()` thrown inside that segment, and a URL that matches no route reaches
+  only the root's, which renders under the root layout alone. That includes a path under `/play/` that no content file
+  has, since `dynamicParams = false` turns it away before it reaches the segment. So it renders the play layout itself,
+  importing `play/layout.tsx`'s default export, which it gives nothing but `children`; a layout export that the play layout
   starts to depend on, such as `params` or segment config, doesn't reach the 404 that way. Nor does its `footer` slot
   (Licenses), which the layout takes as optional, so the 404's footer draws every page's lines alone.
 - A visitor on the work side who follows a broken link or mistypes an address reaches it without the clapboard, the one
   way onto the play side that doesn't go through it.
 - Navigating between it and a play page mounts the play layout afresh, since the root's not-found sits in a different
-  tree from `(play)`'s pages. A catch-all in `(play)` that calls `notFound()` would keep the layout mounted, but would
-  render each unmatched URL on request, rather than serving the 404 Next.js prerenders.
+  tree from the play pages. A catch-all under `/play` that took every path and called `notFound()` would keep the
+  layout mounted, but would render each unmatched URL on request, rather than serving the 404 Next.js prerenders.
 
 ## Content
 
 The play side is written in MDX, in `content/` at the repository's root, beside `src/` rather than in it, since it's
 prose and not code. `src/lib/content.ts` finds and loads it, and its header comment gives the details.
 
-- `content/index.mdx` is `/play`. Every other file is a page at `/c/` and its path under `content/`:
-  `content/nav/gallery.mdx` is `/c/nav/gallery`. A new file anywhere in `content/` is a new page with no new route, from
-  the one catch-all, `src/app/(play)/c/[...path]/page.tsx`, which prerenders them all and 404s anything else. A file's
+- `content/index.mdx` is `/play`. Every other file is a page at `/play/` and its path under `content/`:
+  `content/nav/gallery.mdx` is `/play/nav/gallery`. A new file anywhere in `content/` is a new page with no new route, from
+  the one catch-all, `src/app/play/[...path]/page.tsx`, which prerenders them all and 404s anything else. A file's
   name may have a space, or another character a URL escapes: its address percent-encodes each segment (`contentHref`
   in `src/lib/content.ts`), as its links, `og:url`, sitemap entry and search result have it (2026-12-08). Next.js
   16.4.6 hands the page its segments percent-encoded under `next dev`, and hands its prerendered HTML to the search
   adapter under its path as it is, so the page (`resolveContentPath`) and the adapter match a path in either form.
+- The play side's own pages, `/play/blog`, `/play/connect` and `/play/search`, sit beside that catch-all, and a file at
+  one of their addresses would be hidden behind its page, so `contentPaths` fails the build for one (`PLAY_PAGES` in
+  `src/lib/content.ts`). Content was under `/c/`, and the blog, Connect and the search at the site's root, until the
+  play side moved under `/play` (Parker, 2026-12-09, Licenses); their old addresses redirect permanently to their new
+  ones (`next.config.ts`).
 <!-- LTeX: rules-=EN_A_VS_AN -->
 <!-- LTeX: rules-=THE_SUPERLATIVE -->
 - Every page but `/play` opens with YAML frontmatter, whose keys are `ContentMetadata`'s (`src/lib/content.ts`), with
   a `title` at least. `loadContent` checks it, and a key it doesn't take, likelier a typo than not,
   or a value of the wrong kind fails the build (Parker, 2026-12-06). The files directly in `content/nav/` are the play
-  side's navigation too, after the title, Connect and Blog (`/connect` stays a page of its own, paired with `/contact`
-  for the clapboard, and `/blog` is one of its own, below): the `title` is also the link's, and an `order`, such as
+  side's navigation too, after the title, Connect and Blog (`/play/connect` stays a page of its own, paired with `/contact`
+  for the clapboard, and `/play/blog` is one of its own, below): the `title` is also the link's, and an `order`, such as
   `order: 1`, places it, lowest first, then by title.
   <!-- LTeX: rules#=THE_SUPERLATIVE -->
 - The page draws its `title` as its first heading, an `<h1>` before the file's body, so a file doesn't open with one of
@@ -400,29 +415,29 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   entry or diagram, and its address is a 404 (Parker, 2026-12-07). Under `next dev` it's a page like any other. Its
   file is still compiled, so its photos are still emitted with the build's other media.
 <!-- LTeX: rules-=THE_SUPERLATIVE -->
-- `/blog` (`src/app/(play)/blog/page.tsx`) is the blog: its name, `blogName` in `src/constants.ts`, over `BlogBrowser`
+- `/play/blog` (`src/app/play/blog/page.tsx`) is the blog: its name, `blogName` in `src/constants.ts`, over `BlogBrowser`
   (`src/components/ui/blogBrowser/`), which lists the blog's entries (`blogEntries` in `src/lib/content.ts`), newest
   first by `written-date`, and those without one after them (Parker, 2026-12-07). An entry is a page tagged `blog`,
   wherever its file is in `content/` (Parker, 2026-12-07). It finds them through `contentPaths`, so a placeholder
   isn't among them in production. Its link in the play side's navigation follows Connect's.
-- `/rss.xml` (`src/app/rss.xml/route.ts`) is the blog's feed, RSS 2.0, of the entries `/blog` lists, in its order, by
+- `/rss.xml` (`src/app/rss.xml/route.ts`) is the blog's feed, RSS 2.0, of the entries `/play/blog` lists, in its order, by
   `feed` (`jpmonette/feed`; Parker, 2026-12-08). An item is an entry's title, its address at `siteOrigin`, as
   `og:url` gives it, its `written-date` as its `pubDate`, its tags as categories, its `description`, the
-  frontmatter's alone, as on `/blog`, and its `opengraphThumbnail`, if it has one, as an image `enclosure`, at
+  frontmatter's alone, as on `/play/blog`, and its `opengraphThumbnail`, if it has one, as an image `enclosure`, at
   `siteOrigin` too, which feed readers show as the item's picture, and nothing for an entry without one, rather than
   a still of its page (Parker, 2026-12-08). Never the entry's text (Parker, 2026-12-08). A `pubDate` is at noon UTC, which is the day the frontmatter names from UTC-11
   to UTC+11, where midnight UTC, `parseDay`'s, is the day before anywhere west of Greenwich. The channel is titled as
-  `/blog`'s tab is (`tabTitle` in `src/constants.ts`), and described by `siteDescription`, as `/blog` is. Its
+  `/play/blog`'s tab is (`tabTitle` in `src/constants.ts`), and described by `siteDescription`, as `/play/blog` is. Its
   `lastBuildDate` is the latest day an entry was written or updated, so a build of the same content writes the same
   file. It's prerendered (`dynamic = "force-static"`), as `application/rss+xml`, and every page's head links to it, by
   the root layout's `alternates`, so a feed reader given any of the site's addresses finds it. `feed`'s README and
   releases make no SemVer statement (checked 2026-12-08), so it's pinned exactly, at 6.0.0.
-- `/blog`'s heading is a link to the feed: the blog's name, drawn as a content heading's link to itself is
+- `/play/blog`'s heading is a link to the feed: the blog's name, drawn as a content heading's link to itself is
   (`heading-link`), and the feed icon after it (`FeedIcon`, `src/components/ui/feedIcon/`; Parker, 2026-12-08), as
   tall as the text's capitals and on its baseline. The icon's height is `1cap` after an em, Tinos' cap height, since
   the OpenGraph images' Takumi doesn't know the `cap` unit, and drew the icon at its own 128 px. It has no alt text,
   so the link's name is the blog's. It's a plain `<a>`, with the feed's `type`, which the mosaic leaves to the browser
-  (The play side's mosaic): Chrome 158 shows the feed as text, and Firefox 160 downloads it and stays on `/blog`
+  (The play side's mosaic): Chrome 158 shows the feed as text, and Firefox 160 downloads it and stays on `/play/blog`
   (2026-12-08).
 - Each entry in `BlogBrowser` is its title, a link to its page, over its tags and days, as its page draws them
   (`ContentDetails`, `src/components/ui/contentDetails/`), and its `description`, beside a thumbnail. Rules, which
@@ -447,11 +462,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   box's top. The header's links are drawn at text's coverage, `TEXT_OPACITY`, which makes them a gray-blue. It throbs as a Suspense fallback's skeleton does, by Tailwind's `animate-pulse`, but for a visitor who
   prefers reduced motion (Parker, 2026-12-08).
 <!-- LTeX: rules-=SERIAL_COMMA_ON -->
-- `/blog` shows its entries as the URL's query asks (`BlogList`, `src/components/ui/blogBrowser/blogList.tsx`, Parker,
+- `/play/blog` shows its entries as the URL's query asks (`BlogList`, `src/components/ui/blogBrowser/blogList.tsx`, Parker,
   2026-12-08): sorted by `sort`, which is `title`, `oldest`, or `newest`, the default, the order `blogEntries` gives;
   filtered to those with every one of its `tag` values, rather than any of them (Parker, 2026-12-08); and in pages of `PAGE_SIZE`, 5, at `page`. A value it doesn't take,
   such as a sort there isn't or a tag no entry has, is left out, and a page past the last is the last. The controls,
-  the filter's checkboxes in a `<details>` and then a dropdown for the sort, are a `<Form>` that goes to `/blog` with
+  the filter's checkboxes in a `<details>` and then a dropdown for the sort, are a `<Form>` that goes to `/play/blog` with
   them as any of them changes, leaving out the page. The pager below, `« ‹ 1 2 › »`, is links. So each
   view is an address. A change the controls make moves the entries into their places, and one the pager makes swipes
   (both below). Both leave a default out of
@@ -459,11 +474,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   Next.js's `<Form>` fires by building its URL from `new FormData(form)` (`form-shared.js`, Next.js 16.4.6), as the
   mosaic does to find a submission's address. The controls are uncontrolled, keyed by their values in the view: a
   value bound to the view would put the old one back until the navigation commits. The pager's characters are guillemets, which Tinos has in the slice every
-  page loads, where it has neither `⇤` nor `⏮` (Goals: Reproducibility). `/blog` is prerendered, so reading the query
+  page loads, where it has neither `⇤` nor `⏮` (Goals: Reproducibility). `/play/blog` is prerendered, so reading the query
   takes a Suspense boundary, whose fallback, the view without a query, is the page's HTML: without a script, the
   controls and the pager still go to their addresses, which show that view.
   <!-- LTeX: rules#=SERIAL_COMMA_ON -->
-- The controls sit at the right of `/blog`'s heading, on its baseline, with the filter nearer the heading (Parker,
+- The controls sit at the right of `/play/blog`'s heading, on its baseline, with the filter nearer the heading (Parker,
   2026-12-08): `BlogBrowser` takes the page's `<h1>` as its `heading`, and the controls read the query in a Suspense
   boundary of their own (`BlogListControls`). A flex container holds its items' margins, so the row takes the rules'
   margin back, as the metadata block does (Content). The heading takes a paragraph's margin rather than an `<h1>`'s
@@ -492,7 +507,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   pane on a track, at a slot, and the list shows the track from its position, so a click during a swipe goes on from
   where the track is: going back to the page it swiped from, it swipes back. The list clips the pages while more than
   one is on it, and the ones it swiped from are `inert`, and go once it's still. Another view moves the entries
-  instead (below), and any other navigation to `/blog`, such as the play side's navigation's link, still goes through
+  instead (below), and any other navigation to `/play/blog`, such as the play side's navigation's link, still goes through
   the mosaic. A visitor who prefers reduced motion, about whose navigations the mosaic asks no claimer, sees each page
   at once.
 - A view the controls go to, or that Back or Forward goes to from another view, moves the entries into their places,
@@ -505,7 +520,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   `AnimatePresence`'s `popLayout` takes one that leaves out of the flow, where it was, while it fades, so that the
   rest go into their places as it does. The controls' move leaves the window where it is.
 - `BlogView` goes to a view it claims by the native `history.pushState`, which Next.js's router follows without asking
-  the server for the page ("Native History API" in Next.js's docs, whose example is a sort): `/blog` is prerendered,
+  the server for the page ("Native History API" in Next.js's docs, whose example is a sort): `/play/blog` is prerendered,
   the same for every query, which only the client reads. `router.push` asked the server for a query it hadn't
   prefetched, such as a sort's, and the entries moved 164 ms after the change under `next dev` (2026-12-08). It pushes
   the address it was asked about, the one the mosaic shows whole: a form's has its query in the form's order, and
@@ -522,7 +537,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   frames took a median of 5.6 ms at 180 Hz, but for the commit's, about 22 ms, React's render under `next dev`, as in
   the swipe.
 - The pager's swipe takes the window up with it, to the list's top, where the bar above the entries is a rule's
-  margin below the window's top, if the window is below that (Parker, 2026-12-08): from the bottom of `/blog`'s
+  margin below the window's top, if the window is below that (Parker, 2026-12-08): from the bottom of `/play/blog`'s
   first page, 1,221 px down in a window 420 by 560, to 127, while the list went from 1,188 px tall to 175 (Chrome
   158, 2026-12-08). For a visitor who prefers reduced motion, the window jumps there with the page (`pick`). Back
   and Forward leave the window to the browser, which restores where it was on that page.
@@ -533,7 +548,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   shortens, and a page shorter than the window ends at the top. The browser restores the window's scroll for Back
   and Forward once the new page has committed, as far as the page then reaches. So a traversal to a longer page
   keeps the document as tall as that page from the start, by padding below the pager that shrinks as the list
-  grows. Held at the shorter page's height alone, Back to the bottom of `/blog`'s first page came back to 208 px
+  grows. Held at the shorter page's height alone, Back to the bottom of `/play/blog`'s first page came back to 208 px
   rather than 1,221 (Chrome 158, 2026-12-08).
 - A rule on the play side spans the column, as the rest of the page's text does, and only one marked `pageSpanBreak`
   spans the page: the play layout's, under its header and after its page (`classicAddendum.css`, Parker,
@@ -541,7 +556,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   after one across the column, as its body comes after its metadata block's (`ContentSection` in
   `mdx-components.tsx`, Parker, 2026-12-09).
   <!-- LTeX: rules#=THE_SUPERLATIVE -->
-- A page's metadata is an article's (`generateMetadata` in `src/app/(play)/c/[...path]/page.tsx`), with as much of
+- A page's metadata is an article's (`generateMetadata` in `src/app/play/[...path]/page.tsx`), with as much of
   OpenGraph's data as the frontmatter fills (Parker, 2026-12-06): its `description`, which is optional, and without
   which the page takes the site's (`siteDescription`); its tags as `keywords` and `article:tag`; its days as
   `article:published_time` and `article:modified_time`; its `author`, which is Parker's name (`authorName`) unless
@@ -706,7 +721,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   2026-12-06), as a diagram drawn at its size may have to be on a screen of low density: a photo's original, as
   committed, and a diagram at `/diagram/<hash>.svg`, by its SVG's SHA-256. Navigating to a data URL from a page is
   blocked everywhere (MDN's `data:` URLs, "Security issues"), so `rehypeMermaid.ts` also exports a file's diagrams, as
-  `diagrams`, which `src/app/(play)/diagram/[file]/route.ts` prerenders, and gives each image its path. In
+  `diagrams`, which `src/app/diagram/[file]/route.ts` prerenders, and gives each image its path. In
   development, `devPrefetch.ts` reads only the headers of a link to a file, such as a photo's original.
 - Mermaid 12, its latest release, needs a browser to lay a diagram out, which a Vercel build would have to install
   (`rehype-mermaid` drives one through Playwright). Mermaid 13, in beta, doesn't, and its output is deterministic. It's
@@ -736,7 +751,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   issue upstream (Parker, 2026-12-07): before taking a missing class for a bug in the code, save its file again.
 - `next dev` can keep a module as it was before an edit for a route handler while a page has it as it is: `/rss.xml`'s
   handler read `FEED_PATH` and `FEED_TYPE`, which were new in `src/lib/content.ts`, as `undefined`, through a save of
-  the file, while `/blog`'s page read them, and the handler's compiled chunk had them (Next.js 16.4.6, 2026-12-08).
+  the file, while `/play/blog`'s page read them, and the handler's compiled chunk had them (Next.js 16.4.6, 2026-12-08).
   The dev server had served `/sitemap.xml`, a route handler that imports `content.ts` too, before they were added.
   `next build` gave the handler them. Before taking such a value for a bug in the code, check a build, or restart
   `next dev`.
@@ -909,9 +924,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - `/sitemap.xml` (`src/app/sitemap.ts`) and `/robots.txt` (`src/app/robots.ts`) are Next.js's own metadata routes,
   prerendered at build, rather than a package such as `next-sitemap`. The sitemap lists every page, each at its
   address at `siteOrigin` on every deployment, as `og:url` gives it: the clapboard's pairs (`src/lib/pairs.ts`, which
-  `vtwrapper.tsx` reads too), `/blog`, and every content page (`contentPaths`). A new page outside them adds itself there. The
+  `vtwrapper.tsx` reads too), `/play/blog`, and every content page (`contentPaths`). A new page outside them adds itself there. The
   404, the redirects, the images' routes and the blog's feed aren't pages, and aren't listed.
-- A content page's `lastmod` is its `updated-date`, or else its `written-date`. The paired pages and `/blog` give none: Google uses
+- A content page's `lastmod` is its `updated-date`, or else its `written-date`. The paired pages and `/play/blog` give none: Google uses
   a `lastmod` only if it's accurate, and its docs ask for one left out over one guessed. Google ignores `changefreq`
   and `priority`, so no page gives either ("Build and submit a sitemap," checked 2026-12-07).
 - `robots.txt` lets every crawler crawl everything, as having none did, and names the sitemap. Vercel sends a preview
@@ -929,10 +944,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   is involved. `next dev` has no index until a build writes one.
   <!-- LTeX: rules#=EN_REPEATEDWORDS -->
 - Searching is the play side's (Parker, 2026-12-07): a search box in its navigation's right-hand block, where Windows'
-  hourglass once was (`src/components/ui/searchBox/`), which goes to `/search?q=...`, a page of its own
-  (`src/app/(play)/search/`). The box is Next.js's `<Form>`, so it navigates client-side, prefetching `/search` once
+  hourglass once was (`src/components/ui/searchBox/`), which goes to `/play/search?q=...`, a page of its own
+  (`src/app/play/search/`). The box is Next.js's `<Form>`, so it navigates client-side, prefetching `/play/search` once
   in view, and without a script, it's a plain HTML form. It starts Pagefind as the visitor heads for it, and loads
-  each term's parts of the index as it's typed (`src/lib/pagefind.ts`), so `/search` doesn't wait on them.
+  each term's parts of the index as it's typed (`src/lib/pagefind.ts`), so `/play/search` doesn't wait on them.
 - The box takes the room the links leave it, at the right, and shrinks to fit it, from its full width down to 7em
   (Parker, 2026-12-08). Where the room is too narrow for that and the button, the box is the link that asks for the
   query in a prompt (below), whatever the pointer, rather than going under the links (Parker, 2026-12-08). The room
@@ -955,17 +970,17 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   (`GetAvailablePointerAndHoverTypesImpl` in Chromium's `ui/base/pointer/pointer_device_win.cc`). So once the visitor
   moves or clicks a mouse, it's the box where it has room, until the document is reloaded. On a convertible, the link
   shows after each load until the mouse first moves, a tradeoff Parker accepted (2026-12-07).
-- `/search` finds its results in the browser, through Pagefind's JavaScript API, `pagefind.js`, which it loads from the
+- `/play/search` finds its results in the browser, through Pagefind's JavaScript API, `pagefind.js`, which it loads from the
   site as it runs rather than bundling it, and draws them as plain HTML, which `classic.css` draws as IE9 would: a
   numbered list of the pages' titles, each a link, over the excerpt Pagefind marks the terms in. Pagefind's own UIs were
   passed over, since they bring styles of their own. Pagefind publishes types only for its Node.js API, so
   `pagefind.ts` types the parts of the browser's the site uses.
-- `/search` is prerendered without results: they read the URL's query (`useSearchParams`), so they're in a Suspense
-  boundary, which the build renders as its fallback. The box shows `/search`'s query through a context
+- `/play/search` is prerendered without results: they read the URL's query (`useSearchParams`), so they're in a Suspense
+  boundary, which the build renders as its fallback. The box shows `/play/search`'s query through a context
   (`SearchQueryProvider`) rather than reading the URL, which would take it out of every page's prerendered HTML.
 - Its words are `searchText` in `src/constants.ts`, in the 404 page's voice, which Claude wrote at Parker's direction
   (2026-12-07), an exception to "Prose and the `drafting` branch."
-- `/search` isn't in the sitemap, and it's `noindex`, since a page of search results isn't one to find through a
+- `/play/search` isn't in the sitemap, and it's `noindex`, since a page of search results isn't one to find through a
   search engine. Its OpenGraph image is a still of itself, without results.
 - Google's Programmable Search Engine, the embeddable search it still offers for a site, was passed over: it's free
   only with Google's ads, it draws in Google's own styles and scripts, and it finds only what Google has crawled
@@ -985,7 +1000,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   the site's runs alone; a local `vercel build` uses Vercel's only with `NEXT_ENABLE_ADAPTER=1` in its environment.
 - Pagefind leaves a page's `<nav>` and `<footer>`, and its scripts and forms, out of the index by itself. Anything else
   that isn't the page's own text carries `data-pagefind-ignore`: the play side's footer lines, which aren't in a
-  `<footer>`, the clapboard, and `/blog`'s list of entries, whose titles are their own pages'. A result's title is the page's first `<h1>`, or its `<title>` if it has none. `/play`
+  `<footer>`, the clapboard, and `/play/blog`'s list of entries, whose titles are their own pages'. A result's title is the page's first `<h1>`, or its `<title>` if it has none. `/play`
   has none, and its `<title>` carries the template's `| Parker Wahle`, so it gives Pagefind the play side's name alone
   in a `<meta data-pagefind-meta="title[content]">` (Parker, 2026-12-07).
 - `pagefind` is pinned exactly, at 1.6.0: neither its README nor its releases make a SemVer statement (checked
@@ -1030,7 +1045,7 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
 - `scripts/` holds scripts that are run by hand, and that neither the build nor CI runs. Four are run by something
   else too: `checkPhotoStore.ts` by pre-commit, `importPhotos.ts` and `altText.ts` by the photo-paste extension, and
   `exportXcf.ts` by `pnpm dev`, the one with a package script (GIMP's files). Each one's header says how to run it.
-  - `xpCursors.ts` is a generator, run once: it wrote `src/app/(play)/xpCursors.css`, which `.gitattributes` marks
+  - `xpCursors.ts` is a generator, run once: it wrote `src/app/play/xpCursors.css`, which `.gitattributes` marks
     `linguist-generated`.
   - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).
   - `importPhotos.ts`, `filmAnnotate.ts` and `checkPhotoStore.ts` keep the photo store (above), and share
@@ -1093,20 +1108,20 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   paths of this site's pages the visitor has viewed. Links to other sites are never recorded or marked, so a visited one
   still changes color at the swap. A Suspense boundary's content, which React can hydrate after the surrounding page,
   marks its own links, as `BlogList`'s does: its root carries `VISITED_ISLAND_ATTRIBUTE`, which the page's marking
-  skips, and calls `useVisitedLinks` itself. Marked with the page's, `/blog`'s links had `data-visited` before React
+  skips, and calls `useVisitedLinks` itself. Marked with the page's, `/play/blog`'s links had `data-visited` before React
   hydrated them under `next dev`, which failed their hydration (2026-12-08).
 <!-- LTeX: rules-=EN_A_VS_AN -->
 - Since Chrome 136, a link to another site is drawn as visited only once it's been followed from this site: Chrome keys
   `:visited` history by the top-level site and the frame's origin as well as the link (Chrome's blog, "Making
   :visited more private"). So a page visited from anywhere else is drawn unvisited here, an `FLink`'s as any other's,
   which isn't the site's doing (checked 2026-12-08: the footer's GitHub link turned visited once followed from
-  `/connect`).
+  `/play/connect`).
   <!-- LTeX: rules#=EN_A_VS_AN -->
 - snapdom ships an agent skill, which `pnpm-workspace.yaml` denies.
 
 ## The OpenGraph cards
 
-- A paired page's `opengraph-image.tsx` is an animation (`src/lib/og/pairCard.ts`, whose header comment gives the
+- A paired page's OpenGraph image is an animation (`src/lib/og/pairCard.ts`, whose header comment gives the
   details): the page, then the clapboard's tile transition onto its counterpart on the other side
   (`src/lib/og/cardTiles.ts`), and back the same way, so the loop has no seam. It replaced Minecraft's nether portal,
   which didn't fit the rest of the site (Parker, 2026-11-29). Frame 0 is the page itself, for the sites that show only
@@ -1150,7 +1165,7 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   and React writes `<!-- -->` between text nodes that
   sit together, which left a content page's tags line only its last tag (2026-12-08); a closed `<details>` keeps only
   its `<summary>`, and a drop-down `<select>` only its selected `<option>`, since Takumi draws every child of both
-  (`kane50613/takumi#2958`, `kane50613/takumi#2959`), which drew `/blog`'s filter open over its first entry
+  (`kane50613/takumi#2958`, `kane50613/takumi#2959`), which drew `/play/blog`'s filter open over its first entry
   (2026-12-08); a `<video>` becomes an image, `<img>`, of its poster (Content), or of an empty SVG of its size without
   one, since Takumi draws no video, and drew its alt text in its place, as a line of its link, which left a still laid out shorter than the page (2026-12-08), and
   the picture is laid out by the rules for both, such as Preflight's `display: block`, where Chrome 158 lays out the
@@ -1191,12 +1206,15 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   time; the same bytes animated from a path ending in `.webp` and didn't from one without; lossless WebP at efforts
   0, 2 and 4, and the GIF, all animated from a `.webp` path; and one answered after 3 s still animated. Next.js gives
   a generated image's URL no extension (only the sitemap, `robots` and the manifest get one, in
-  `get-metadata-route.js`), and a static `opengraph-image` may only be `.jpg`, `.jpeg`, `.png` or `.gif`. So each card's
-  `opengraph-image.tsx` declares its one image through `generateImageMetadata`, whose `id` Next.js puts in the URL:
-  `cardImageMetadata` (`pairCard.ts`) names it `card.webp`, giving `/opengraph-image-…/card.webp?…`. The docs don't
-  promise that URL's shape, only the code does, so an upgrade of Next.js could change it; `scripts/ogTimes.ts` reads
-  each page's `og:image`, so it would show. `generateImageMetadata` is given only `params`, and runs for the page's
-  metadata at build, so its `id` can't depend on a request; what does belongs in the image's own function.
+  `get-metadata-route.js`), and a static `opengraph-image` may only be `.jpg`, `.jpeg`, `.png` or `.gif`. So the cards
+  have a route of their own, `src/app/card/[...path]/route.ts`, which serves a paired page's card at
+  `/card/<path>/card.webp`, and `/`'s at `/card/card.webp` (Parker, 2026-12-09). Each paired page names its card as its
+  image in its metadata, with the card's size, type and alt text (`cardImage` in `pairCard.ts`). It answers a
+  query with a 400, as `/og/` does, since each URL is drawn once and kept. It replaced each paired page's
+  `opengraph-image.tsx`, which declared its one image through `generateImageMetadata`, whose `id` Next.js put in the
+  URL, as `/opengraph-image-.../card.webp?...`, a shape the docs don't promise. Under `/play`, it was also a route
+  handler that the play layout's `footer` slot matched (Licenses). `scripts/ogTimes.ts` reads each page's `og:image`,
+  so it times the cards wherever they are.
   <!-- LTeX: rules#=YOUR_YOU_2 rules#=IT_IS_2 -->
 - `animation.ts` keeps each frame raw as it's drawn and hands sharp them all as one image, a frame to a page
   (`pageHeight`), which libvips encodes in process, with libwebp or cgif; nothing runs `ffmpeg` or another process.
@@ -1344,11 +1362,11 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
     at half rate.
   <!-- LTeX: rules#=QUESTION_MARK -->
 <!-- LTeX: rules-=EN_A_VS_AN -->
-- A page outside the four pairs, such as a content page under `/c/`, gets a still PNG of itself, as `next/og` makes
+- A page outside the four pairs, such as a content page under `/play/`, gets a still PNG of itself, as `next/og` makes
   PNGs, or a JPEG for a request that takes no PNG, rather than a card (`src/lib/og/pageStill.ts`). `/og/<path>` serves
   it for any page of the site, a 404 for a path that isn't one, drawn in the scheme its `?mode` asks for, as
   `/_github`'s does, and a 400 for any other query. A page points to it with
-  `openGraph: { images: [stillImage(path)] }` in its metadata, as `/c/[...path]`'s `generateMetadata` does for every
+  `openGraph: { images: [stillImage(path)] }` in its metadata, as `/play/[...path]`'s `generateMetadata` does for every
   content page without an `opengraphThumbnail` (Content); a new static page does the same. It can't be an `opengraph-image.tsx`: a root one can't know which page
   it's for, and Next.js refuses one under a catch-all segment ("Catch-all must be the last part of the URL"), which
   fails the build and takes the dev server down.

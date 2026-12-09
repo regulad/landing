@@ -38,7 +38,8 @@ const nextConfig: NextConfig = {
 
   // A file the cards read at run time rather than import, which tracing doesn't find by itself:
   // tsParticles' browser bundle, which src/lib/og/particles.ts runs in jsdom. For every route ("/*",
-  // as Next.js's docs give it), since the cards' routes sit in route groups, and it's 166 KB.
+  // as Next.js's docs give it), rather than the cards' and the stills' alone (/card/, /_github and
+  // /og/), and it's 166 KB.
   outputFileTracingIncludes: {
     "/*": ["./node_modules/@tsparticles/slim/tsparticles.slim.bundle.min.js"],
   },
@@ -48,6 +49,12 @@ const nextConfig: NextConfig = {
   redirects: async () => [
     { source: "/gallery", destination: "https://www.instagram.com/anirregularlad", permanent: false },
     { source: "/portfolio", destination: "https://github.com/regulad", permanent: false },
+    // The play side's pages moved under /play (Parker, 2026-12-09), from /connect, /blog, /search and /c/, where a
+    // link from elsewhere may still point. Permanent, as the move is. A query, such as /search's, goes along.
+    { source: "/connect", destination: "/play/connect", permanent: true },
+    { source: "/blog", destination: "/play/blog", permanent: true },
+    { source: "/search", destination: "/play/search", permanent: true },
+    { source: "/c/:path*", destination: "/play/:path*", permanent: true },
   ],
 
   // A video in the photo store (src/lib/photoStore.ts), a .webm, imports as its URL, which neither bundler does by

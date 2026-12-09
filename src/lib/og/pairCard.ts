@@ -199,16 +199,27 @@ export function notAcceptable(formats: readonly CardFormat[]): Response {
 const CARD_FORMATS: readonly CardFormat[] = ["webp", "gif", "png", "jpeg"];
 
 /**
- * A card's image metadata, with `alt`, for its opengraph-image.tsx's generateImageMetadata: one image,
- * whose id, which Next.js puts in the image's URL (/opengraph-image-…/card.webp?…), ends in .webp.
- * Discord animates a link preview's image only when its URL's path ends in .webp, whatever its
- * Content-Type and og:image:type say (https://github.com/discord/discord-api-docs/issues/8756;
- * AGENTS.md, "The OpenGraph cards"), and Next.js gives a generated image's URL no extension of its
- * own. A request that takes no WebP is still sent the
- * format it takes from that URL (pairCardResponse).
+ * The last segment of a card's URL (cardImage), which ends in .webp: Discord animates a link preview's
+ * image only when its URL's path ends in .webp, whatever its Content-Type and og:image:type say
+ * (https://github.com/discord/discord-api-docs/issues/8756; AGENTS.md, "The OpenGraph cards"). A
+ * request that takes no WebP is still sent the format it takes from that URL (pairCardResponse).
  */
-export function cardImageMetadata(alt: string) {
-    return [{ id: "card.webp", alt, size: CARD_SIZE, contentType: CARD_TYPES.webp }];
+export const CARD_FILE = "card.webp";
+
+/**
+ * The OpenGraph image of the paired page at `path` (src/lib/pairs.ts), its card, described by `alt`,
+ * for its metadata's `openGraph.images`: /card/<path>/card.webp, or /card/card.webp for /'s
+ * (src/app/card/[...path]/route.ts). Its size and type are given, as a still's are (stillImage), so a
+ * scraper such as Discord's needn't fetch it to measure it.
+ */
+export function cardImage(path: string, alt: string) {
+    return {
+        url: `/card${path === "/" ? "" : path}/${CARD_FILE}`,
+        width: CARD_SIZE.width,
+        height: CARD_SIZE.height,
+        type: CARD_TYPES.webp,
+        alt,
+    };
 }
 
 /** How a card is drawn, besides which pages it's between. */

@@ -2,7 +2,7 @@ import Image, { type StaticImageData } from "next/image";
 import feedIconFile from "./Feed-icon.svg";
 import styles from "./feedIcon.module.css";
 
-// The feed icon, after the blog's name in /blog's heading, which links to the blog's feed (src/app/(play)/blog/page.tsx,
+// The feed icon, after the blog's name in /play/blog's heading, which links to the blog's feed (src/app/play/blog/page.tsx,
 // Parker, 2026-12-08). Feed-icon.svg is Wikimedia Commons' File:Feed-icon.svg
 // (https://commons.wikimedia.org/wiki/File:Feed-icon.svg), unchanged: SHA-1 4a2b83e67aa129081104766d87307332d9d8e194,
 // which Commons' imageinfo gives for it, and SHA-256 6382e9f44fbafd0d9079d2c742f716c9bd74e67174fae7f8909f2189e63c5844

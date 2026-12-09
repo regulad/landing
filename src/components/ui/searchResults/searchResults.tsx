@@ -7,7 +7,7 @@ import { searchText } from "@/constants";
 import { search, type FoundPage } from "@/lib/pagefind";
 import { useShowSearchQuery } from "../searchBox/searchBox";
 
-// /search's results: the pages Pagefind finds in the browser for the query in the URL, `q`, as a
+// /play/search's results: the pages Pagefind finds in the browser for the query in the URL, `q`, as a
 // numbered list, each page's title a link to it, over the stretch of its text where the terms were
 // found, the found words marked. They're plain HTML, which classic.css draws as IE9 would.
 

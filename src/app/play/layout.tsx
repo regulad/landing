@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BLOG_PATH, navLinks } from "@/lib/content";
+import { BLOG_PATH, PLAY_PATH, navLinks } from "@/lib/content";
 import "./classic.css";
 import "./classicAddendum.css"
 // GitHub's colors for a highlighted code block's tokens (src/lib/rehypeHighlight.ts), light and dark by
@@ -23,7 +23,7 @@ export default async function Layout({children, footer}: Readonly<{ children: Re
     const navigation = await navLinks();
     // we treat htmlSurrogate the same as an html for the purpose of applying the IE9 style after the style reset
     return (
-        // The query /search shows, for the search box above it in the nav.
+        // The query /play/search shows, for the search box above it in the nav.
         <SearchQueryProvider>
             <VTClapboardWrapper classic>
                 <main lang="en" className="mb-32">
@@ -45,7 +45,7 @@ export default async function Layout({children, footer}: Readonly<{ children: Re
                                     {/* One line: a line may otherwise break after the logo, an inline-block, or
                                         between the words. */}
                                     <span className="whitespace-nowrap text-2xl">
-                                        <Link href="/play">
+                                        <Link href={PLAY_PATH}>
                                             {/* Its centre on the text's, measured against Tinos at this size to within
                                                 half a pixel. stemWidth: Tinos 700's, a lowercase l drawn at 400px in
                                                 Chrome measuring 0.1413em. It spins when the pointer crosses
@@ -58,7 +58,7 @@ export default async function Layout({children, footer}: Readonly<{ children: Re
                                         {/* Spaced by the row's gap rather than by margins, so that a link that starts
                                             a line, on a window too narrow for them all, isn't indented. */}
                                         <div className="flex flex-wrap items-baseline gap-x-2">
-                                            <Link href="/connect">
+                                            <Link href="/play/connect">
                                                 Connect
                                             </Link>
                                             <Link href={BLOG_PATH}>
@@ -79,7 +79,7 @@ export default async function Layout({children, footer}: Readonly<{ children: Re
                             </nav>
                             <hr className="pageSpanBreak" />
                             {/* Below the header, navigating between play pages goes through a mosaic (mosaic.tsx), but
-                                from /blog to an entry whose thumbnail is in view, which goes through the blog's
+                                from /play/blog to an entry whose thumbnail is in view, which goes through the blog's
                                 transition (blogTransition.tsx). */}
                             <Mosaic>
                                 <BlogTransition>
@@ -95,7 +95,7 @@ export default async function Layout({children, footer}: Readonly<{ children: Re
                                         <FooterLine segments={line} fLinks />
                                     </p>
                                 ))}
-                                {/* The lines a page adds, from the footer slot (./@footer): /blog's credit for the
+                                {/* The lines a page adds, from the footer slot (./@footer): /play/blog's credit for the
                                     feed icon, which no other page draws (Parker, 2026-12-08). */}
                                 {footer}
                             </Mosaic>

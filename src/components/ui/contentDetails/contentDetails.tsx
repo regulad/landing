@@ -5,7 +5,7 @@ import type { Tag } from "@/constants";
 import { parseDay, type ContentMetadata } from "@/lib/content";
 import styles from "./contentDetails.module.css";
 
-// What a content page draws under its title, in its metadata block (src/components/ui/metadataBlock/), and /blog under
+// What a content page draws under its title, in its metadata block (src/components/ui/metadataBlock/), and /play/blog under
 // each entry's (BlogBrowser): its tags, between middle dots that no line starts or ends with
 // (contentDetails.module.css), but for `deadlock`, a pill before them, and the days it was
 // written and updated, if it gives them, as Parker's old blog (regulad.github.io/old-blog) drew a

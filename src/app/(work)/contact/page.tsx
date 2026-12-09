@@ -2,9 +2,12 @@ import { contactText, email, socials } from "@/constants";
 import { Button } from "@/components/ui/button";
 import { BogusEmail } from "@/components/ui/bogusEmail/bogusEmail";
 import React from "react";
+import { cardImage } from "@/lib/og/pairCard";
 
 export const metadata = {
   title: "Contact",
+  // Its card, its tiles turning away onto /play/connect (src/app/card/[...path]/route.ts).
+  openGraph: { images: [cardImage("/contact", "Parker Wahle's contact page, its tiles turning away onto its classic counterpart")] },
 };
 
 export default function Contact() {

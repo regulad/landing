@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import PlayLayout from "./(play)/layout";
+import PlayLayout from "./play/layout";
 import Link from "next/link";
 
 // The site's 404, for every URL that matches no page, on either side, and for any notFound(): a play-side page

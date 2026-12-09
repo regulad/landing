@@ -51,7 +51,7 @@ async function writeSearchIndex({ outputs, projectDir }: BuildContext): Promise<
 
     /**
      * `pathname` as a URL has it, percent-encoded. Next.js 16.4.6 hands a page over at its path as it is, such as
-     * `/c/blog/space test`, where the sitemap's URL for it has `/c/blog/space%20test` (2026-12-08). The URL parser
+     * `/play/blog/space test`, where the sitemap's URL for it has `/play/blog/space%20test` (2026-12-08). The URL parser
      * encodes what a pathname has to, and leaves an escape as it is, so either comes out the same.
      */
     const urlPathname = (pathname: string): string => new URL(pathname, "http://pathname.invalid").pathname;

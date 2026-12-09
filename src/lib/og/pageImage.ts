@@ -40,7 +40,7 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 //   comments, those text nodes are written out as one. Once a Takumi release parses them
 //   (https://github.com/kane50613/takumi/issues/2948), this patch can go.
 // - A closed <details> keeps only its <summary>, and a drop-down <select> only its selected <option>,
-//   which is what a browser draws of them. Takumi 2.22.1 draws every child of both, so /blog's still
+//   which is what a browser draws of them. Takumi 2.22.1 draws every child of both, so /play/blog's still
 //   had its filter's box open over its first entry, and its sort's options side by side (2026-12-08;
 //   https://github.com/kane50613/takumi/issues/2958, https://github.com/kane50613/takumi/issues/2959).
 //   Once a Takumi release fixes one, its half of this patch can go.

@@ -4,11 +4,11 @@ import { blogName, siteDescription, siteOrigin, tabTitle } from "@/constants";
 import { BLOG_PATH, FEED_PATH, FEED_TYPE, blogEntries, parseDay } from "@/lib/content";
 
 // /rss.xml (FEED_PATH): the blog's feed, RSS 2.0, of its entries (blogEntries, src/lib/content.ts), newest first, as
-// /blog lists them, by `feed` (jpmonette/feed). Every page's head links to it (the root layout's `alternates`), and
-// /blog's heading does (src/app/(play)/blog/page.tsx). It's titled as /blog's tab is, and described as /blog is, by the
+// /play/blog lists them, by `feed` (jpmonette/feed). Every page's head links to it (the root layout's `alternates`), and
+// /play/blog's heading does (src/app/play/blog/page.tsx). It's titled as /play/blog's tab is, and described as /play/blog is, by the
 // site's description. Each entry is its title, its address at siteOrigin, as og:url and the sitemap give it, the day
-// it was written, its tags, its description, which is its frontmatter's alone, as on /blog, and its thumbnail, if it
-// has one of its own (AGENTS.md, "Content"). It's prerendered at build, as /blog is, since nothing in it depends on a
+// it was written, its tags, its description, which is its frontmatter's alone, as on /play/blog, and its thumbnail, if it
+// has one of its own (AGENTS.md, "Content"). It's prerendered at build, as /play/blog is, since nothing in it depends on a
 // request.
 
 export const dynamic = "force-static";

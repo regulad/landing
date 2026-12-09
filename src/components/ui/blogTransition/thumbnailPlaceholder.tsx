@@ -2,7 +2,7 @@ import { useId } from "react";
 import { OMIT_ATTRIBUTE } from "@/lib/og/markers";
 import { OG_VIEWPORT } from "@/lib/og/viewport";
 
-// What a still of a page shows on /blog (BlogThumbnail) until it has loaded, in place of the blurDataURL
+// What a still of a page shows on /play/blog (BlogThumbnail) until it has loaded, in place of the blurDataURL
 // that next/image's `placeholder="blur"` takes (Parker, 2026-12-08): a still is drawn when it's first asked
 // for, which takes seconds (AGENTS.md, "The OpenGraph cards"), and has no blurDataURL, since none exists until
 // it's drawn. So it's a fake: a play page as a still shows one, in blocks, blurred, in the page's own colors
@@ -47,7 +47,7 @@ const TEXT_OPACITY = 0.45;
 type Block = Readonly<{ x: number; y: number; width: number; height: number; fill: string; opacity?: number }>;
 
 /**
- * A play page, in its still's viewport (OG_VIEWPORT), by the boxes of what /og/c/blog/lipsum's still drew there
+ * A play page, in its still's viewport (OG_VIEWPORT), by the boxes of what /og/play/blog/lipsum's still drew there
  * (2026-12-08; the search box's, once it was 13.1875em wide, by /og/play's): the header's logo, name, links, search
  * box and button, and the rule under it; then the title, tags, day, the rule under them, and eight lines of text. The
  * title is wider than lipsum's, as a title is.

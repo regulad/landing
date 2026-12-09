@@ -240,10 +240,10 @@ export const contactText = {
   afterEmail: ", or on any of the social media platforms linked below.",
 };
 
-/** The blog's name: /blog's title and heading, and its link in the play side's navigation. */
+/** The blog's name: /play/blog's title and heading, and its link in the play side's navigation. */
 export const blogName = "Blog";
 
-/** The words of /blog's controls above its entries and its pager below them (BlogList), in Parker's words (2026-12-08). */
+/** The words of /play/blog's controls above its entries and its pager below them (BlogList), in Parker's words (2026-12-08). */
 export const blogBrowserText = {
   sort: "Sort",
   filter: "Filter",
@@ -259,7 +259,7 @@ export const blogBrowserText = {
   pager: { first: "«", previous: "‹", next: "›", last: "»" },
 };
 
-/** /connect's text, around its address and its list of socials. */
+/** /play/connect's text, around its address and its list of socials. */
 export const connectText = {
   intro: "Wanna reach out to me? Awesome! The more, the merrier.",
   beforeEmail: "I'd prefer an email: ",
@@ -267,18 +267,18 @@ export const connectText = {
 };
 
 /**
- * The search's words: the play side's search box's (SearchBox) and /search's (SearchResults), in the 404 page's voice
+ * The search's words: the play side's search box's (SearchBox) and /play/search's (SearchResults), in the 404 page's voice
  * (src/app/not-found.tsx), which Claude wrote at Parker's direction (2026-12-07). [COUNT] and [SEARCH_TERM], which
  * Pagefind's own strings write so, are filled in with how many pages a search found and what it was for.
  */
 export const searchText = {
-  /** The search's name: /search's title and heading, the box's button, and its text box's name for assistive technology. */
+  /** The search's name: /play/search's title and heading, the box's button, and its text box's name for assistive technology. */
   name: "Search",
-  /** The line above /search's results, by how many there are. */
+  /** The line above /play/search's results, by how many there are. */
   zeroResults: `I don't have a page with "[SEARCH_TERM]" on it.`,
   oneResult: `I have [COUNT] page with "[SEARCH_TERM]" on it:`,
   manyResults: `I have [COUNT] pages with "[SEARCH_TERM]" on them:`,
-  /** The line /search draws in place of its results when it can't search. */
+  /** The line /play/search draws in place of its results when it can't search. */
   failed: "I can't search my pages right now.",
 };
 
@@ -292,11 +292,11 @@ export const tags = [
   "homelab",
   "llm",
   "timekeeping",
-  // A page with it is one of the blog's entries, which /blog lists (blogEntries, src/lib/content.ts).
+  // A page with it is one of the blog's entries, which /play/blog lists (blogEntries, src/lib/content.ts).
   "blog",
   // A page with it doesn't exist when NODE_ENV is production (contentPaths, src/lib/content.ts).
   "placeholder",
-  // A tag no page has, left here to show that /blog's filter offers only the tags its entries carry (BlogBrowser;
+  // A tag no page has, left here to show that /play/blog's filter offers only the tags its entries carry (BlogBrowser;
   // Parker, 2026-12-08).
   "bogey",
 ] as const;
@@ -360,8 +360,8 @@ export const playFooterLines = [
 ] satisfies FooterSegment[][];
 
 /**
- * The lines the play side's footer adds on /blog alone, after `playFooterLines`, from the play layout's footer slot
- * (src/app/(play)/@footer/blog/page.tsx): the credit for the feed icon beside its heading (FeedIcon; AGENTS.md,
+ * The lines the play side's footer adds on /play/blog alone, after `playFooterLines`, from the play layout's footer slot
+ * (src/app/play/@footer/blog/page.tsx): the credit for the feed icon beside its heading (FeedIcon; AGENTS.md,
  * "Licenses"), which no other page draws, by Parker (2026-12-08), in words Claude
  * wrote at his direction. The licenses are Mozilla's tri-license, as Wikimedia Commons gives it for the icon.
  */

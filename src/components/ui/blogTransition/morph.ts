@@ -1,20 +1,20 @@
-// The blog's morph (Parker, 2026-12-08). A click on a link from /blog to an entry with a thumbnail of
+// The blog's morph (Parker, 2026-12-08). A click on a link from /play/blog to an entry with a thumbnail of
 // its own (opengraphThumbnail, src/lib/content.ts), while the thumbnail is in the window, morphs the
 // entry into its page, in place of the zoom (blogTransition.tsx), since such a thumbnail isn't a still
 // of the page for the zoom to grow into it. Each part of the entry's details (MorphPart) moves and
 // resizes into the same part of the page's metadata block (src/components/ui/metadataBlock/), as a
 // view transition moves an element that has the same view-transition-name before and after: its
 // title, its tags, the `deadlock` pill among them on its own, its days, and its thumbnail into its
-// title background. The rest of /blog fades out, and the rest of the page fades in. Back, like every
-// other way to /blog, goes through the mosaic.
+// title background. The rest of /play/blog fades out, and the rest of the page fades in. Back, like every
+// other way to /play/blog, goes through the mosaic.
 //
-// Each part is marked by an attribute (morphPart), in its details' scope (MORPH_SCOPE): on /blog, an
+// Each part is marked by an attribute (morphPart), in its details' scope (MORPH_SCOPE): on /play/blog, an
 // entry that morphs, and on a content page, its metadata block. The parts are named (nameParts) only
 // for the view transition: an entry's as its click is taken, and its page's as the page commits
 // (blogTransition.tsx's MorphArrival). Each <ViewTransition> that React mounts has React start a view
 // transition, whatever its class (trackEnterViewTransitions, react-dom 19.3.1), so a <ViewTransition>
-// around each part would start one for every navigation to /blog or a content page, and for every
-// swipe of /blog's pager.
+// around each part would start one for every navigation to /play/blog or a content page, and for every
+// swipe of /play/blog's pager.
 
 /** The type the blog's morph carries (Next.js's transitionTypes), by which its view transition is told. */
 export const BLOG_MORPH_TYPE = "blog-morph";
@@ -23,7 +23,7 @@ export const BLOG_MORPH_TYPE = "blog-morph";
 export const TEXT_PARTS = ["title", "tags", "pill", "written", "updated"] as const;
 
 /**
- * The parts of a page's details: its text, and its picture, a thumbnail on /blog and the title background on its
+ * The parts of a page's details: its text, and its picture, a thumbnail on /play/blog and the title background on its
  * page.
  */
 const PARTS = [...TEXT_PARTS, "picture"] as const;

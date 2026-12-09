@@ -28,7 +28,7 @@
 // - Its own URL, which src/mdx-components.tsx links the image to, so that a click opens the diagram in a new tab, where it
 //   can be zoomed: no browser opens a data URL as a page of its own (MDN's "data: URLs", "Security issues"). Each diagram
 //   is named by its SVG's SHA-256, as `<hash>.svg`, and the file exports them all, by name, as `diagrams`, which
-//   src/app/(play)/diagram/[file]/route.ts serves at /diagram/<name>. The image carries that path as a `diagram` prop.
+//   src/app/diagram/[file]/route.ts serves at /diagram/<name>. The image carries that path as a `diagram` prop.
 // - A diagram Mermaid can't parse fails the build at its line. Mermaid's warnings, such as for an icon no pack has
 //   (`fal:fa-car`), go to the build's log, since @mdx-js/loader reports a file's errors but not its warnings.
 //

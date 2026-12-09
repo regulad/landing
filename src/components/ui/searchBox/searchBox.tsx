@@ -17,11 +17,11 @@ import { searchText } from "@/constants";
 import { preloadSearch, SEARCH_PATH, warmSearch } from "@/lib/pagefind";
 import styles from "./searchBox.module.css";
 
-// The play side's search box, in its navigation's right-hand block (src/app/(play)/layout.tsx): a
-// text box and a button, which go to /search with what's typed as `q`. It's Next.js's <Form>, so
+// The play side's search box, in its navigation's right-hand block (src/app/play/layout.tsx): a
+// text box and a button, which go to /play/search with what's typed as `q`. It's Next.js's <Form>, so
 // it goes there client-side, prefetched once it's in view, and it's a plain HTML form before a
 // script runs. It starts Pagefind as the visitor heads for it, and loads the parts of the index each
-// term needs as it's typed, so /search doesn't wait on them (src/lib/pagefind.ts).
+// term needs as it's typed, so /play/search doesn't wait on them (src/lib/pagefind.ts).
 //
 // On a device that types through an on-screen keyboard, an IME, it's a link instead, like the nav's
 // others, which asks for the query in the browser's own prompt, though that blocks the main thread
@@ -38,10 +38,10 @@ import styles from "./searchBox.module.css";
 // accepted for the convertible's sake: there, after each load, the link shows until the mouse
 // first moves, and then the box takes its place.
 
-/** The query /search shows, which the box shows too, and a way to set it; "" on any other page. */
+/** The query /play/search shows, which the box shows too, and a way to set it; "" on any other page. */
 const SearchQueryContext = createContext<{ query: string; show: (query: string) => void }>({ query: "", show: () => {} });
 
-/** Holds the query /search shows, for the search box: around the play side's pages, which the box sits above. */
+/** Holds the query /play/search shows, for the search box: around the play side's pages, which the box sits above. */
 export function SearchQueryProvider({ children }: Readonly<{ children: ReactNode }>) {
     const [query, show] = useState("");
     const value = useMemo(() => ({ query, show }), [query]);
@@ -49,7 +49,7 @@ export function SearchQueryProvider({ children }: Readonly<{ children: ReactNode
 }
 
 /**
- * Shows `query` in the search box while the component calling it is mounted, as /search does its
+ * Shows `query` in the search box while the component calling it is mounted, as /play/search does its
  * own, which the box can't read from the URL: reading it would take its every page's box out of the
  * prerendered HTML, rendering it in the browser only once the page has hydrated.
  */
@@ -66,7 +66,7 @@ let mouseSeen = false;
 
 export function SearchBox() {
     const { query } = useContext(SearchQueryContext);
-    // What's typed, until /search shows another query, or a page shows none.
+    // What's typed, until /play/search shows another query, or a page shows none.
     const [value, setValue] = useState(query);
     const [shown, setShown] = useState(query);
     if (query !== shown) {
@@ -112,7 +112,7 @@ export function SearchBox() {
         // The room the layout gives it beside the links, which it fills, on the text's baseline. What it
         // takes up beside them is its least, the link's width, from a copy of the link that isn't drawn,
         // since the room's size, a container's, is its parent's rather than its own; the links make room
-        // for that before they wrap (src/app/(play)/layout.tsx).
+        // for that before they wrap (src/app/play/layout.tsx).
         <Form
             ref={form}
             action={SEARCH_PATH}
@@ -146,7 +146,7 @@ export function SearchBox() {
                 <button type="submit" className={`${styles.box}${coarseHidden}`}>
                     {searchText.name}
                 </button>
-                {/* Without a script, it goes to /search, which can't search without one either. */}
+                {/* Without a script, it goes to /play/search, which can't search without one either. */}
                 <Link href={SEARCH_PATH} onClick={askForQuery} className={`${styles.prompt} hidden${coarseShown}`}>
                     {searchText.name}
                 </Link>

@@ -12,13 +12,13 @@ import { OG_SIZE, PAGE_SCALE } from "./viewport";
 // The OpenGraph image of a page with no counterpart on the other side, so no card between the two
 // (pairCard.ts): the page itself, still, as PNG, as next/og draws its images, or as JPEG for a
 // request that takes no PNG. It's drawn as the cards draw their pages (pageImage.ts), at their size
-// and scale, in their scheme, or in another that its URL's ?mode asks for, as /blog's thumbnails do
+// and scale, in their scheme, or in another that its URL's ?mode asks for, as /play/blog's thumbnails do
 // (BlogBrowser).
 //
 // /og/<path> serves it for the page at <path> (src/app/og/[...path]/route.ts), and a page points to
 // it in its metadata (stillImage). It can't be an opengraph-image.tsx beside such a page: Next.js
 // gives a metadata image no way to know the page it's for, so one at the root couldn't draw each
-// page, and none can sit under a catch-all segment such as /c/[...path], since its URL would follow
+// page, and none can sit under a catch-all segment such as /play/[...path], since its URL would follow
 // the catch-all.
 
 /** The page at `path` of the site at `origin`, still, in `format`, drawn as a browser preferring `colorScheme` shows it. */
@@ -65,7 +65,7 @@ export function stillImage(path: string, title: string, colorScheme: ColorScheme
 }
 
 /**
- * The OpenGraph image of the play side's page at `path`, titled `title`, which /blog shows as its thumbnail too:
+ * The OpenGraph image of the play side's page at `path`, titled `title`, which /play/blog shows as its thumbnail too:
  * `thumbnail`, an image of its own, if it has one (a content page's opengraphThumbnail, src/lib/content.ts), or else a
  * still of it (stillImage).
  */

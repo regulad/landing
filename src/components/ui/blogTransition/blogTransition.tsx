@@ -21,7 +21,7 @@ import { useMosaic } from "../mosaic/mosaic";
 import { BLOG_MORPH_TYPE, MORPH_SCOPE_SELECTOR, morphName, morphPart, nameParts, type NamedParts, TEXT_PARTS } from "./morph";
 import { StillPlaceholder } from "./thumbnailPlaceholder";
 
-// The blog's transition (Parker, 2026-12-07). A click on a link from /blog to one of its entries,
+// The blog's transition (Parker, 2026-12-07). A click on a link from /play/blog to one of its entries,
 // while the entry's thumbnail (BlogThumbnail) is in the window, grows the thumbnail to the window's
 // size, stretched to the window's shape, while the entry's page loads. Once the page commits, it
 // fades in over FADE_IN_SECONDS where the thumbnail is, at the size the thumbnail had grown to, and
@@ -46,7 +46,7 @@ import { StillPlaceholder } from "./thumbnailPlaceholder";
 // takes over in a view transition. The navigation carries BLOG_TRANSITION_TYPE, and a
 // <ViewTransition> that enters as the entry's page commits (Arrival) has React start one, as React
 // does for any that enters, whatever its class (trackEnterViewTransitions in react-dom-client). The
-// root's old snapshot, /blog, stays as it is. The thumbnail, named THUMBNAIL_NAME, has a group of
+// root's old snapshot, /play/blog, stays as it is. The thumbnail, named THUMBNAIL_NAME, has a group of
 // its own above the root's, which grows on by the thumbnail's keyframes, from its start on the
 // document's timeline, and fades out over the page, which is under it in the same place: the page
 // fading in. The root's new snapshot, the page, is live. GROWTH_PROPERTY, animated on <html> from
@@ -153,7 +153,7 @@ const fadeBlur = (share: string, width: string) => `blur(calc(${FADE_BLUR_PIXELS
 // None of the UA's crossfade: Arrival animates the thumbnail's group, and the page follows the
 // growth. The page's viewport, and the play page's, are invalid until Arrival gives <html> the
 // window's size and SWAP_PROPERTY, which leaves #htmlSurrogate its own width, and the play page's
-// viewport the window's, so neither changes /blog's old snapshot.
+// viewport the window's, so neither changes /play/blog's old snapshot.
 const VIEW_TRANSITION_STYLE = `
 @property ${GROWTH_PROPERTY} {
   syntax: "<number>";
@@ -215,9 +215,9 @@ const ofText = (pseudo: string) => TEXT_PARTS.map((part) => `${morphing}::view-t
 
 // Every part, the root among them, takes MORPH_SECONDS by MORPH_EASING. A part of text's snapshots are drawn at their
 // own size, from the top left of its box, rather than stretched to the box, which is a block as wide as its column on
-// /blog and as the measure on the page, and MorphArrival scales them by the ratio of their font sizes. They cross-fade
+// /play/blog and as the measure on the page, and MorphArrival scales them by the ratio of their font sizes. They cross-fade
 // in a pair that's blended as the UA's cross-fade is, and blur as they go, as the zoom's fade does. The picture, a
-// thumbnail on /blog and a title background on the page, is drawn at its box's width and from its top, as the UA draws
+// thumbnail on /play/blog and a title background on the page, is drawn at its box's width and from its top, as the UA draws
 // it, and clipped to the box as the box takes the title background's shape, so that a thumbnail of the same picture
 // lines up with it.
 const MORPH_STYLE = `
@@ -261,7 +261,7 @@ type Flight = ZoomFlight | MorphFlight;
 /** The zoom, from the click until the entry's page has grown to the window's size. */
 interface ZoomFlight {
     kind: "zoom";
-    /** The path it leaves, /blog's. */
+    /** The path it leaves, /play/blog's. */
     from: string;
     /** The path of the entry's page, which it goes to. */
     to: string;
@@ -276,11 +276,11 @@ interface ZoomFlight {
 /** The morph (morph.ts), from the click until the entry's page has taken over. */
 interface MorphFlight {
     kind: "morph";
-    /** The path it leaves, /blog's. */
+    /** The path it leaves, /play/blog's. */
     from: string;
     /** The path of the entry's page, which it goes to. */
     to: string;
-    /** The parts of the entry's details on /blog, named from the click. */
+    /** The parts of the entry's details on /play/blog, named from the click. */
     parts: NamedParts;
     /** The document it's in. */
     document: Document;
@@ -516,7 +516,7 @@ function Arrival({ growthRef, onLanded }: Readonly<{ growthRef: RefObject<Growth
 }
 
 /**
- * The entry's page taking /blog's place as it commits, in the view transition React starts for the <ViewTransition>
+ * The entry's page taking /play/blog's place as it commits, in the view transition React starts for the <ViewTransition>
  * this enters in: the page's parts are named as the entry's are, so that each of the entry's moves into its own, and
  * those of text grow or shrink by the ratio of their font sizes, as the title does from an <h2>'s to an <h1>'s. Without
  * one, as in a browser without view transitions or their types, the page shows at once.
@@ -531,7 +531,7 @@ function MorphArrival({ flight, onLanded }: Readonly<{ flight: MorphFlight, onLa
         }
         const root = document.documentElement;
         const name = root.style.viewTransitionName;
-        // Keeps React from cancelling the root's snapshot (above), in which the rest of /blog fades out and the rest of
+        // Keeps React from cancelling the root's snapshot (above), in which the rest of /play/blog fades out and the rest of
         // the page fades in.
         root.style.setProperty("view-transition-name", "root");
         const scope = document.querySelector(MORPH_SCOPE_SELECTOR);
@@ -579,7 +579,7 @@ export interface ThumbnailSource {
 const PLACEHOLDER_STYLE = ["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat"] as const;
 
 /**
- * A blog entry's thumbnail on /blog (BlogBrowser), which a link to the entry's page, at the path
+ * A blog entry's thumbnail on /play/blog (BlogBrowser), which a link to the entry's page, at the path
  * `href`, grows from while it's in the window, or which morphs into the page's title background, for
  * an entry that morphs (morph.ts). It's a <picture>, whose `sources` the browser
  * chooses from by their media, and whose <img> takes next/image's props, as the "Art direction" of

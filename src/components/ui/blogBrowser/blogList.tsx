@@ -21,17 +21,17 @@ import { useVisitedLinks, VISITED_ISLAND_ATTRIBUTE } from "@/lib/visitedLinks";
 import { type MosaicNavigation, useMosaic } from "../mosaic/mosaic";
 import styles from "./blogList.module.css";
 
-// /blog's entries as the URL's query has them (Parker, 2026-12-08): sorted by `sort`, filtered to those with every one
-// of the `tag`s, and in pages of PAGE_SIZE, at `page`. The controls beside /blog's heading, a filter and a sort
-// (BlogListControls), and the pager below the entries, write the query: the controls are a form that goes to /blog
+// /play/blog's entries as the URL's query has them (Parker, 2026-12-08): sorted by `sort`, filtered to those with every one
+// of the `tag`s, and in pages of PAGE_SIZE, at `page`. The controls beside /play/blog's heading, a filter and a sort
+// (BlogListControls), and the pager below the entries, write the query: the controls are a form that goes to /play/blog
 // with theirs, and the pager's pages are links. So a view is an address, which Back and Forward, a reload, and a link
 // someone shares keep. A change the pager makes, or Back or Forward between pages of a view, swipes the entries, and
 // one the controls make, or Back or Forward between views, moves them into their places, rather than going through
 // the mosaic as a play page does (BlogView). The entries are BlogBrowser's, drawn on the server, which this only
 // orders and chooses from.
 //
-// /blog is prerendered, so its HTML is the view without a query: reading the query (useSearchParams) takes a Suspense
-// boundary, as /search's results do, which the build renders as its fallback, that view.
+// /play/blog is prerendered, so its HTML is the view without a query: reading the query (useSearchParams) takes a Suspense
+// boundary, as /play/search's results do, which the build renders as its fallback, that view.
 
 /** An entry, with what it's sorted and filtered by, and its markup, drawn on the server. */
 export interface BlogItem {
@@ -133,7 +133,7 @@ function hrefOf(path: string, view: View): string {
 }
 
 type ControlsProps = Readonly<{
-    /** /blog's path, which the controls and the pager go to. */
+    /** /play/blog's path, which the controls and the pager go to. */
     path: string;
     /** The tags the filter offers. */
     offered: readonly string[];
@@ -142,7 +142,7 @@ type ControlsProps = Readonly<{
 type Props = ControlsProps & Readonly<{ items: readonly BlogItem[] }>;
 
 /**
- * /blog's controls, the filter and the sort, as the URL's query has them, which go beside its heading (Parker,
+ * /play/blog's controls, the filter and the sort, as the URL's query has them, which go beside its heading (Parker,
  * 2026-12-08), apart from the entries, so each reads the query for itself.
  */
 export function BlogListControls(props: ControlsProps) {
@@ -157,7 +157,7 @@ function BlogControlsFromUrl(props: ControlsProps) {
     return <BlogControls {...props} view={viewOf(useSearchParams(), props.offered)} />;
 }
 
-/** /blog's entries and pager, as the URL's query has them. */
+/** /play/blog's entries and pager, as the URL's query has them. */
 export function BlogList(props: Props) {
     return (
         <Suspense fallback={<BlogView {...props} query={new URLSearchParams()} />}>
@@ -243,7 +243,7 @@ interface Turn {
  * 2026-12-08), in place of Next.js's jump to the page's top (`scroll`), the controls' move leaves it where it is, and
  * Back and Forward leave it where the browser puts it, as they do everywhere (Scroll).
  *
- * Any other change of the view, such as the play side's navigation's link to /blog, shows its page in place of the
+ * Any other change of the view, such as the play side's navigation's link to /play/blog, shows its page in place of the
  * shown one at once, through the mosaic. So does every change for a visitor who prefers reduced motion, about whose
  * navigations the mosaic asks no claimer (mosaic.tsx), and the pager's still takes the window to the list's top, at once.
  */
@@ -297,7 +297,7 @@ function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URL
         }
     }
 
-    /** A turn to the view at `url`, if it's another view of /blog, or else null. */
+    /** A turn to the view at `url`, if it's another view of /play/blog, or else null. */
     const turnTo = (url: URL, animated: boolean, scroll: Scroll): Turn | null => {
         const element = list.current;
         if (!element || url.pathname !== path) return null;
@@ -309,10 +309,10 @@ function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URL
         return { href: to, direction, from: element.getBoundingClientRect().height, animated, scroll };
     };
 
-    // The pager's links, the controls' submissions, and Back and Forward within /blog, which the mosaic would draw. A
+    // The pager's links, the controls' submissions, and Back and Forward within /play/blog, which the mosaic would draw. A
     // link's or a form's navigation is the claimer's, and Back's or Forward's is the browser's.
     const claim = useEffectEvent(({ url, trigger }: MosaicNavigation) => {
-        // Not another link to /blog, such as the play side's navigation's, which goes through the mosaic.
+        // Not another link to /play/blog, such as the play side's navigation's, which goes through the mosaic.
         if (trigger instanceof HTMLAnchorElement && !pager.current?.contains(trigger)) return false;
         const scroll = trigger === null ? "restore" : trigger instanceof HTMLAnchorElement ? "lift" : "keep";
         const taken = turnTo(url, true, scroll);
@@ -320,7 +320,7 @@ function BlogView({ path, items, offered, query }: Props & Readonly<{ query: URL
         setTurn(taken);
         // To the address the link or the form gave, which the mosaic shows whole: a form's has its query in the form's
         // order, rather than hrefOf's. By the native history, which Next.js's router follows ("Native History API,"
-        // Next.js's docs) without asking the server for the page: /blog is the same for every query, which only this
+        // Next.js's docs) without asking the server for the page: /play/blog is the same for every query, which only this
         // reads, and router.push asked for one it hadn't prefetched, such as a sort's, and moved 164 ms after the change
         // under `next dev` (2026-12-08).
         if (trigger) list.current?.ownerDocument.defaultView?.history.pushState(null, "", url.href);
@@ -457,7 +457,7 @@ function PaneEntries({ items, pane }: Readonly<{ items: readonly BlogItem[], pan
 
 /**
  * The filter, the tags, each a checkbox, in a box that opens over the entries rather than moving them, and then the
- * sort, a dropdown, at the column's right edge (Parker, 2026-12-08): a form that goes to /blog with them as any of them
+ * sort, a dropdown, at the column's right edge (Parker, 2026-12-08): a form that goes to /play/blog with them as any of them
  * changes, leaving out the page, so that a new view starts at its first. Each control is keyed by its value in the
  * view, so that one the visitor changed is the view's again after Back or Forward, as it would be with the value bound,
  * which would put the old value back until the navigation commits. The filter's box stays

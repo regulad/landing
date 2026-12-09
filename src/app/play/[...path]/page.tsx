@@ -5,11 +5,12 @@ import { authorName, siteOrigin, webzoneName } from "@/constants";
 import { contentHref, contentPaths, loadContent, resolveContentPath } from "@/lib/content";
 import { pageImage } from "@/lib/og/pageStill";
 
-// A page for every MDX file in content/ but index.mdx, at its path there (src/lib/content.ts).
+// A page for every MDX file in content/ but index.mdx, at /play/ and its path there (src/lib/content.ts), beside the
+// play side's own pages under /play, which no file's path may be.
 
 type Props = Readonly<{ params: Promise<{ path: string[] }> }>;
 
-// Every page is prerendered; any other path under /c/ is a 404.
+// Every page is prerendered; any other path under /play/ that isn't one of the play side's own pages is a 404.
 export const dynamicParams = false;
 
 export async function generateStaticParams(): Promise<{ path: string[] }[]> {

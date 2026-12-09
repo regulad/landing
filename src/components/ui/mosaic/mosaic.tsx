@@ -22,7 +22,7 @@ import { OMIT_ATTRIBUTE } from "@/lib/og/markers";
 // motion gets every page at once.
 //
 // A transition of its own can take a navigation from the mosaic, as the blog's does
-// (src/components/ui/blogTransition/), and /blog's list (src/components/ui/blogBrowser/blogList.tsx),
+// (src/components/ui/blogTransition/), and /play/blog's list (src/components/ui/blogBrowser/blogList.tsx),
 // by claiming it (useMosaic): the mosaic asks each claimer about a click or a submission before
 // holding it, and about Back or Forward before its page renders, and the page a claimed navigation
 // goes to is shown whole, without the blocks. A claimed click or submission is stopped as a held one
@@ -148,7 +148,7 @@ export function Mosaic({ children }: Readonly<{ children: ReactNode }>) {
                     return (
                         // Past the page's left and top edges by a quarter of it, where a block at the edge
                         // spreads before it's moved into place. No page's part below its header is so small
-                        // that a quarter of it is less than MAX_BLOCK: the least, /search's without a query in
+                        // that a quarter of it is less than MAX_BLOCK: the least, /play/search's without a query in
                         // a window 375 pixels wide, is 263 tall (2026-12-07).
                         <filter
                             key={block}
@@ -264,7 +264,7 @@ function MosaicDriver({ page, claimers }: Readonly<{ page: RefObject<HTMLDivElem
             const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
             // A link that opens elsewhere, or goes to another site, or to a fragment of this page, is the
             // browser's or <FragmentLink>'s. So is one whose type names something other than a page, such as
-            // /blog's to the blog's feed, which a browser may download, leaving the blocks grown over a page
+            // /play/blog's to the blog's feed, which a browser may download, leaving the blocks grown over a page
             // that no new address replaces.
             if (!(anchor instanceof HTMLAnchorElement) || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
             if (anchor.type && !/^text\/html\s*(?:;|$)/i.test(anchor.type)) return;

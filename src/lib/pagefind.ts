@@ -6,10 +6,10 @@
 // site uses, as Pagefind 1.6.0 gives them.
 
 /**
- * The search's page, src/app/(play)/search/, which the play side's search box goes to (SearchBox),
+ * The search's page, src/app/play/search/, which the play side's search box goes to (SearchBox),
  * with what's typed as `q`.
  */
-export const SEARCH_PATH = "/search";
+export const SEARCH_PATH = "/play/search";
 
 /** A page a search found, as a result's `data()` gives it. */
 export type FoundPage = {

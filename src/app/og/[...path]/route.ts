@@ -8,7 +8,7 @@ import { stillResponse } from "@/lib/og/pageStill";
 // drawn when first asked for, from the deployment answering, and Vercel's CDN keeps it.
 //
 // ?mode=light or ?mode=dark draws the page as a browser preferring that scheme shows it, as
-// /_github's does, and without one, as the cards are drawn (CARD_COLOR_SCHEME): /blog's thumbnails
+// /_github's does, and without one, as the cards are drawn (CARD_COLOR_SCHEME): /play/blog's thumbnails
 // ask for the scheme the visitor's browser prefers (BlogBrowser).
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {

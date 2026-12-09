@@ -1,9 +1,12 @@
-import { connectText, email, socials } from "@/constants";
+import { connectText, email, socials, webzoneName } from "@/constants";
 import React from "react";
 import { BogusEmail } from "@/components/ui/bogusEmail/bogusEmail";
+import { cardImage } from "@/lib/og/pairCard";
 
 export const metadata = {
   title: "Connect",
+  // Its card, its tiles turning away onto /contact (src/app/card/[...path]/route.ts).
+  openGraph: { images: [cardImage("/play/connect", `${webzoneName}'s Connect page, its tiles turning away onto its modern counterpart`)] },
 };
 
 export default function Contact() {

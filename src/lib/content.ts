@@ -6,12 +6,17 @@ import { join, relative, sep } from "node:path";
 import type { MDXContent } from "mdx/types";
 import type { StaticImageData } from "next/image";
 import { tags, type Tag } from "@/constants";
+import { PAIRS } from "@/lib/pairs";
+import { SEARCH_PATH } from "@/lib/pagefind";
 
 // The play side's pages, as MDX in content/ at the repository's root (AGENTS.md, "Content").
-// content/index.mdx is /play, and every other file is a page at /c/ and its path under content/:
-// content/nav/gallery.mdx is /c/nav/gallery. The files directly in content/nav/ are also the play
+// content/index.mdx is /play, and every other file is a page at /play/ and its path under content/:
+// content/nav/gallery.mdx is /play/nav/gallery. The files directly in content/nav/ are also the play
 // side's navigation. All of it is found at build: the pages are prerendered (generateStaticParams
-// in src/app/(play)/c/[...path]/page.tsx), and the play layout reads the navigation then.
+// in src/app/play/[...path]/page.tsx), and the play layout reads the navigation then.
+
+/** /play, the play side's front page, content/index.mdx, under which every play page is (Parker, 2026-12-09). */
+export const PLAY_PATH = "/play";
 
 const CONTENT = join(process.cwd(), "content");
 
@@ -38,7 +43,7 @@ export interface ContentMetadata {
     /** The day it was last updated (parseDay), drawn under that; left out, or null, if it hasn't been. */
     "updated-date"?: string | null;
     /**
-     * The page's OpenGraph image, which /blog shows as its thumbnail too (pageImage, src/lib/og/pageStill.ts), in place
+     * The page's OpenGraph image, which /play/blog shows as its thumbnail too (pageImage, src/lib/og/pageStill.ts), in place
      * of a still of the page: an image named by its path, as a Markdown image is, such as `"@gimp/dl30rock.og.png"`,
      * which the file's compilation imports (src/lib/remarkFrontmatterImages.ts).
      */
@@ -166,18 +171,22 @@ export async function contentPaths(): Promise<string[][]> {
         .filter((entry) => entry.isFile() && entry.name.endsWith(".mdx"))
         .map((entry) => relative(CONTENT, join(entry.parentPath, entry.name)).slice(0, -".mdx".length).split(sep))
         .filter((path) => path.join("/") !== "index");
+    // A file at the address of one of the play side's own pages would be hidden behind it, so it fails the build.
+    for (const path of paths) {
+        if (PLAY_PAGES.has(contentHref(path))) throw new Error(`content/${path.join("/")}.mdx is at ${contentHref(path)}, the address of a page of the play side's own`);
+    }
     if (PLACEHOLDERS_EXIST) return paths;
     const placeholder = await Promise.all(paths.map(async (path) => (await loadContent(path)).metadata.tags?.includes("placeholder")));
     return paths.filter((_, index) => !placeholder[index]);
 }
 
 /**
- * The address of the page at `path` (contentPaths): /c/ and its path under content/, each segment percent-encoded, so
- * that a file whose name has a space, such as `lipsum copy.mdx`, is at a valid URL, `/c/blog/lipsum%20copy`, which is
- * the pathname a browser shows for it, and which a link's, the sitemap's and og:url's are.
+ * The address of the page at `path` (contentPaths): /play/ and its path under content/, each segment percent-encoded,
+ * so that a file whose name has a space, such as `lipsum copy.mdx`, is at a valid URL, `/play/blog/lipsum%20copy`,
+ * which is the pathname a browser shows for it, and which a link's, the sitemap's and og:url's are.
  */
 export function contentHref(path: readonly string[]): string {
-    return `/c/${path.map(encodeURIComponent).join("/")}`;
+    return `${PLAY_PATH}/${path.map(encodeURIComponent).join("/")}`;
 }
 
 /** `segment` percent-decoded, or as it is if it isn't valid percent-encoding. */
@@ -190,7 +199,7 @@ function decodeSegment(segment: string): string {
 }
 
 /**
- * The page (contentPaths) that a request for /c/ and `segments` is for, or undefined if it's for none. Next.js 16.4.6
+ * The page (contentPaths) that a request for /play/ and `segments` is for, or undefined if it's for none. Next.js 16.4.6
  * hands a catch-all's segments to a page percent-encoded under `next dev`, `lipsum%20copy` for a file named
  * `lipsum copy.mdx`, which no file's name is (2026-12-08), so a segment matches a file's name as it is or decoded.
  */
@@ -211,7 +220,7 @@ export async function loadContent(path: readonly string[]): Promise<{ Content: M
     return { Content: file.default, metadata: checkMetadata(path, file.metadata) };
 }
 
-/** Every Mermaid diagram in content/, as SVG, by the name it's served at (src/app/(play)/diagram/[file]/route.ts). */
+/** Every Mermaid diagram in content/, as SVG, by the name it's served at (src/app/diagram/[file]/route.ts). */
 export async function contentDiagrams(): Promise<Map<string, string>> {
     const files = await Promise.all([["index"], ...(await contentPaths())].map(importContent));
     return new Map(files.flatMap((file) => Object.entries(file.diagrams ?? {})));
@@ -228,13 +237,16 @@ export async function navLinks(): Promise<{ href: string; title: string }[]> {
     return links.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.title.localeCompare(b.title));
 }
 
-/** The blog's page, src/app/(play)/blog/, which lists its entries (blogEntries). */
-export const BLOG_PATH = "/blog";
+/** The blog's page, src/app/play/blog/, which lists its entries (blogEntries). */
+export const BLOG_PATH = `${PLAY_PATH}/blog`;
+
+/** The play side's own pages under /play, beside content's, whose addresses no content file may have (contentPaths). */
+const PLAY_PAGES: ReadonlySet<string> = new Set([BLOG_PATH, SEARCH_PATH, ...PAIRS.map(([, play]) => play)]);
 
 /** The blog's feed, RSS 2.0, of its entries (src/app/rss.xml/route.ts), at the path Next.js's docs give one. */
 export const FEED_PATH = "/rss.xml";
 
-/** The feed's media type, which its response, its link in every page's head, and /blog's link to it give. */
+/** The feed's media type, which its response, its link in every page's head, and /play/blog's link to it give. */
 export const FEED_TYPE = "application/rss+xml";
 
 /**

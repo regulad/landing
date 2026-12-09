@@ -10,7 +10,7 @@ import { CARD_COLOR_SCHEME } from "@/lib/og/pairCard";
 import { pageImage, stillImage } from "@/lib/og/pageStill";
 import { BlogList, BlogListControls } from "./blogList";
 
-// /blog's browser of the blog's entries, the pages tagged `blog` (blogEntries, src/lib/content.ts),
+// /play/blog's browser of the blog's entries, the pages tagged `blog` (blogEntries, src/lib/content.ts),
 // found at build, since the page is prerendered (Parker, 2026-12-07). Each is its title, a link to
 // its page, over its tags and days (ContentDetails) and its description, beside its thumbnail, drawn
 // here, on the server; BlogList orders them, filters them, and pages them, as the URL's query asks,
@@ -25,7 +25,7 @@ const THUMBNAIL_SHARE = 1 / 3;
 /** The tag every entry has, which the filter doesn't offer. */
 const BLOG_TAG = "blog";
 
-/** /blog's browser, under `heading`, the page's own, which its controls go beside. */
+/** /play/blog's browser, under `heading`, the page's own, which its controls go beside. */
 export async function BlogBrowser({ heading }: Readonly<{ heading: ReactNode }>) {
     const entries = await blogEntries();
     // The tags the filter offers: those an entry has, in `tags`' order (src/constants.ts), so that a tag no entry
@@ -46,7 +46,7 @@ export async function BlogBrowser({ heading }: Readonly<{ heading: ReactNode }>)
                 <div className="my-(--classic-paragraph-margin) *:my-0!">
                     {heading}
                 </div>
-                {/* At the right, as the play layout's search box is in its header (src/app/(play)/layout.tsx), on the
+                {/* At the right, as the play layout's search box is in its header (src/app/play/layout.tsx), on the
                     heading's line or under it, and under it as far above the rule below as the search box is above the
                     header's, by the rule's margin, which the row took back (Parker, 2026-12-08). On the heading's line,
                     the heading's margin is deeper. */}
@@ -55,10 +55,10 @@ export async function BlogBrowser({ heading }: Readonly<{ heading: ReactNode }>)
                 </div>
             </div>
             {/* Left out of the search index (src/lib/searchAdapter.ts): its text is the entries', from their
-                frontmatter, rather than /blog's own. */}
+                frontmatter, rather than /play/blog's own. */}
             <div data-pagefind-ignore>
                 <BlogList path={BLOG_PATH} offered={offered} items={entries.map((entry) => {
-                    // Its page's OpenGraph image (src/app/(play)/c/[...path]/page.tsx): its own (opengraphThumbnail), or
+                    // Its page's OpenGraph image (src/app/play/[...path]/page.tsx): its own (opengraphThumbnail), or
                     // else a still of the page, at an OpenGraph image's aspect ratio, the fallback for an entry without a
                     // thumbnail of its own (Parker, 2026-12-07).
                     const thumbnail = pageImage(entry.href, entry.title, entry.opengraphThumbnail);

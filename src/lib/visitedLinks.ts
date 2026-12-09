@@ -36,7 +36,7 @@ function record(path: string): void {
 
 /**
  * Marks an island in the page whose links its own useVisitedLinks marks, rather than the page's: one inside a
- * Suspense boundary, such as /blog's entries (BlogList), which React hydrates after the page around it, so that
+ * Suspense boundary, such as /play/blog's entries (BlogList), which React hydrates after the page around it, so that
  * marking its links when the page's effects run would give them an attribute React's hydration doesn't expect.
  */
 export const VISITED_ISLAND_ATTRIBUTE = "data-visited-island";

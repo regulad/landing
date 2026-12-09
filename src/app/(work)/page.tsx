@@ -7,9 +7,12 @@ import React from "react";
 import portraitPicture from "@/assets/f5/f5a2635f93ef5634c18cf164b8cc07d1335c9811233a66c704cf5a1747344ae6.jpg";
 import Link from "next/link";
 import ParticleBackground from "@/components/ui/particleBackground/particleBackground";
+import { cardImage } from "@/lib/og/pairCard";
 
 export const metadata = {
   title: "About Me",
+  // Its card, its tiles turning away onto /play (src/app/card/[...path]/route.ts).
+  openGraph: { images: [cardImage("/", "Parker Wahle's homepage, its tiles turning away onto its classic counterpart")] },
 };
 
 export default function Home() {

@@ -5,12 +5,12 @@ import { PAIRS } from "@/lib/pairs";
 
 /**
  * /sitemap.xml, for search engines (AGENTS.md, "Search engines"): every page of the site at its
- * address at siteOrigin, on every deployment, as og:url gives it. That's the clapboard's pairs, /blog,
+ * address at siteOrigin, on every deployment, as og:url gives it. That's the clapboard's pairs, /play/blog,
  * and the play side's content pages; a new page outside them adds itself here. It's prerendered at
  * build, since nothing in it depends on a request.
  *
  * A content page gives the day it was updated, or else written, as its lastmod. The paired pages and
- * /blog give none: Google uses a lastmod only if it's "consistently and verifiably" accurate, and its docs ask
+ * /play/blog give none: Google uses a lastmod only if it's "consistently and verifiably" accurate, and its docs ask
  * for one left out over one guessed ("Build and submit a sitemap"; "Sitemaps FAQs", 2008). No page
  * gives a changefreq or priority, which Google ignores.
  */
