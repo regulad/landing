@@ -184,6 +184,31 @@
     list-style-type: decimal !important;
 }
 
+/* A list inside another list has no margin above or below it, and a ul's bullets go from disc to circle to square
+   as it nests: CSS 2.1's sample style sheet for HTML 4 (Appendix D), "based on extensive research into current UA
+   practice" in IE9's day, has the margins, and HTML's rendering section (15.3.7), which today's browsers follow, has
+   both. The selectors are spelled out rather than written with :is(), so that the OpenGraph images' renderer draws
+   them too. */
+#htmlSurrogate ul ul:not(.immune):not(.immune *),
+#htmlSurrogate ul ol:not(.immune):not(.immune *),
+#htmlSurrogate ol ul:not(.immune):not(.immune *),
+#htmlSurrogate ol ol:not(.immune):not(.immune *) {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+#htmlSurrogate ul ul,
+#htmlSurrogate ol ul {
+    list-style-type: circle !important;
+}
+
+#htmlSurrogate ul ul ul,
+#htmlSurrogate ul ol ul,
+#htmlSurrogate ol ul ul,
+#htmlSurrogate ol ol ul {
+    list-style-type: square !important;
+}
+
 #htmlSurrogate li:not(.immune):not(.immune *) {
     margin: 0 !important;
     padding: 0 !important;
