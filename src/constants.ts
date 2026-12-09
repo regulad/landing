@@ -249,6 +249,8 @@ export const blogBrowserText = {
   filter: "Filter",
   /** The sort's options, by the value each gives the query's `sort`, in the order the dropdown lists them. */
   sorts: { title: "Alphabetical by Title", oldest: "Oldest First", newest: "Newest First" },
+  /** What the sort shows in place of its value in a window narrower than Tailwind's `xs` (Parker, 2026-12-08). */
+  sortAtRest: "...",
   /**
    * The pager's links to the first page, the one before, the one after, and the last, in typographic characters rather
    * than ASCII's `|<` and `<` (Parker, 2026-12-08). They're guillemets because Tinos, which the play side draws text in,
