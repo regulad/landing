@@ -537,7 +537,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   rather than 1,221 (Chrome 158, 2026-12-08).
 - A rule on the play side spans the column, as the rest of the page's text does, and only one marked `pageSpanBreak`
   spans the page: the play layout's, under its header and after its page (`classicAddendum.css`, Parker,
-  2026-12-07).
+  2026-12-07). A content page's footnotes, which `remark-gfm` puts in a `<section data-footnotes>` at its end, come
+  after one across the column, as its body comes after its metadata block's (`ContentSection` in
+  `mdx-components.tsx`, Parker, 2026-12-09).
   <!-- LTeX: rules#=THE_SUPERLATIVE -->
 - A page's metadata is an article's (`generateMetadata` in `src/app/(play)/c/[...path]/page.tsx`), with as much of
   OpenGraph's data as the frontmatter fills (Parker, 2026-12-06): its `description`, which is optional, and without

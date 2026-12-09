@@ -8,7 +8,8 @@ import { readSidecar, tooltip, videoSize } from "@/lib/photoStore";
 
 // The components @next/mdx draws content/'s MDX with, which Next.js requires of the App Router
 // (its "mdx-components.tsx" convention). Everything is plain HTML, which each side styles, but
-// links, images, and paragraphs of nothing but images, which are photo grids.
+// links, images, paragraphs of nothing but images, which are photo grids, and the footnotes'
+// section, which a rule comes before.
 
 /**
  * The sizes a photo in content may be given, by a tag in its alt text (liftClasses), and how tall
@@ -176,10 +177,25 @@ function ContentParagraph({ children, ...props }: ComponentProps<"p">) {
     return onlyImages(children) ? <div className="my-[1em] flex flex-wrap gap-2">{children}</div> : <p {...props}>{children}</p>;
 }
 
+/**
+ * A section in content. remark-gfm puts a page's footnotes in one marked data-footnotes, at its end (next.config.ts),
+ * which comes after a rule across the column, as the page's body comes after its metadata block's (Parker, 2026-12-09).
+ * The page's own rule, after it, spans the page (pageSpanBreak, in classicAddendum.css).
+ */
+function ContentSection(props: ComponentProps<"section">) {
+    return (
+        <>
+            {"data-footnotes" in props && <hr />}
+            <section {...props} />
+        </>
+    );
+}
+
 const components: MDXComponents = {
     a: ContentLink,
     img: ContentImage,
     p: ContentParagraph,
+    section: ContentSection,
 };
 
 export function useMDXComponents(): MDXComponents {
