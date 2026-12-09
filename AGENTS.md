@@ -916,9 +916,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   `Search` needs its width there. Its full width, 13.1875em, is the one Chrome 158 gave a text box of 20 characters,
   its default, in Tinos at 16 px, 211 px, so every browser draws it alike, Takumi included, which had drawn it 228 px
   wide. A container's size is its parent's, so a copy of the link that isn't drawn gives the room its least width.
-  Where the link doesn't fit beside the links, the links wrap, rather than the link going under them. Measured in
-  Chrome 158 under `next dev` (2026-12-08), the box was 211 px wide at 640 px, 114 at 536, and the link from 534 px
-  down, on the links' baseline. Under 402 px, `Blog` went to a second line.
+  Where the links and the link don't fit beside the site's name, they go together to a line of their own under it,
+  rather than the links wrapping one by one (Parker, 2026-12-08). The search takes the room the links leave it there
+  too, so with a mouse it's the box again. Measured in Chrome 158 under `next dev` (2026-12-08), the box was 211 px
+  wide at 640 px, 114 at 536, and the link from 534 px down to 403, on the links' baseline. From 402 px down, the
+  links and the search were on the second line, and the box was 211 px wide at 402, 195 at 375 and 140 at 320.
 - On a device that types through an on-screen keyboard, an IME, the box is a link like Connect, which asks for the
   query in the browser's own prompt, `window.prompt` (Parker, 2026-12-07). It blocks the main thread while it's open,
   by Parker's choice, the one exception to the Speed goal. No media query tells whether a device has an IME, so it's
