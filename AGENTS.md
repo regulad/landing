@@ -427,7 +427,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 <!-- LTeX: rules-=SERIAL_COMMA_ON -->
 - `/blog` shows its entries as the URL's query asks (`BlogList`, `src/components/ui/blogBrowser/blogList.tsx`, Parker,
   2026-12-08): sorted by `sort`, which is `title`, `oldest`, or `newest`, the default, the order `blogEntries` gives;
-  filtered to those with any of its `tag` values; and in pages of `PAGE_SIZE`, 5, at `page`. A value it doesn't take,
+  filtered to those with every one of its `tag` values, rather than any of them (Parker, 2026-12-08); and in pages of `PAGE_SIZE`, 5, at `page`. A value it doesn't take,
   such as a sort there isn't or a tag no entry has, is left out, and a page past the last is the last. The controls,
   the filter's checkboxes in a `<details>` and then a dropdown for the sort, are a `<Form>` that goes to `/blog` with
   them as any of them changes, leaving out the page. The pager below, `« ‹ 1 2 › »`, is links. So each

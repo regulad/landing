@@ -21,8 +21,8 @@ import { useVisitedLinks, VISITED_ISLAND_ATTRIBUTE } from "@/lib/visitedLinks";
 import { type MosaicNavigation, useMosaic } from "../mosaic/mosaic";
 import styles from "./blogList.module.css";
 
-// /blog's entries as the URL's query has them (Parker, 2026-12-08): sorted by `sort`, filtered to those with any of
-// the `tag`s, and in pages of PAGE_SIZE, at `page`. The controls beside /blog's heading, a filter and a sort
+// /blog's entries as the URL's query has them (Parker, 2026-12-08): sorted by `sort`, filtered to those with every one
+// of the `tag`s, and in pages of PAGE_SIZE, at `page`. The controls beside /blog's heading, a filter and a sort
 // (BlogListControls), and the pager below the entries, write the query: the controls are a form that goes to /blog
 // with theirs, and the pager's pages are links. So a view is an address, which Back and Forward, a reload, and a link
 // someone shares keep. A change the pager makes, or Back or Forward between pages of a view, swipes the entries, and
@@ -98,7 +98,7 @@ const COMPARE: Record<Sort, (a: BlogItem, b: BlogItem) => number> = {
 /** What the query asks to see. */
 interface View {
     sort: Sort;
-    /** The tags an entry has to have one of, or none, for every entry. */
+    /** The tags an entry has to have, every one of them (Parker, 2026-12-08), or none, for every entry. */
     tags: readonly string[];
     /** The page, from 1. */
     page: number;
@@ -118,7 +118,7 @@ function viewOf(query: URLSearchParams, offered: readonly string[]): View {
 /** The entries of `items` that `asked` shows, and the view it is: a page past the last is the last. */
 function pageOf(items: readonly BlogItem[], asked: View) {
     const shown = items
-        .filter((item) => asked.tags.length === 0 || item.tags.some((tag) => asked.tags.includes(tag)))
+        .filter((item) => asked.tags.every((tag) => item.tags.includes(tag)))
         .toSorted(COMPARE[asked.sort]);
     const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
     const view = { ...asked, page: Math.min(asked.page, pages) };
