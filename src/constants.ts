@@ -11,6 +11,7 @@ import {
   TbBrandNpm,
   TbBrandPrintables,
   TbBrandSpotify,
+  TbBrandSteam,
   TbBrandThingiverse,
   TbBrandTwitch,
   TbBrandWikipedia,
@@ -84,6 +85,12 @@ export const socials = [
     "name": "Spotify",
     "iconComponent": TbBrandSpotify,
     "url": "https://open.spotify.com/user/regularperson0001",
+    "isPriority": false
+  },
+  {
+    "name": "Steam",
+    "iconComponent": TbBrandSteam,
+    "url": "https://steamcommunity.com/id/regulad0/",
     "isPriority": false
   },
   {
