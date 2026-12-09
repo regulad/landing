@@ -48,16 +48,17 @@ type Block = Readonly<{ x: number; y: number; width: number; height: number; fil
 
 /**
  * A play page, in its still's viewport (OG_VIEWPORT), by the boxes of what /og/c/blog/lipsum's still drew there
- * (2026-12-08): the header's logo, name, links, search box and button, and the rule under it; then the title,
- * tags, day, the rule under them, and eight lines of text. The title is wider than lipsum's, as a title is.
+ * (2026-12-08; the search box's, once it was 13.1875em wide, by /og/play's): the header's logo, name, links, search
+ * box and button, and the rule under it; then the title, tags, day, the rule under them, and eight lines of text. The
+ * title is wider than lipsum's, as a title is.
  */
 const BLOCKS: readonly Block[] = [
     { x: 32, y: 8, width: 39, height: 35, fill: "--classic-link", opacity: TEXT_OPACITY },
     { x: 79, y: 16, width: 187, height: 21, fill: "--classic-link", opacity: TEXT_OPACITY },
     { x: 274, y: 22, width: 53, height: 15, fill: "--classic-link", opacity: TEXT_OPACITY },
     { x: 335, y: 22, width: 31, height: 15, fill: "--classic-link", opacity: TEXT_OPACITY },
-    { x: 476, y: 17, width: 228, height: 25, fill: "--classic-border-dark" },
-    { x: 478, y: 19, width: 224, height: 21, fill: "--classic-field" },
+    { x: 493, y: 17, width: 211, height: 25, fill: "--classic-border-dark" },
+    { x: 495, y: 19, width: 207, height: 21, fill: "--classic-field" },
     { x: 709, y: 17, width: 59, height: 25, fill: "--classic-button-face" },
     { x: 8, y: 52, width: 784, height: 1, fill: "--classic-border-dark" },
     { x: 32, y: 80, width: 240, height: 28, fill: "--classic-canvas-text", opacity: TEXT_OPACITY },

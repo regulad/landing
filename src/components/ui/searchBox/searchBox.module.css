@@ -1,0 +1,19 @@
+/* The room the play layout's links leave the search box (searchBox.tsx): a container, so that the box can tell when
+   it's too narrow for the text box at its least with the button beside it, and shows the link that asks for the query
+   in a prompt in their place (Parker, 2026-12-08). */
+.room {
+    container-type: inline-size;
+}
+
+/* The text box at its least, 7em; the space between it and the button, Tinos' 0.25em; and the button: its label,
+   searchText.name, "Search", which Tinos draws 2.7206em wide (43.53 px at 16 px in Chrome 158, 2026-12-08), and its
+   padding and border at each side, 6px and 2px (classic.css). A label of another width needs its width here. */
+@container (width < calc(7em + 0.25em + 2.7206em + 2 * (6px + 2px))) {
+    .box {
+        display: none;
+    }
+
+    .prompt {
+        display: inline;
+    }
+}

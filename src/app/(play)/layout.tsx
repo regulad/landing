@@ -36,9 +36,11 @@ export default async function Layout({children, footer}: Readonly<{ children: Re
                                 {/* The links on the left and the search box on the right, where Windows' hourglass
                                     once was (ac71870), and the work side's header once had its Linktree button. A
                                     flex row inside the nav, which classic.css makes a block, with the box's text on
-                                    the links' baseline; the box goes under the links, still on the right, once they
-                                    leave it no room beside them. */}
-                                <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                                    the links' baseline. The box takes the room the links leave it, which it fills,
+                                    and shrinks to fit it, and in a room too narrow for it, it's the link that asks
+                                    for the query in a prompt (searchBox.tsx, Parker, 2026-12-08). Where even that
+                                    has no room, the links wrap, rather than the box going under them. */}
+                                <div className="flex items-baseline justify-between gap-x-2">
                                     <div>
                                         {/* One line: a line may otherwise break after the logo, an inline-block, or
                                             between the words. The links after it wrap as they like. */}
@@ -75,7 +77,7 @@ export default async function Layout({children, footer}: Readonly<{ children: Re
                                             </Fragment>
                                         ))}
                                     </div>
-                                    <div className="ml-auto">
+                                    <div className="grow">
                                         <SearchBox />
                                     </div>
                                 </div>

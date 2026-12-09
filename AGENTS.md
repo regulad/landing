@@ -447,8 +447,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   margin back, as the metadata block does (Content). The heading takes a paragraph's margin rather than an `<h1>`'s
   (`--classic-paragraph-margin`, `classic.css`), since it names a list rather than a page (Parker, 2026-12-08): on a
   box at the body text's size around it, since an em of the `<h1>` is twice that. In a window too narrow for both, the
-  controls go under the heading, still at the right, as the play layout's search box goes under its links. They're as
-  far above the rule below as that box is above the header's, by the rule's margin (Parker, 2026-12-08). The filter
+  controls go under the heading, still at the right, where the play layout's search box is. They're as far above the
+  rule below as that box is above the header's, by the rule's margin (Parker, 2026-12-08). The filter
   offers only the tags some entry carries: `bogey`, in `tags` though no page has it, is left there to show it (Parker,
   2026-12-08). Its checkboxes are in a box that hangs from it, positioned absolutely, so it opens over the entries
   rather than moving them. It closes as a dropdown's list does, at a press outside it or at Escape, but stays open
@@ -908,8 +908,17 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   hourglass once was (`src/components/ui/searchBox/`), which goes to `/search?q=...`, a page of its own
   (`src/app/(play)/search/`). The box is Next.js's `<Form>`, so it navigates client-side, prefetching `/search` once
   in view, and without a script, it's a plain HTML form. It starts Pagefind as the visitor heads for it, and loads
-  each term's parts of the index as it's typed (`src/lib/pagefind.ts`), so `/search` doesn't wait on them. In a window
-  too narrow for it beside the links, it goes under them, still at the right (Parker, 2026-12-07).
+  each term's parts of the index as it's typed (`src/lib/pagefind.ts`), so `/search` doesn't wait on them.
+- The box takes the room the links leave it, at the right, and shrinks to fit it, from its full width down to 7em
+  (Parker, 2026-12-08). Where the room is too narrow for that and the button, the box is the link that asks for the
+  query in a prompt (below), whatever the pointer, rather than going under the links (Parker, 2026-12-08). The room
+  is a container (`searchBox.module.css`), whose query has the button's width written out: a label other than
+  `Search` needs its width there. Its full width, 13.1875em, is the one Chrome 158 gave a text box of 20 characters,
+  its default, in Tinos at 16 px, 211 px, so every browser draws it alike, Takumi included, which had drawn it 228 px
+  wide. A container's size is its parent's, so a copy of the link that isn't drawn gives the room its least width.
+  Where the link doesn't fit beside the links, the links wrap, rather than the link going under them. Measured in
+  Chrome 158 under `next dev` (2026-12-08), the box was 211 px wide at 640 px, 114 at 536, and the link from 534 px
+  down, on the links' baseline. Under 402 px, `Blog` went to a second line.
 - On a device that types through an on-screen keyboard, an IME, the box is a link like Connect, which asks for the
   query in the browser's own prompt, `window.prompt` (Parker, 2026-12-07). It blocks the main thread while it's open,
   by Parker's choice, the one exception to the Speed goal. No media query tells whether a device has an IME, so it's
@@ -918,8 +927,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - A convertible is where the media query is wrong: with its keyboard detached, Windows reports it in slate mode, and
   Chrome then reports a coarse pointer and no mouse at all, even with one plugged in, as on Parker's ROG Flow Z13
   (`GetAvailablePointerAndHoverTypesImpl` in Chromium's `ui/base/pointer/pointer_device_win.cc`). So once the visitor
-  moves or clicks a mouse, it's the box, until the document is reloaded, and on a convertible the link shows after
-  each load until the mouse first moves, a tradeoff Parker accepted (2026-12-07).
+  moves or clicks a mouse, it's the box where it has room, until the document is reloaded. On a convertible, the link
+  shows after each load until the mouse first moves, a tradeoff Parker accepted (2026-12-07).
 - `/search` finds its results in the browser, through Pagefind's JavaScript API, `pagefind.js`, which it loads from the
   site as it runs rather than bundling it, and draws them as plain HTML, which `classic.css` draws as IE9 would: a
   numbered list of the pages' titles, each a link, over the excerpt Pagefind marks the terms in. Pagefind's own UIs were

@@ -46,7 +46,7 @@ export async function BlogBrowser({ heading }: Readonly<{ heading: ReactNode }>)
                 <div className="my-(--classic-paragraph-margin) *:my-0!">
                     {heading}
                 </div>
-                {/* As the play layout's search box is in its header (src/app/(play)/layout.tsx), at the right, on the
+                {/* At the right, as the play layout's search box is in its header (src/app/(play)/layout.tsx), on the
                     heading's line or under it, and under it as far above the rule below as the search box is above the
                     header's, by the rule's margin, which the row took back (Parker, 2026-12-08). On the heading's line,
                     the heading's margin is deeper. */}

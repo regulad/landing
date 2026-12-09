@@ -15,6 +15,7 @@ import React, {
 import { flushSync } from "react-dom";
 import { searchText } from "@/constants";
 import { preloadSearch, SEARCH_PATH, warmSearch } from "@/lib/pagefind";
+import styles from "./searchBox.module.css";
 
 // The play side's search box, in its navigation's right-hand block (src/app/(play)/layout.tsx): a
 // text box and a button, which go to /search with what's typed as `q`. It's Next.js's <Form>, so
@@ -33,7 +34,7 @@ import { preloadSearch, SEARCH_PATH, warmSearch } from "@/lib/pagefind";
 // mouse and a keyboard plugged in (GetAvailablePointerAndHoverTypesImpl in Chromium's
 // ui/base/pointer/pointer_device_win.cc), as on Parker's ROG Flow Z13 (2026-12-07). So the box
 // follows the pointer actually in use: once the visitor moves or clicks a mouse, it's the box
-// whatever the media query says, until the document is reloaded. That's a tradeoff, which Parker
+// whatever the media query says, where it has room, until the document is reloaded. That's a tradeoff, which Parker
 // accepted for the convertible's sake: there, after each load, the link shows until the mouse
 // first moves, and then the box takes its place.
 
@@ -103,28 +104,53 @@ export function SearchBox() {
         form.current?.requestSubmit();
     };
 
+    // On a touchscreen, the link in place of the box, until a mouse is used.
+    const coarseHidden = mouse ? "" : " pointer-coarse:hidden";
+    const coarseShown = mouse ? "" : " pointer-coarse:inline";
+
     return (
-        <Form ref={form} action={SEARCH_PATH} role="search" onFocus={warmSearch} onPointerEnter={warmSearch}>
-            {/* A text box, not a search box: IE9 drew type="search" as text, and Chrome draws a search box
-                with a clear button of its own. Without a placeholder, which IE9 didn't draw. */}
-            <input
-                type="text"
-                name="q"
-                aria-label={searchText.name}
-                value={value}
-                onChange={(event) => {
-                    setValue(event.target.value);
-                    preloadSearch(event.target.value);
-                }}
-                className={mouse ? undefined : "pointer-coarse:hidden"}
-            />{" "}
-            <button type="submit" className={mouse ? undefined : "pointer-coarse:hidden"}>
-                {searchText.name}
-            </button>
-            {/* Without a script, it goes to /search, which can't search without one either. */}
-            <Link href={SEARCH_PATH} onClick={askForQuery} className={mouse ? "hidden" : "hidden pointer-coarse:inline"}>
-                {searchText.name}
-            </Link>
+        // The room the layout gives it beside the links, which it fills, on the text's baseline. What it
+        // takes up beside them is its least, the link's width, from a copy of the link that isn't drawn,
+        // since the room's size, a container's, is its parent's rather than its own; the links make room
+        // for that before they wrap (src/app/(play)/layout.tsx).
+        <Form
+            ref={form}
+            action={SEARCH_PATH}
+            role="search"
+            onFocus={warmSearch}
+            onPointerEnter={warmSearch}
+            className="grid items-baseline *:[grid-area:1/1]"
+        >
+            <span aria-hidden className="invisible justify-self-end">{searchText.name}</span>
+            {/* A flex row at the room's right, with a space's width, Tinos' 0.25em, between the box and the
+                button, since a flex row draws no text between its items. Where the room is too narrow for
+                the box at its least, it shows the link instead (searchBox.module.css). */}
+            <div className={`${styles.room} flex items-baseline justify-end gap-x-[0.25em]`}>
+                {/* A text box, not a search box: IE9 drew type="search" as text, and Chrome draws a search
+                    box with a clear button of its own. Without a placeholder, which IE9 didn't draw. It
+                    takes the room the links leave it, from its full width down to 7em (Parker, 2026-12-08):
+                    its width is 0, and it grows from there. The full width, 13.1875em, is the one Chrome 158
+                    gave a text box of 20 characters, its default, in Tinos at 16 px, 211 px, which every
+                    browser now draws (AGENTS.md's Goals: Reproducibility). */}
+                <input
+                    type="text"
+                    name="q"
+                    aria-label={searchText.name}
+                    value={value}
+                    onChange={(event) => {
+                        setValue(event.target.value);
+                        preloadSearch(event.target.value);
+                    }}
+                    className={`${styles.box} w-0 min-w-[7em] max-w-[13.1875em] grow${coarseHidden}`}
+                />
+                <button type="submit" className={`${styles.box}${coarseHidden}`}>
+                    {searchText.name}
+                </button>
+                {/* Without a script, it goes to /search, which can't search without one either. */}
+                <Link href={SEARCH_PATH} onClick={askForQuery} className={`${styles.prompt} hidden${coarseShown}`}>
+                    {searchText.name}
+                </Link>
+            </div>
         </Form>
     );
 }
