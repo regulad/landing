@@ -80,6 +80,12 @@ latest, 0.6.5, describes negotiator 0.6, but the constructor and `mediaTypes` th
 in: its README doesn't say it follows SemVer (checked 2026-11-29).
 <!-- LTeX: rules#=MASS_AGREEMENT -->
 
+## LLM usage
+
+<!--AI_USAGE_DISCLOSED-->
+Anthropic's Claude Code using the model Claude Opus 5.5 was used to accelerate the iteration of this project's code, not
+its prose: as [AGENTS.md](AGENTS.md) says, the site's prose is Parker's, apart from the few exceptions it lists.
+
 ## License
 
 Free software, under the GNU Affero General Public License, version 3 or (at your option) any later version
