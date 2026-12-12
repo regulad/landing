@@ -3,5 +3,5 @@
 // wrong: importing the original again leaves it as it is. scripts/checkPhotoStore.ts checks the size against the video.
 {
     width: 3840,
-    height: 1080,
+    height: 1186,
 }
