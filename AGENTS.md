@@ -894,7 +894,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   isn't exported.
 - They're in Git LFS (`.gitattributes`), by Parker's choice (2026-12-07): each is tens of megabytes, saved whole again
   at each change, every copy of which git's own history would keep. The photo store stays in git itself, since its
-  photos won't get too large. CI's checkout and Vercel's clone take only the pointers, which nothing they build reads.
+  photos won't get too large. CI's checkout takes only the pointers, which nothing it checks reads. Vercel's clone
+  takes the files, by the project's Git LFS setting (`regulad/homelab`'s `tofu/vercel`), since its build exports them
+  (below).
 <!-- LTeX: rules-=EN_UNPAIRED_QUOTES -->
 - A push sends them by Git LFS's `pre-push` hook. A clone's `pre-push` is pre-commit's, so regulad/dotfiles' Git
   template gives every clone Git LFS's as `.git/hooks/pre-push.legacy`, which pre-commit's runs first (its
@@ -911,14 +913,26 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   each the arguments it's given, such as `--port`, and stops the rest when one fails (pnpm 12.23.0, checked
   2026-12-07). `pnpm run a b` would hand `b` to `a` instead. So the watcher logs a file it can't export rather than
   failing. `next dev` alone doesn't export.
+- `pnpm build` runs the script before `next build`, so that a build has every PNG its pages import, Vercel's included
+  (Parker, 2026-12-13).
 - GIMP draws them, since nothing in Node.js draws an XCF as GIMP does. The one maintained reader,
   `@theprogrammingiantpanda/xcfreader` 1.1.0, drew `dl30rock.xcf`'s single opaque layer to the pixel, but not layers
   that blend, measured against GIMP 3.2's own export (2026-12-07): two Normal layers at partial opacity left 86,500 of
   240,000 pixels off by up to 44 of 255; ten blend modes, and a group with a layer mask, were off by up to 192, the mask ignored; and
   a text layer's edges were off by up to 26. It reads XCF up to version 12, where GIMP 3.2 saved the blend modes'
   test as version 23 and the text layer's as 19.
-- So a deployment has no `gimp/dist/`, since Vercel's build can't run GIMP: a page that imports from `@gimp/` builds
-  only where the script has run.
+- Vercel's build has no GIMP, so the script runs GIMP's own AppImage there, where `VERCEL` is set (`APPIMAGE`, Parker,
+  2026-12-13): GIMP 3.2.8, the version the Microsoft Store's package gives Parker, so that a deployment draws what he
+  sees. It's fetched once, checked against the SHA-256 gimp.org publishes, and kept in Next.js's build cache,
+  `.next/cache/gimp/`, which Vercel restores before each build, and it's extracted on each, since its batch mode needs
+  it extracted. In `amazonlinux:2023`, which Vercel's build image is based on, the script exported `dl30rock.xcf`'s
+  three PNGs the same to the byte as the Store's GIMP does on Windows, in 57 to 60 s with the AppImage to fetch and 26
+  to 34 s with it cached (2026-12-13). When the Store updates Parker's GIMP, `APPIMAGE` follows it, so that both still draw alike.
+- The AppImage's Python plug-in doesn't start there: its `AppRun` preloads its own libraries into every process GIMP
+  starts, which require a newer glibc than Amazon Linux 2023's 2.34 (`GLIBC_2.38 not found`), and the batch interpreter
+  `python-fu-eval` isn't registered. Script-Fu's is, so the script's batch program is Script-Fu, everywhere.
+- A checkout with Git LFS's pointers in place of the files, such as Vercel's without its Git LFS setting, fails the
+  script with a message that says so.
 
 ## Domains
 
@@ -1051,9 +1065,10 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
 
 ## Scripts
 
-- `scripts/` holds scripts that are run by hand, and that neither the build nor CI runs. Four are run by something
-  else too: `checkPhotoStore.ts` by pre-commit, `importPhotos.ts` and `altText.ts` by the photo-paste extension, and
-  `exportXcf.ts` by `pnpm dev`, the one with a package script (GIMP's files). Each one's header says how to run it.
+- `scripts/` holds scripts that are run by hand, and that CI doesn't run. Four are run by something else too:
+  `checkPhotoStore.ts` by pre-commit, `importPhotos.ts` and `altText.ts` by the photo-paste extension, and
+  `exportXcf.ts` by `pnpm dev` and `pnpm build`, the one the build runs and the one with package scripts (GIMP's
+  files). Each one's header says how to run it.
   - `xpCursors.ts` is a generator, run once: it wrote `src/app/play/xpCursors.css`, which `.gitattributes` marks
     `linguist-generated`.
   - `ogTimes.ts` times the OpenGraph images, on Parker's machine only (the limit on time, below).

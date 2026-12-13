@@ -13,11 +13,15 @@
  * it's saved, and deletes a deleted file's PNGs. A file it can't export is logged rather than ending it, since pnpm
  * would stop `next dev` with it.
  *
- * GIMP 3 draws them, in batch mode, all in one run: the program GIMP names, or GIMP_DEFAULT from PATH. Nothing in
- * Node.js draws an XCF as GIMP does (AGENTS.md, "GIMP's files"). sharp writes every PNG from GIMP's pixels, without
- * GIMP's metadata, whose Exif and tIME would make each run's bytes differ.
+ * GIMP 3 draws them, in batch mode, all in one run, by a Script-Fu program (exportScm): the program GIMP names, or on
+ * Vercel's build, which has no GIMP, GIMP's AppImage (APPIMAGE), or else GIMP_DEFAULT from PATH. Nothing in Node.js
+ * draws an XCF as GIMP does (AGENTS.md, "GIMP's files"). sharp writes every PNG from GIMP's pixels, without GIMP's
+ * metadata, whose Exif and tIME would make each run's bytes differ.
+ *
+ * `pnpm build` runs it before `next build`, so that a build has the PNGs its pages import.
  */
-import { spawn } from "node:child_process";
+import { type SpawnOptions, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { watch } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -46,6 +50,26 @@ const TEMPLATE_SUFFIX = "_TEMPLATE";
  */
 const GIMP_DEFAULT = process.platform === "win32" ? "gimp-3" : "gimp";
 
+/**
+ * GIMP's AppImage for x86-64 Linux, which Vercel's build runs: GIMP 3.2.8, the version the Microsoft Store's package
+ * (3.2.80.0) gives Parker, so that a build exports what he sees. Its SHA-256 is the one gimp.org/downloads publishes
+ * (checked 2026-12-13). On Amazon Linux 2023, which Vercel's build image is based on, it exported
+ * gimp/dl30rock.xcf to the pixel as the Store's GIMP does on Windows (2026-12-13).
+ */
+const APPIMAGE = {
+    url: "https://download.gimp.org/gimp/v3.2/linux/GIMP-3.2.8-x86_64.AppImage",
+    sha256: "8b43dc23e58a1b66ace9dd6d4d5f7e8532f3398e6109f95a1ec0b6ad036aa250",
+} as const;
+
+/** Where the AppImage is kept between builds: in Next.js's build cache, which Vercel restores before each. */
+const APPIMAGE_CACHE = join(ROOT, ".next", "cache", "gimp");
+
+/**
+ * The first line of a Git LFS pointer, which a checkout without Git LFS has in place of each of GIMP's files
+ * (`git-lfs/git-lfs`'s `docs/spec.md`).
+ */
+const LFS_POINTER = "version https://git-lfs.github.com/spec/v1";
+
 /** The canvas of gimp/thumbnail-and-opengraph_TEMPLATE.xcf, on which a page's thumbnails are drawn. */
 const THUMBNAIL_CANVAS = { width: 4126, height: 2160 } as const;
 
@@ -55,27 +79,41 @@ const YOUTUBE_SIZE = { width: 3840, height: 2160 } as const;
 /** How long a file has to go unchanged, in milliseconds, before --watch exports it, so that a save is exported once. */
 const SETTLE_MS = 300;
 
-/**
- * What GIMP runs, in its python-fu-eval interpreter, which has Gimp and Gio imported: it exports each of JOB's
- * XCFs to its PNG, and writes what failed, by XCF, to JOB's report. JOB is put before it.
- */
-const EXPORT_PY = `
-import json
+/** `text` as a Scheme string literal. */
+const scmString = (text: string) => `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
-errors = {}
-for xcf, png in JOB["files"]:
-    try:
-        image = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path(xcf))
-        if image is None:
-            raise Exception("GIMP couldn't open it")
-        # Merged to the canvas, since an export takes the image's layer as it is, at its own size.
-        image.merge_visible_layers(Gimp.MergeType.CLIP_TO_IMAGE).resize_to_image_size()
-        Gimp.file_save(Gimp.RunMode.NONINTERACTIVE, image, Gio.File.new_for_path(png), None)
-        image.delete()
-    except Exception as error:
-        errors[xcf] = str(error) or repr(error)
-with open(JOB["report"], "w", encoding="utf-8") as report:
-    json.dump(errors, report)
+/** What a PNG's name ends in where GIMP writes why it couldn't export it, beside where it would have been. */
+const ERROR_SUFFIX = ".error";
+
+/**
+ * What GIMP runs, in its Script-Fu interpreter: it exports each XCF of `files` to its PNG, and goes on past one it
+ * can't, writing why to the PNG's name and ERROR_SUFFIX instead. Script-Fu passes an error to `*error-hook*`, whose
+ * own, `throw`, hands it to `catch`. Script-Fu rather than Python, since the AppImage's Python plug-in doesn't start on
+ * Amazon Linux 2023 (AGENTS.md, "GIMP's files").
+ */
+const exportScm = (files: readonly (readonly [xcf: string, png: string])[]) => `
+(define (export-xcf xcf png)
+  (let* ((image (car (gimp-file-load RUN-NONINTERACTIVE xcf)))
+         ; Merged to the canvas, since an export takes the image's layer as it is, at its own size.
+         (layer (car (gimp-image-merge-visible-layers image CLIP-TO-IMAGE))))
+    (gimp-layer-resize-to-image-size layer)
+    (gimp-file-save RUN-NONINTERACTIVE image png -1)
+    (gimp-image-delete image)))
+(define (try-export xcf png)
+  (let ((hook *error-hook*))
+    (set! *error-hook*
+      (lambda (message . irritants)
+        (set! *error-hook* hook)
+        (call-with-output-file (string-append png "${ERROR_SUFFIX}")
+          (lambda (port)
+            (display message port)
+            (for-each (lambda (irritant) (display " " port) (write irritant port)) irritants)))
+        (apply hook message irritants)))
+    (catch #f (export-xcf xcf png))
+    (set! *error-hook* hook)))
+(for-each
+  (lambda (job) (apply try-export job))
+  '(${files.map(([xcf, png]) => `(${scmString(xcf)} ${scmString(png)})`).join(" ")}))
 `;
 
 /** The file at `name` in gimp/: its XCF. */
@@ -97,27 +135,66 @@ async function sourceNames(): Promise<string[]> {
         .flatMap((entry) => (entry.isFile() && exportedName(entry.name)) || []);
 }
 
+/** Runs `command` to its end, and throws if it fails. */
+async function run(command: string, args: readonly string[], options: SpawnOptions): Promise<void> {
+    const child = spawn(command, args, options);
+    const [code] = await Promise.race([once(child, "close"), once(child, "error").then(([error]) => { throw error; })]);
+    if (code !== 0) throw new Error(`${basename(command)} exited with ${code}`);
+}
+
+/**
+ * GIMP's AppImage, extracted in `scratch`, as its batch mode needs it to be: its AppRun, which runs GIMP with the
+ * AppImage's own libraries. The AppImage is fetched once, checked against its SHA-256, and kept in APPIMAGE_CACHE.
+ */
+async function appImageGimp(scratch: string): Promise<string> {
+    const file = join(APPIMAGE_CACHE, basename(new URL(APPIMAGE.url).pathname));
+    const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+    const cached = await readFile(file).catch(() => undefined);
+    if (!cached || sha256(cached) !== APPIMAGE.sha256) {
+        console.log(`fetching ${APPIMAGE.url}`);
+        const response = await fetch(APPIMAGE.url);
+        if (!response.ok) throw new Error(`fetching ${APPIMAGE.url}: ${response.status} ${response.statusText}`);
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (sha256(bytes) !== APPIMAGE.sha256) throw new Error(`${APPIMAGE.url} has SHA-256 ${sha256(bytes)}, not ${APPIMAGE.sha256}`);
+        // Any other version's AppImage goes, so the cache keeps only this one.
+        await rm(APPIMAGE_CACHE, { recursive: true, force: true });
+        await mkdir(APPIMAGE_CACHE, { recursive: true });
+        await writeFile(file, bytes, { mode: 0o755 });
+    }
+    await run(file, ["--appimage-extract"], { cwd: scratch, stdio: "ignore" });
+    return join(scratch, "squashfs-root", "AppRun");
+}
+
 /** Has GIMP export each XCF to its PNG, all in one run, and throws what it couldn't export. */
 async function exportWithGimp(files: readonly (readonly [xcf: string, png: string])[], scratch: string): Promise<void> {
-    const report = join(scratch, "report.json");
-    const script = join(scratch, "export.py");
-    // A JSON string is a Python string literal too.
-    await writeFile(script, `JOB = json.loads(${JSON.stringify(JSON.stringify({ files, report }))})\n${EXPORT_PY}`);
-    const gimp = spawn(process.env.GIMP ?? GIMP_DEFAULT, [
+    const pointers: string[] = [];
+    for (const [xcf] of files) {
+        if ((await stat(xcf)).size < 1024 && (await readFile(xcf, "utf-8")).startsWith(LFS_POINTER)) pointers.push(xcf);
+    }
+    if (pointers.length) {
+        throw new Error(pointers.map((xcf) => `${relative(ROOT, xcf)} is a Git LFS pointer, not the file: Git LFS has to fetch it`).join("\n"));
+    }
+    const script = join(scratch, "export.scm");
+    await writeFile(script, exportScm(files));
+    // Vercel's build sets VERCEL to 1.
+    const gimp = process.env.GIMP ?? (process.env.VERCEL ? await appImageGimp(scratch) : GIMP_DEFAULT);
+    // GIMP exits with 64 when its batch raises (the Microsoft Store's GIMP, package 3.2.80.0, 2026-12-07), which
+    // exportScm doesn't for a file it can't export, but leaves its PNG unwritten.
+    await run(gimp, [
         "--no-interface",
         "--new-instance",
-        "--batch-interpreter=python-fu-eval",
+        "--batch-interpreter=plug-in-script-fu-eval",
         "--batch",
-        `import json; exec(open(${JSON.stringify(script)}, encoding="utf-8").read())`,
+        `(load ${scmString(script)})`,
         "--quit",
     ], { stdio: "inherit" });
-    const [code] = await Promise.race([once(gimp, "close"), once(gimp, "error").then(([error]) => { throw error; })]);
-    // GIMP exits with 64 when its batch raises (the Microsoft Store's GIMP, package 3.2.80.0, 2026-12-07), which
-    // EXPORT_PY doesn't for a file it can't export, but reports.
-    if (code !== 0) throw new Error(`GIMP exited with ${code}`);
-    const errors: Record<string, string> = JSON.parse(await readFile(report, "utf-8"));
-    const failed = Object.entries(errors);
-    if (failed.length) throw new Error(failed.map(([xcf, error]) => `${relative(ROOT, xcf)}: ${error}`).join("\n"));
+    const failed: string[] = [];
+    for (const [xcf, png] of files) {
+        if (await stat(png).then(() => true, () => false)) continue;
+        const why = await readFile(`${png}${ERROR_SUFFIX}`, "utf-8").catch(() => "GIMP didn't export it");
+        failed.push(`${relative(ROOT, xcf)}: ${why.trim()}`);
+    }
+    if (failed.length) throw new Error(failed.join("\n"));
 }
 
 /** Deletes the PNG `file` from gimp/dist/, if it's there, and says so. */
