@@ -1,7 +1,10 @@
 addons
 AnalogExif
+anycast
+anycasted
 AppImage
 Arimo
+AUs
 autolinks
 cairo
 camo
@@ -44,7 +47,10 @@ Matroska
 Mbit
 mcp
 mozjpeg
+NAL
+NALs
 NCSU
+netcode
 OffscreenCanvas
 Pagefind
 postcss
@@ -58,6 +64,8 @@ ROG
 rva
 Script-Fu
 scrollbars
+SEI
+SEIs
 shadcn
 shader
 SMPTE
@@ -67,6 +75,7 @@ sRGB
 strikethrough
 subgraph
 Suchow
+TAI
 Takumi
 Tinos
 tri-license
