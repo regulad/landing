@@ -90,6 +90,7 @@ const nextConfig: NextConfig = {
         ...Object.values(REHYPE_PLUGINS),
         localPlugin("photoStore"),
         localPlugin("colorSchemeSwitch"),
+        localPlugin("mermaidPacketPaint"),
         join(process.cwd(), "pnpm-lock.yaml"),
       ];
     }

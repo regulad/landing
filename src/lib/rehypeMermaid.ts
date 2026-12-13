@@ -24,6 +24,8 @@
 //   license, CC BY 4.0, asks for credit, so each diagram's SVG credits the packs it draws from, from their own info. A
 //   pack's loader runs once in a Mermaid instance, for the first diagram that names it, so each diagram gets an
 //   instance of its own, whose loaders that run are the packs it draws from.
+// - Its paint: a packet diagram's front matter can ask for backgrounds behind groups of its fields, and for SMPTE color
+//   bars across fields, under `packetPaint`, which the extension in mermaidPacketPaint.ts draws.
 // - Its alt text: the diagram's accTitle and accDescr, or its source without them.
 // - Its own URL, which src/mdx-components.tsx links the image to, so that a click opens the diagram in a new tab, where it
 //   can be zoomed: no browser opens a data URL as a page of its own (MDN's "data: URLs", "Security issues"). Each diagram
@@ -41,6 +43,7 @@ import { fileURLToPath } from "node:url";
 import { icons as iconsExtension } from "@mermaid-js/plugin-icons";
 import { createMermaid } from "mermaid";
 import { COLOR_SCHEME_SWITCH } from "./colorSchemeSwitch.ts";
+import { packetPaint } from "./mermaidPacketPaint.ts";
 
 /** What this reads and writes of a hast node; hast's own types aren't one of the site's dependencies. */
 type HastNode = {
@@ -95,7 +98,7 @@ type PackInfo = Awaited<ReturnType<(typeof ICON_PACKS)[keyof typeof ICON_PACKS]>
 /** A Mermaid instance for one diagram, which adds the info of each icon pack the diagram names to `used`. */
 async function diagramMermaid(used: Set<PackInfo>) {
     const mermaid = createMermaid();
-    await mermaid.registerExternalDiagrams([iconsExtension]);
+    await mermaid.registerExternalDiagrams([iconsExtension, packetPaint]);
     mermaid.registerIconPacks(
         Object.entries(ICON_PACKS).map(([name, pack]) => ({
             name,

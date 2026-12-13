@@ -52,6 +52,7 @@ rva
 scrollbars
 shadcn
 shader
+SMPTE
 snapdom
 srcset
 sRGB
