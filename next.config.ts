@@ -56,6 +56,8 @@ const nextConfig: NextConfig = {
     { source: "/blog", destination: "/play/blog", permanent: true },
     { source: "/search", destination: "/play/search", permanent: true },
     { source: "/c/:path*", destination: "/play/:path*", permanent: true },
+    // The privacy policy (content/privacy.mdx), at the address one would try first, by Parker (2026-12-14).
+    { source: "/privacy", destination: "/play/privacy", permanent: true },
   ],
 
   // A video in the photo store (src/lib/photoStore.ts), a .webm, imports as its URL, which neither bundler does by

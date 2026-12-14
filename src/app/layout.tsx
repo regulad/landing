@@ -7,9 +7,12 @@ import { clsx } from "clsx";
 import { TileTransitionProvider } from "@/components/ui/tileTransition/tileTransition";
 import { authorName, blogName, siteDescription, tabTitle } from "@/constants";
 import { FEED_PATH, FEED_TYPE } from "@/lib/content";
+import { enabled as reporting } from "../../sentry.dsn";
 
 // The landing property's Google Analytics tag: NEXT_PUBLIC_GA_TAG, which regulad/homelab's
-// tofu/vercel sets from tofu/ga4, read at build time, or the same tag by default.
+// tofu/vercel sets from tofu/ga4, read at build time, or the same tag by default. Only Vercel's
+// production deployments load it, as only they report to Sentry (sentry.dsn.ts), so that next dev,
+// local builds and preview deployments send it nothing (Parker, 2026-12-14).
 const GA_TAG = process.env.NEXT_PUBLIC_GA_TAG || "G-Y3206D9PHB";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -71,7 +74,7 @@ export default function RootLayout({
           {children}
         </TileTransitionProvider>
       </body>
-      <GoogleAnalytics gaId={GA_TAG} />
+      {reporting && <GoogleAnalytics gaId={GA_TAG} />}
     </html>
   );
 }

@@ -338,8 +338,9 @@ from `master`. [README.md](README.md) covers running it.
   importing `play/layout.tsx`'s default export, which it gives nothing but `children`; a layout export that the play layout
   starts to depend on, such as `params` or segment config, doesn't reach the 404 that way. Nor does its `footer` slot
   (Licenses), which the layout takes as optional, so the 404's footer draws every page's lines alone.
-- A visitor on the work side who follows a broken link or mistypes an address reaches it without the clapboard, the one
-  way onto the play side that doesn't go through it.
+- A visitor on the work side who follows a broken link or mistypes an address reaches it without the clapboard, as one
+  who follows the footer's link to the privacy policy reaches that (The privacy policy): the two ways onto the play
+  side that don't go through it.
 - Navigating between it and a play page mounts the play layout afresh, since the root's not-found sits in a different
   tree from the play pages. A catch-all under `/play` that took every path and called `notFound()` would keep the
   layout mounted, but would render each unmatched URL on request, rather than serving the 404 Next.js prerenders.
@@ -1035,7 +1036,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 ## Analytics
 
 - The site sends to Google Analytics' `landing` property, through `@next/third-parties`' `GoogleAnalytics` in the root
-  layout, by the tag that regulad/homelab's `tofu/vercel` sets from `tofu/ga4` (`NEXT_PUBLIC_GA_TAG`).
+  layout, by the tag that regulad/homelab's `tofu/vercel` sets from `tofu/ga4` (`NEXT_PUBLIC_GA_TAG`). Only Vercel's
+  production deployments load it, as only they report to Sentry (`enabled` in `sentry.dsn.ts`), so `next dev`, a local
+  build and a preview deployment send it nothing (Parker), and mount no `BlogReadEvent`.
 - A blog entry (`isBlogEntry` in `src/lib/content.ts`) sends `read_blog_post` once it's been read: once the visitor has
   had it open for as long as its body takes to read at 200 words a minute, or for 5 minutes if that's sooner
   (`BlogReadEvent`, `src/components/ui/blogReadEvent/`, whose header gives the details; Parker). Its `slug` parameter is
@@ -1046,6 +1049,22 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - A body's words are counted at build, by `src/lib/remarkWordCount.ts`, which every content file's compilation runs,
   and which exports the count as `wordCount`: the text the body draws, as written, its code blocks' included, but not a
   Mermaid diagram's source, an image's alt text, or the table of contents, which `remark-toc` fills in after it runs.
+
+## The privacy policy
+
+- `content/privacy.mdx` is the site's privacy policy, at `/play/privacy`, on the play side (Parker), which Claude drafted
+  at Parker's direction, as tersely as it could be (2026-12-14), an exception to "Prose and the `drafting` branch." It
+  says what Google Analytics and Sentry get, and what the site keeps in the browser: Google Analytics' cookies,
+  Sentry's IDs for the visit in `sessionStorage` (`@sentry/replay`'s `sentryReplaySession`, and the browser SDK's
+  previous trace), and the pages a visitor has viewed in `localStorage` (`src/lib/visitedLinks.ts`).
+- Every page's footer, on both sides, links to it, as `Privacy` after a semicolon in the copyright line (`footerLines`
+  in `src/constants.ts`, Parker). The work side's footer draws its links as plain `<a>` elements, so it loads
+  `/play/privacy` as a document, without the clapboard. `/privacy` redirects to it permanently (`next.config.ts`).
+- What it says Google Analytics gets is what the `landing` property received in the 60 days to 2026-12-14:
+  `page_view`, `session_start`, `first_visit`, `user_engagement`, and enhanced measurement's `scroll` and outbound
+  `click`. Enhanced measurement, which `tofu/ga4` doesn't manage, also reads a search's `q`, as `/play/search` has it. The
+  property has no Google Ads link, which would send Google Ads the IP addresses Google Analytics collects (Analytics
+  Help, "Usage of IP address for non-EU, non-Switzerland, or non-UK users").
 
 ## Version
 

@@ -322,7 +322,9 @@ export type FooterSegment =
 
 /** The footer both sides draw (`FooterLine`), one paragraph per line. */
 export const footerLines = [
-  ["Copyright © 2006-2026 Parker Edward \"regulad\" Wahle"],
+  // The copyright line, and after a semicolon in it, the link to the privacy policy, content/privacy.mdx, by Parker
+  // (2026-12-14).
+  ["Copyright © 2006-2026 Parker Edward \"regulad\" Wahle; ", { text: "Privacy", url: "/play/privacy" }],
   [
     "Content on this site is licensed under ",
     { text: "CC BY-NC-SA 4.0", url: "https://creativecommons.org/licenses/by-nc-sa/4.0/" },

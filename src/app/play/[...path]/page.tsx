@@ -5,6 +5,7 @@ import { MetadataBlock } from "@/components/ui/metadataBlock/metadataBlock";
 import { authorName, siteOrigin, webzoneName } from "@/constants";
 import { contentHref, contentPaths, isBlogEntry, loadContent, resolveContentPath } from "@/lib/content";
 import { pageImage } from "@/lib/og/pageStill";
+import { enabled as reporting } from "../../../../sentry.dsn";
 
 // A page for every MDX file in content/ but index.mdx, at /play/ and its path there (src/lib/content.ts), beside the
 // play side's own pages under /play, which no file's path may be.
@@ -60,7 +61,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * The page: its metadata block (MetadataBlock), its title as its first heading, so the file doesn't open
  * with one, and under it its tags and the days it was written and updated, over its title background if
  * it has one; then a rule across the column, and the file's body (Parker, 2026-12-08). A blog entry sends Google
- * Analytics an event once it's been read (BlogReadEvent), which draws nothing.
+ * Analytics an event once it's been read (BlogReadEvent), which draws nothing, where Google Analytics is loaded: on
+ * Vercel's production deployments alone (src/app/layout.tsx).
  */
 export default async function ContentPage({ params }: Props) {
     const path = await contentPath(params);
@@ -70,7 +72,7 @@ export default async function ContentPage({ params }: Props) {
             <MetadataBlock metadata={metadata} />
             <hr />
             <Content />
-            {isBlogEntry(metadata) && <BlogReadEvent slug={path.join("/")} words={wordCount} />}
+            {reporting && isBlogEntry(metadata) && <BlogReadEvent slug={path.join("/")} words={wordCount} />}
         </>
     );
 }
