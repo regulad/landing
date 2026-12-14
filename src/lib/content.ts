@@ -145,6 +145,8 @@ interface ContentFile {
     default: MDXContent;
     /** Its frontmatter, unchecked (checkMetadata), if it has any. */
     metadata?: unknown;
+    /** How many words its body has (src/lib/remarkWordCount.ts). */
+    wordCount: number;
     /** Its Mermaid diagrams, as SVG, by the name each is served at (src/lib/rehypeMermaid.ts), if it has any. */
     diagrams?: Record<string, string>;
 }
@@ -214,10 +216,12 @@ export async function loadIndex(): Promise<MDXContent> {
     return (await import("../../content/index.mdx")).default;
 }
 
-/** The content file at `path` (contentPaths), its metadata checked. */
-export async function loadContent(path: readonly string[]): Promise<{ Content: MDXContent; metadata: ContentMetadata }> {
+/** The content file at `path` (contentPaths), its metadata checked, and how many words its body has. */
+export async function loadContent(
+    path: readonly string[],
+): Promise<{ Content: MDXContent; metadata: ContentMetadata; wordCount: number }> {
     const file = await importContent(path);
-    return { Content: file.default, metadata: checkMetadata(path, file.metadata) };
+    return { Content: file.default, metadata: checkMetadata(path, file.metadata), wordCount: file.wordCount };
 }
 
 /** Every Mermaid diagram in content/, as SVG, by the name it's served at (src/app/diagram/[file]/route.ts). */
@@ -249,16 +253,20 @@ export const FEED_PATH = "/rss.xml";
 /** The feed's media type, which its response, its link in every page's head, and /play/blog's link to it give. */
 export const FEED_TYPE = "application/rss+xml";
 
+/** Whether the page whose metadata is `metadata` is one of the blog's entries: a page tagged `blog`, wherever it is in content/ (Parker, 2026-12-07). */
+export function isBlogEntry(metadata: ContentMetadata): boolean {
+    return metadata.tags?.includes("blog") ?? false;
+}
+
 /**
- * The blog's entries, the pages tagged `blog`, wherever they are in content/ (Parker, 2026-12-07), each
- * with its address and its metadata: newest first by `written-date`, then by title, and those without
- * one after them, by title.
+ * The blog's entries (isBlogEntry), each with its address and its metadata: newest first by `written-date`, then by
+ * title, and those without one after them, by title.
  */
 export async function blogEntries(): Promise<({ href: string } & ContentMetadata)[]> {
     const pages = await Promise.all(
         (await contentPaths()).map(async (path) => ({ href: contentHref(path), ...(await loadContent(path)).metadata })),
     );
-    const entries = pages.filter((page) => page.tags?.includes("blog"));
+    const entries = pages.filter(isBlogEntry);
     // A page without a day is at -Infinity, after the rest, and -Infinity - -Infinity is NaN, which falls through to
     // the titles.
     const written = (entry: ContentMetadata) => parseDay(entry["written-date"])?.getTime() ?? -Infinity;

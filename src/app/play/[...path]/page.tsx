@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BlogReadEvent } from "@/components/ui/blogReadEvent/blogReadEvent";
 import { MetadataBlock } from "@/components/ui/metadataBlock/metadataBlock";
 import { authorName, siteOrigin, webzoneName } from "@/constants";
-import { contentHref, contentPaths, loadContent, resolveContentPath } from "@/lib/content";
+import { contentHref, contentPaths, isBlogEntry, loadContent, resolveContentPath } from "@/lib/content";
 import { pageImage } from "@/lib/og/pageStill";
 
 // A page for every MDX file in content/ but index.mdx, at /play/ and its path there (src/lib/content.ts), beside the
@@ -58,15 +59,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * The page: its metadata block (MetadataBlock), its title as its first heading, so the file doesn't open
  * with one, and under it its tags and the days it was written and updated, over its title background if
- * it has one; then a rule across the column, and the file's body (Parker, 2026-12-08).
+ * it has one; then a rule across the column, and the file's body (Parker, 2026-12-08). A blog entry sends Google
+ * Analytics an event once it's been read (BlogReadEvent), which draws nothing.
  */
 export default async function ContentPage({ params }: Props) {
-    const { Content, metadata } = await loadContent(await contentPath(params));
+    const path = await contentPath(params);
+    const { Content, metadata, wordCount } = await loadContent(path);
     return (
         <>
             <MetadataBlock metadata={metadata} />
             <hr />
             <Content />
+            {isBlogEntry(metadata) && <BlogReadEvent slug={path.join("/")} words={wordCount} />}
         </>
     );
 }

@@ -8,6 +8,7 @@ import { defaultAttributes as importedMediaAttributes } from "rehype-mdx-import-
 const localPlugin = (name: string) => join(process.cwd(), "src", "lib", `${name}.ts`);
 const REMARK_PLUGINS = {
   frontmatterImages: localPlugin("remarkFrontmatterImages"),
+  wordCount: localPlugin("remarkWordCount"),
 };
 const REHYPE_PLUGINS = {
   photoStore: localPlugin("rehypePhotoStore"),
@@ -103,7 +104,8 @@ const nextConfig: NextConfig = {
 // that also exports a `metadata` of its own fails to compile, by the plugin's default. An image the frontmatter names
 // by its path, its opengraphThumbnail or titleBackground, becomes an import of it (src/lib/remarkFrontmatterImages.ts). It's GitHub Flavored Markdown
 // (remark-gfm), so a bare URL is a link, as on GitHub, which MDX alone doesn't make; strikethrough takes two tildes
-// only, since prose writes one for "about" (`~5 ms`). A heading such as "Table of Contents" is filled with a numbered
+// only, since prose writes one for "about" (`~5 ms`). The file exports how many words its body has, as `wordCount`
+// (src/lib/remarkWordCount.ts), counted before the table of contents is. A heading such as "Table of Contents" is filled with a numbered
 // list of links to the headings after it (remark-toc), and rehype-slug gives every heading the id they point to, by the
 // same slugs. rehype-autolink-headings then makes each heading's text a link to itself (`wrap`), classed `heading-link`
 // for classicAddendum.css, which draws it in the heading's color. A Markdown image's path becomes an import of the file (rehype-mdx-import-media), which
@@ -122,6 +124,7 @@ const withMDX = createMDX({
       ["remark-mdx-frontmatter", { name: "metadata" }],
       [REMARK_PLUGINS.frontmatterImages, { name: "metadata" }],
       ["remark-gfm", { singleTilde: false }],
+      REMARK_PLUGINS.wordCount,
       ["remark-toc", { ordered: true }],
     ],
     rehypePlugins: [

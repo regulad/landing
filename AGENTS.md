@@ -1032,6 +1032,21 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - `pagefind` is pinned exactly, at 1.6.0: neither its README nor its releases make a SemVer statement (checked
   2026-12-07). Its binary comes in a package for each platform, with no install script.
 
+## Analytics
+
+- The site sends to Google Analytics' `landing` property, through `@next/third-parties`' `GoogleAnalytics` in the root
+  layout, by the tag that regulad/homelab's `tofu/vercel` sets from `tofu/ga4` (`NEXT_PUBLIC_GA_TAG`).
+- A blog entry (`isBlogEntry` in `src/lib/content.ts`) sends `read_blog_post` once it's been read: once the visitor has
+  had it open for as long as its body takes to read at 200 words a minute, or for 5 minutes if that's sooner
+  (`BlogReadEvent`, `src/components/ui/blogReadEvent/`, whose header gives the details; Parker). Its `slug` parameter is
+  the entry's path under `content/`, such as `blog/dl30rock`. The time counts only while the page is visible, by the
+  Page Visibility API, and starts afresh at each navigation to an entry. regulad/homelab's `tofu/ga4` marks the event a
+  key event of the property, and registers `slug` as an event-scoped custom dimension, so a change to either name
+  here is a change there too.
+- A body's words are counted at build, by `src/lib/remarkWordCount.ts`, which every content file's compilation runs,
+  and which exports the count as `wordCount`: the text the body draws, as written, its code blocks' included, but not a
+  Mermaid diagram's source, an image's alt text, or the table of contents, which `remark-toc` fills in after it runs.
+
 ## Version
 
 `package.json`'s version stays `0.1.0` for good, rather than taking a release date as its version, and so does the
