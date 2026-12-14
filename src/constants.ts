@@ -353,11 +353,13 @@ export const workFooterLines = [
 ] satisfies FooterSegment[][];
 
 /**
- * The lines the play side's footer adds after `footerLines`: the notice for Valve Pulp, which a `deadlock` tag's pill is
- * drawn in, with the face's name drawn in it, so that a reader sees which face it means (AGENTS.md, "Licenses"; Parker,
- * 2026-12-08). Its class is `!important`, as BogusEmail's is, over classic.css's rule for every span.
+ * The notice for Valve Pulp, which a `deadlock` tag's pill is drawn in, with the face's name drawn in it, so that a
+ * reader sees which face it means (AGENTS.md, "Licenses"; Parker, 2026-12-08). The play side's footer adds it after
+ * `footerLines` only on a page that draws the pill (drawsPill, src/components/ui/contentDetails/), from the play
+ * layout's footer slot (src/app/play/@footer/): a content page tagged `deadlock`, and /play/blog while it lists one.
+ * Its class is `!important`, as BogusEmail's is, over classic.css's rule for every span.
  */
-export const playFooterLines = [
+export const valvePulpFooterLines = [
   [
     { text: "Valve Pulp", className: "font-valve-pulp!" },
     " is copyright Valve Corporation, used under the ",
@@ -367,8 +369,8 @@ export const playFooterLines = [
 ] satisfies FooterSegment[][];
 
 /**
- * The lines the play side's footer adds on /play/blog alone, after `playFooterLines`, from the play layout's footer slot
- * (src/app/play/@footer/blog/page.tsx): the credit for the feed icon beside its heading (FeedIcon; AGENTS.md,
+ * The lines the play side's footer adds on /play/blog alone, after `valvePulpFooterLines`, from the play layout's footer
+ * slot (src/app/play/@footer/blog/page.tsx): the credit for the feed icon beside its heading (FeedIcon; AGENTS.md,
  * "Licenses"), which no other page draws, by Parker (2026-12-08), in words Claude
  * wrote at his direction. The licenses are Mozilla's tri-license, as Wikimedia Commons gives it for the icon.
  */

@@ -27,6 +27,14 @@ function Day({ date }: Readonly<{ date: string }>) {
 const PILL_TAG: Tag = "deadlock";
 
 /**
+ * Whether the page draws PILL_TAG's pill, in Valve Pulp, which only a page that draws it gives the notice for in its
+ * footer (`valvePulpFooterLines`, src/constants.ts).
+ */
+export function drawsPill(metadata: ContentMetadata): boolean {
+    return metadata.tags?.includes(PILL_TAG) ?? false;
+}
+
+/**
  * A page's tags, in a paragraph, each an element of its own, between middle dots that its
  * stylesheet draws; nothing if it has none. PILL_TAG, if it's one of them, goes first, as a pill
  * on the page's deadlockPillColor, in its deadlockPillStroke. The spaces between them, which a
@@ -35,7 +43,7 @@ const PILL_TAG: Tag = "deadlock";
  */
 export function ContentTags({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
     if (!metadata.tags?.length) return null;
-    const pill = metadata.tags.includes(PILL_TAG);
+    const pill = drawsPill(metadata);
     const { deadlockPillColor: backgroundColor, deadlockPillStroke: color } = metadata;
     return (
         <p className={styles.tags} {...morphPart("tags")}>

@@ -18,3 +18,15 @@ export function FooterLine({ segments, linkClassName, fLinks }: Readonly<{ segme
             : <a key={index} href={segment.url} className={linkClassName}>{segment.text}</a>;
     });
 }
+
+// Lines of the play side's footer, a paragraph each, as the play layout draws every page's and its `footer` slot a
+// page's own. Left out of the search index, which takes a page's own text (src/lib/searchAdapter.ts): Pagefind leaves
+// out a <nav> or <footer> by itself, but these lines are neither. Their links are FLinks, with the icons of the pages
+// they go to, as content's are (Parker, 2026-12-08).
+export function PlayFooterLines({ lines }: Readonly<{ lines: readonly (readonly FooterSegment[])[] }>) {
+    return lines.map((line, index) => (
+        <p key={index} data-pagefind-ignore>
+            <FooterLine segments={line} fLinks />
+        </p>
+    ));
+}

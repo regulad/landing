@@ -89,8 +89,10 @@ from `master`. [README.md](README.md) covers running it.
   the Steam Subscriber Agreement," whose section `1.D` allows fan art on a non-commercial basis (Parker, 2026-12-08).
   It's `deadlock.wiki`'s copy, unchanged, whose source and hashes `src/app/layout.tsx` gives, and Parker would take it
   down if Valve asked. The pill's groove, the game's own `TagGrooveSm`, is Valve's game content under the same license.
-  Every play-side page's footer gives the notice, with the face's name drawn in the face, from `playFooterLines` in
-  `src/constants.ts`, and no work-side page's does, since the work side never draws it.
+  Only the footer of a page that draws the pill gives the notice, with the face's name drawn in the face, from
+  `valvePulpFooterLines` in `src/constants.ts` (Parker): a content page tagged `deadlock`, and `/play/blog` while it
+  lists one, by `drawsPill` (`contentDetails.tsx`). The play layout's `footer` slot draws it (below), so no work-side
+  page's footer gives it, nor the 404's.
 - Font Awesome Free's icons, which a Mermaid diagram may draw (Content), are under CC BY 4.0. It asks for credit, so
   each diagram's SVG names the packs it draws from, with their author and license, in a comment, as Font Awesome's own
   files do.
@@ -111,11 +113,12 @@ from `master`. [README.md](README.md) covers running it.
   `LICENSE.md`. Only `/play/blog`'s footer credits it, since no other page draws it (Parker, 2026-12-08), in a line
   Claude wrote at Parker's direction, an exception to "Prose and the `drafting` branch." It's `blogFooterLines` in
   `src/constants.ts`. The play layout's footer draws it after every page's lines, from its `footer` slot, a parallel
-  route (`src/app/play/@footer/`), whose `blog/page.tsx` draws it. It's rendered on the server and prerendered with
-  the page, with no client component (Parker, 2026-12-08). A client-side navigation leaves a slot as it was where it
-  has no page for the new address. So the slot's catch-all, `[...path]`, and its `page.tsx`, for `/play` itself,
-  draw nothing for every other play page, as Next.js's docs close a slot's modal, and its `default.tsx` does the same
-  on a load of the document. A slot's catch-all matches every address under its layout's, and `next build`'s strict
+  route (`src/app/play/@footer/`), whose `blog/page.tsx` draws it, after Valve Pulp's notice. It's rendered on the
+  server and prerendered with the page, with no client component (Parker, 2026-12-08). A client-side navigation leaves
+  a slot as it was where it has no page for the new address. So the slot's catch-all, `[...path]`, draws Valve Pulp's
+  notice for a content page that draws the pill, and nothing for every other play page, as Next.js's docs close a
+  slot's modal. Its `page.tsx`, for `/play` itself, draws nothing, and its `default.tsx` does the same on a load of
+  the document. A slot's catch-all matches every address under its layout's, and `next build`'s strict
   route matching, on by default in Next.js 16.4.6, turns away a slot with a page for an address where `children` has
   none, a route handler's included (`normalizeCatchAllRoutes`). While the play side's pages sat at the site's root, in
   a `(play)` route group, the catch-all matched every address with a path, the work side's `/contact` and the images'

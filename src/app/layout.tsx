@@ -34,9 +34,9 @@ const cousine = Cousine({ subsets: ["latin"], weight: ["400", "700"], style: ["n
 // U+FF20, when a page draws it.
 const notoSansJp = Noto_Sans_JP({ preload: false, variable: "--font-noto_sans_jp" });
 
-// Valve Pulp, Valve's face for Deadlock, for a `deadlock` tag's pill (ContentTags) and the play side's footer, which
-// names it in it (`playFooterLines`, src/constants.ts). It's the one weight Valve has published, Bold, which the face's
-// own `font-weight` says, so a lighter request takes it as it is rather than making it bolder. It's
+// Valve Pulp, Valve's face for Deadlock, for a `deadlock` tag's pill (ContentTags) and the footer of a page that draws
+// one, which names it in it (`valvePulpFooterLines`, src/constants.ts). It's the one weight Valve has published, Bold,
+// which the face's own `font-weight` says, so a lighter request takes it as it is rather than making it bolder. It's
 // https://cdn.deadlock.wiki/ValvePulp-Bold.woff2, as deadlock.wiki's Help:Font links it, unchanged: SHA-256
 // ac23344ed4bd3ca0d9f0bae984d19fb140e969170ce79b95c45fdbbe87dfcdf0, and the SHA-1 the wiki's file page gives,
 // 7a8ec4ea574a7c56ed25c9601bae1b3efd67f156 (2026-12-08). Its own license metadata reads: "Copyright 2025 Valve Corp.

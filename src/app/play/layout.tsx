@@ -11,11 +11,11 @@ import "@wooorm/starry-night/style/both";
 import "./xpCursors.css";
 import { BlogTransition } from "@/components/ui/blogTransition/blogTransition";
 import { VTClapboardWrapper } from "@/components/ui/vtwrapper/vtwrapper";
-import { FooterLine } from "@/components/ui/footerLine/footerLine";
+import { PlayFooterLines } from "@/components/ui/footerLine/footerLine";
 import { Logo } from "@/components/ui/logo/logo";
 import { Mosaic } from "@/components/ui/mosaic/mosaic";
 import { SearchBox, SearchQueryProvider } from "@/components/ui/searchBox/searchBox";
-import { blogName, footerLines, playFooterLines, webzoneName } from "@/constants";
+import { blogName, footerLines, webzoneName } from "@/constants";
 
 // `footer`, a parallel route's slot (./@footer), is the lines a page adds to the footer. The 404 renders this layout
 // with its children alone (src/app/not-found.tsx), so it adds none.
@@ -86,17 +86,10 @@ export default async function Layout({children, footer}: Readonly<{ children: Re
                                     {children}
                                 </BlogTransition>
                                 <hr className="pageSpanBreak" />
-                                {/* Left out of the search index, which takes a page's own text (src/lib/searchAdapter.ts):
-                                    Pagefind leaves out a <nav> or <footer> by itself, but these lines are neither.
-                                    Their links are FLinks, with the icons of the pages they go to, as content's are
-                                    (Parker, 2026-12-08). */}
-                                {[...footerLines, ...playFooterLines].map((line, index) => (
-                                    <p key={index} data-pagefind-ignore>
-                                        <FooterLine segments={line} fLinks />
-                                    </p>
-                                ))}
-                                {/* The lines a page adds, from the footer slot (./@footer): /play/blog's credit for the
-                                    feed icon, which no other page draws (Parker, 2026-12-08). */}
+                                <PlayFooterLines lines={footerLines} />
+                                {/* The lines a page adds, from the footer slot (./@footer): the notice for Valve Pulp on
+                                    a page that draws it, and /play/blog's credit for the feed icon, which no other page
+                                    draws (Parker, 2026-12-08). */}
                                 {footer}
                             </Mosaic>
                         </div>
