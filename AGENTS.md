@@ -991,12 +991,20 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   names hold a hash or the build's ID (`onMatch` in `next/dist/build/adapter/build-complete.js`), and Vercel sends any
   other static file with `public, max-age=0, must-revalidate`. `next start` marks every file under `/_next/static/`
   immutable where the response has no `Cache-Control` yet (`router-server.js`). So each of the site's own files is
-  given one: the cards' by the proxy (The OpenGraph cards), and the index's by headers that the adapter's
-  `modifyConfig` adds (`withIndexCaching`). The files whose names hold a hash are immutable: Pagefind 1.6.0's
-  fragments, its index's chunks, its filters and its metadata (`pagefind.<language>_<hash>.pf_meta`). The rest,
-  its module, its worker and its WebAssembly, are `max-age=0, must-revalidate`. `pagefind-entry.json`, which names
-  the metadata, Pagefind asks for with the time in its query (`loadEntry` in `pagefind.js`), so no cache keeps it.
-  `next build` warns of the headers, as it does of any `Cache-Control` under `/_next/` ("Custom Cache-Control headers
+  given one: the cards' by the proxy (The OpenGraph cards), and the index's by the adapter (`HASHED` in
+  `searchAdapter.ts`). The files whose names hold a hash are immutable: Pagefind 1.6.0's fragments, its index's chunks,
+  its filters and its metadata (`pagefind.<language>_<hash>.pf_meta`). The rest, its module, its worker and its
+  WebAssembly, are `max-age=0, must-revalidate`. `pagefind-entry.json`, which names the metadata, Pagefind asks for with
+  the time in its query (`loadEntry` in `pagefind.js`), so no cache keeps it.
+- The platform's adapter is handed the index's immutable rule among the routes it applies only to a request that found
+  a file, `routing.onMatch`, where Next.js hands it the rule for its own files (`INDEX_ON_MATCH`), and Vercel sends the
+  rest of the index as any static file. Vercel's adapter puts those routes after its `hit` phase
+  (`extractOnMatchRoutes`, `nextjs/adapter-vercel`'s `packages/adapter/src/routing.ts`). The config's headers would
+  reach it in `routing.beforeMiddleware` instead, applied whether a file was found or not: on production, a missing
+  fragment's 404 was immutable for a year, where a missing chunk of Next.js's own was `max-age=0` (2026-12-15), which a
+  tab opened before a deployment would ask for, searching after it. Under `next start`, which no platform's adapter
+  serves, the rules are headers the adapter's `modifyConfig` adds (`withIndexCaching`), and a 404's are `no-store`.
+  `next build` warns of them, as it does of any `Cache-Control` under `/_next/` ("Custom Cache-Control headers
   detected"), which it says "can break Next.js development behavior," so `next dev` isn't given them.
 - Searching is the play side's (Parker, 2026-12-07): a search box in its navigation's right-hand block, where Windows'
   hourglass once was (`src/components/ui/searchBox/`), which goes to `/play/search?q=...`, a page of its own

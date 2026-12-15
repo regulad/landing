@@ -30,9 +30,10 @@
  * nextjs/adapter-vercel's packages/adapter/src/outputs.ts). Next.js 16.4.6 marks immutable only the files of its own
  * folders of /_next/static/ on Vercel (`onMatch` in build-complete.js), and every file there under `next start` where
  * the response has no Cache-Control yet (next/dist/server/lib/router-server.js), so each of the site's files is given
- * its Cache-Control: the index's by headers this adds to the config (withIndexCaching), and the cards' by the proxy
- * (src/proxy.ts). Any of that is how Next.js 16.4.6 and Vercel's adapter work rather than anything either promises, so
- * an upgrade of either could break it.
+ * its Cache-Control: the index's by routes this adds to those the platform's adapter applies to a file it found
+ * (INDEX_ON_MATCH), or under `next start` by headers this adds to the config (withIndexCaching), and the cards' by the
+ * proxy (src/proxy.ts). Any of that is how Next.js 16.4.6 and Vercel's adapter work rather than anything either
+ * promises, so an upgrade of either could break it.
  *
  * It indexes the sitemap's pages (src/app/sitemap.ts), so search finds what search engines are told of, each at its
  * path, rather than at its file's name, which Pagefind would otherwise give it. A page whose HTML Next.js didn't hand
@@ -59,6 +60,26 @@ const REVALIDATE = "public, max-age=0, must-revalidate";
 
 /** A Cache-Control that has a browser keep a file for good, for one whose name holds its hash: Next.js's own. */
 const IMMUTABLE = "public, max-age=31536000, immutable";
+
+/**
+ * The paths under PAGEFIND_FILES_URL of the search index's files whose names hold a hash, as a regular expression:
+ * Pagefind 1.6.0's fragments, its index's chunks, its filters, and its metadata (`pagefind.<language>_<hash>.pf_meta`).
+ * Pagefind's module, its worker and its WebAssembly have no hash in their names, and pagefind-entry.json, which names
+ * the metadata, Pagefind asks for with a query of the time (`loadEntry` in pagefind.js), so neither Vercel nor a browser
+ * keeps it.
+ */
+const HASHED = String.raw`(?:fragment|index|filter)/[^/]+|pagefind\.[^/]+\.pf_meta`;
+
+/**
+ * The routes that make the index's hashed files IMMUTABLE on the platform's adapter, among those it applies only to a
+ * request that found a file (`routing.onMatch`), where Next.js puts the rule that marks its own (build-complete.js).
+ * Vercel's adapter puts them after its `hit` phase (`extractOnMatchRoutes` in nextjs/adapter-vercel's
+ * packages/adapter/src/routing.ts), and sends the rest of the index with REVALIDATE, as any static file. The config's
+ * headers would reach it in `routing.beforeMiddleware` instead, applied whether a file was found or not: on Vercel, a
+ * missing fragment's 404 was immutable for a year, where a missing chunk of Next.js's own was REVALIDATE (2026-12-15).
+ * PAGEFIND_FILES_URL holds no character a regular expression treats specially.
+ */
+const INDEX_ON_MATCH = [{ sourceRegex: `^${PAGEFIND_FILES_URL}/(?:${HASHED})$`, headers: { "cache-control": IMMUTABLE } }];
 
 /** The platform's adapter, loaded as Next.js loads one (`handleBuildComplete` in next/dist/build/adapter/build-complete.js). */
 async function platformAdapter(): Promise<NextAdapter | undefined> {
@@ -133,12 +154,10 @@ async function ownStaticFiles(distDir: string): Promise<AdapterOutput["STATIC_FI
 }
 
 /**
- * `config` with the search index's Cache-Control: REVALIDATE for its files, and IMMUTABLE for those whose names hold a
- * hash, which Pagefind 1.6.0 gives its fragments, its index's chunks, its filters, and its metadata
- * (`pagefind.<language>_<hash>.pf_meta`). Pagefind's module, its worker and its WebAssembly have no hash in their
- * names, and pagefind-entry.json, which names the metadata, Pagefind asks for with a query of the time
- * (`loadEntry` in pagefind.js), so neither Vercel nor a browser keeps it. A later header for the same path takes the
- * place of an earlier one (Next.js's `headers` docs).
+ * `config` with the search index's Cache-Control for `next start`, where no platform's adapter is handed
+ * INDEX_ON_MATCH: REVALIDATE for its files, and IMMUTABLE for those whose names hold a hash (HASHED). A later header for
+ * the same path takes the place of an earlier one (Next.js's `headers` docs). `next start` replaces a 404's headers
+ * with `no-store`, so a missing file isn't kept.
  */
 function withIndexCaching(config: Config): Config {
     const { headers } = config;
@@ -148,8 +167,7 @@ function withIndexCaching(config: Config): Config {
             return [
                 ...((await headers?.()) ?? []),
                 { source: `${PAGEFIND_FILES_URL}/:path*`, headers: [{ key: "Cache-Control", value: REVALIDATE }] },
-                { source: `${PAGEFIND_FILES_URL}/:folder(fragment|index|filter)/:file`, headers: [{ key: "Cache-Control", value: IMMUTABLE }] },
-                { source: `${PAGEFIND_FILES_URL}/:file(pagefind\\..+\\.pf_meta)`, headers: [{ key: "Cache-Control", value: IMMUTABLE }] },
+                { source: `${PAGEFIND_FILES_URL}/:file(${HASHED})`, headers: [{ key: "Cache-Control", value: IMMUTABLE }] },
             ];
         },
     };
@@ -162,19 +180,21 @@ const adapter: NextAdapter = {
     name: platform ? `the search index and the cards, then ${platform.name}` : "the search index and the cards",
     async modifyConfig(config, context) {
         const modified = (await platform?.modifyConfig?.(config, context)) ?? config;
-        // Not under `next dev`, which has no build, so no index, and for which Next.js warns of a Cache-Control under
-        // /_next/ that it "can break Next.js development behavior" (load-custom-routes.js), as it warns under
-        // `next build`.
-        return context.phase === PHASE_DEVELOPMENT_SERVER ? modified : withIndexCaching(modified);
+        // Not for a platform's adapter, which is handed INDEX_ON_MATCH instead, nor under `next dev`, which has no build,
+        // so no index, and for which Next.js warns of a Cache-Control under /_next/ that it "can break Next.js
+        // development behavior" (load-custom-routes.js), as it warns under `next build`.
+        return platform || context.phase === PHASE_DEVELOPMENT_SERVER ? modified : withIndexCaching(modified);
     },
     async onBuildComplete(context) {
         await writeSearchIndex(context);
         // Loaded here rather than with the module, as the search index's packages are, since it brings in the renderer.
         const { writeCards } = await import("./og/buildCards.ts");
         await writeCards(context);
-        // The hack (above): the platform's adapter is handed the site's own files as if Next.js had listed them.
+        // The hack (above): the platform's adapter is handed the site's own files as if Next.js had listed them, and the
+        // index's routes among Next.js's own.
         const staticFiles = [...context.outputs.staticFiles, ...(await ownStaticFiles(context.distDir))];
-        await platform?.onBuildComplete?.({ ...context, outputs: { ...context.outputs, staticFiles } });
+        const routing = { ...context.routing, onMatch: [...context.routing.onMatch, ...INDEX_ON_MATCH] };
+        await platform?.onBuildComplete?.({ ...context, routing, outputs: { ...context.outputs, staticFiles } });
     },
 };
 
