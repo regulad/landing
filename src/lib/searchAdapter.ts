@@ -12,26 +12,53 @@
  * through its own adapter (2026-12-07).
  *
  * A project names one adapter, and a platform names its own by `NEXT_ADAPTER_PATH`, which a project's `adapterPath`
- * overrides. So this one takes the platform's place, and runs the platform's after it: its `modifyConfig` as it is, and
- * its `onBuildComplete` once the index and the cards are written, with the cards' files among the build's static files,
- * a hack (src/lib/og/buildCards.ts). Vercel's builder names Vercel's adapter where the environment has
- * `NEXT_ENABLE_ADAPTER=1`, as Vercel's own builds do (vercel/vercel's packages/next/src/index.ts), and the adapter
- * copies public/, with the index in it, and the build's static files into the deployment in its `onBuildComplete`
- * (`handlePublicFiles` and `handleStaticOutputs`, nextjs/adapter-vercel's packages/adapter/src/outputs.ts). Where no
- * platform names one, as under `next build` on Parker's machine, this one runs alone, and `next start` serves the index
- * from public/ and the cards from .next/static/.
+ * overrides. So this one takes the platform's place, and runs the platform's after it: its `modifyConfig` before this
+ * one's own, and its `onBuildComplete` once the index and the cards are written. Vercel's builder names Vercel's adapter
+ * where the environment has `NEXT_ENABLE_ADAPTER=1`, as Vercel's own builds do (vercel/vercel's
+ * packages/next/src/index.ts). Where no platform names one, as under `next build` on Parker's machine, this one runs
+ * alone.
+ *
+ * The files it makes, the index and the cards, go in the build's .next/static/, each in a folder of the site's whose
+ * name starts with `_` (OWN_FOLDERS), and nothing goes in public/, by Parker's decision (2026-12-15): Vercel sends every
+ * file of public/'s with `Cache-Control: public, max-age=0, must-revalidate`, so a browser asks for it again each time
+ * it's used. This is a hack. .next/static/ is Next.js's build output, not a folder Next.js offers for a project's own
+ * files, and Next.js's adapter docs describe the outputs it hands an adapter, not an adapter adding to them before it
+ * hands them to another. Next.js lists the build's static files, `outputs.staticFiles`, from .next/static/ before it runs
+ * the adapter (handleBuildComplete in next/dist/build/adapter/build-complete.js), so the platform's adapter is handed
+ * them with the site's own files added (ownStaticFiles). `next start` serves every file .next/static/ has as it starts,
+ * and Vercel's adapter puts each static file it's handed in the deployment at its `pathname` (`handleStaticOutputs`,
+ * nextjs/adapter-vercel's packages/adapter/src/outputs.ts). Next.js 16.4.6 marks immutable only the files of its own
+ * folders of /_next/static/ on Vercel (`onMatch` in build-complete.js), and every file there under `next start` where
+ * the response has no Cache-Control yet (next/dist/server/lib/router-server.js), so each of the site's files is given
+ * its Cache-Control: the index's by headers this adds to the config (withIndexCaching), and the cards' by the proxy
+ * (src/proxy.ts). Any of that is how Next.js 16.4.6 and Vercel's adapter work rather than anything either promises, so
+ * an upgrade of either could break it.
  *
  * It indexes the sitemap's pages (src/app/sitemap.ts), so search finds what search engines are told of, each at its
  * path, rather than at its file's name, which Pagefind would otherwise give it. A page whose HTML Next.js didn't hand
- * over fails the build rather than going unindexed. The index goes to public/pagefind/, which is gitignored.
+ * over fails the build rather than going unindexed.
  */
-import { readFile, rm } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { NextAdapter } from "next";
+import type { AdapterOutput, NextAdapter } from "next";
+// With its extension, which Node.js's resolution of an ES module needs, since next has no `exports`.
+import { AdapterOutputType, PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
+import { CARD_FILES } from "./og/cards.ts";
+import { PAGEFIND_FILES, PAGEFIND_FILES_URL } from "./pagefind.ts";
 
 type BuildContext = Parameters<NonNullable<NextAdapter["onBuildComplete"]>>[0];
+type Config = Parameters<NonNullable<NextAdapter["modifyConfig"]>>[0];
+
+/** The folders of .next/static/ the adapter writes the site's own files into: the search index's and the cards'. */
+const OWN_FOLDERS = [PAGEFIND_FILES, CARD_FILES];
+
+/** A Cache-Control that has a browser ask again each time, as Vercel sends for a static file but Next.js's own. */
+const REVALIDATE = "public, max-age=0, must-revalidate";
+
+/** A Cache-Control that has a browser keep a file for good, for one whose name holds its hash: Next.js's own. */
+const IMMUTABLE = "public, max-age=31536000, immutable";
 
 /** The platform's adapter, loaded as Next.js loads one (`handleBuildComplete` in next/dist/build/adapter/build-complete.js). */
 async function platformAdapter(): Promise<NextAdapter | undefined> {
@@ -46,8 +73,8 @@ function check(what: string, errors: string[]): void {
     if (errors.length > 0) throw new Error(`Pagefind couldn't ${what}:\n${errors.join("\n")}`);
 }
 
-/** Writes the search index to public/pagefind/, from the prerendered HTML of the sitemap's pages. */
-async function writeSearchIndex({ outputs, projectDir }: BuildContext): Promise<void> {
+/** Writes the search index to .next/static/ under PAGEFIND_FILES, from the prerendered HTML of the sitemap's pages. */
+async function writeSearchIndex({ outputs, distDir }: BuildContext): Promise<void> {
     // Loaded here rather than with the module, which Next.js loads for every command, `next dev` included.
     const [{ JSDOM }, { close, createIndex }] = await Promise.all([import("jsdom"), import("pagefind")]);
 
@@ -80,12 +107,52 @@ async function writeSearchIndex({ outputs, projectDir }: BuildContext): Promise<
         const content = await readFile(prerendered(path), "utf8");
         check(`index ${path}`, (await index.addHTMLFile({ url: path, content })).errors);
     }
-    const output = join(projectDir, "public", "pagefind");
-    // So that no file of an earlier build's index is left beside this one's.
-    await rm(output, { recursive: true, force: true });
+    // Next.js empties .next/ as a build starts, but for its cache and its own logs (`cleanDistDir`), so no file of an
+    // earlier build's index is there.
+    const output = join(distDir, "static", PAGEFIND_FILES);
     check("write the index", (await index.writeFiles({ outputPath: output })).errors);
     await close();
     console.log(`Indexed ${paths.length} pages for search, into ${output}`);
+}
+
+/**
+ * The files the adapter wrote into OWN_FOLDERS, as static files of the build's, each described as Next.js describes a
+ * file of .next/static/'s (handleBuildComplete), with no `immutableHash`, which Next.js gives only a name it hashed.
+ */
+async function ownStaticFiles(distDir: string): Promise<AdapterOutput["STATIC_FILE"][]> {
+    const files: AdapterOutput["STATIC_FILE"][] = [];
+    for (const folder of OWN_FOLDERS) {
+        for (const entry of await readdir(join(distDir, "static", folder), { recursive: true, withFileTypes: true })) {
+            if (!entry.isFile()) continue;
+            const filePath = join(entry.parentPath, entry.name);
+            const id = relative(distDir, filePath);
+            files.push({ type: AdapterOutputType.STATIC_FILE, id, pathname: `/_next/${id.split(sep).join("/")}`, filePath, immutableHash: undefined });
+        }
+    }
+    return files;
+}
+
+/**
+ * `config` with the search index's Cache-Control: REVALIDATE for its files, and IMMUTABLE for those whose names hold a
+ * hash, which Pagefind 1.6.0 gives its fragments, its index's chunks, its filters, and its metadata
+ * (`pagefind.<language>_<hash>.pf_meta`). Pagefind's module, its worker and its WebAssembly have no hash in their
+ * names, and pagefind-entry.json, which names the metadata, Pagefind asks for with a query of the time
+ * (`loadEntry` in pagefind.js), so neither Vercel nor a browser keeps it. A later header for the same path takes the
+ * place of an earlier one (Next.js's `headers` docs).
+ */
+function withIndexCaching(config: Config): Config {
+    const { headers } = config;
+    return {
+        ...config,
+        async headers() {
+            return [
+                ...((await headers?.()) ?? []),
+                { source: `${PAGEFIND_FILES_URL}/:path*`, headers: [{ key: "Cache-Control", value: REVALIDATE }] },
+                { source: `${PAGEFIND_FILES_URL}/:folder(fragment|index|filter)/:file`, headers: [{ key: "Cache-Control", value: IMMUTABLE }] },
+                { source: `${PAGEFIND_FILES_URL}/:file(pagefind\\..+\\.pf_meta)`, headers: [{ key: "Cache-Control", value: IMMUTABLE }] },
+            ];
+        },
+    };
 }
 
 const platform = await platformAdapter();
@@ -93,14 +160,21 @@ const platform = await platformAdapter();
 const adapter: NextAdapter = {
     ...platform,
     name: platform ? `the search index and the cards, then ${platform.name}` : "the search index and the cards",
+    async modifyConfig(config, context) {
+        const modified = (await platform?.modifyConfig?.(config, context)) ?? config;
+        // Not under `next dev`, which has no build, so no index, and for which Next.js warns of a Cache-Control under
+        // /_next/ that it "can break Next.js development behavior" (load-custom-routes.js), as it warns under
+        // `next build`.
+        return context.phase === PHASE_DEVELOPMENT_SERVER ? modified : withIndexCaching(modified);
+    },
     async onBuildComplete(context) {
         await writeSearchIndex(context);
         // Loaded here rather than with the module, as the search index's packages are, since it brings in the renderer.
         const { writeCards } = await import("./og/buildCards.ts");
-        const cardFiles = await writeCards(context);
-        // A hack, which buildCards.ts's header explains: the platform's adapter is handed the cards' files as if
-        // Next.js had listed them.
-        await platform?.onBuildComplete?.({ ...context, outputs: { ...context.outputs, staticFiles: [...context.outputs.staticFiles, ...cardFiles] } });
+        await writeCards(context);
+        // The hack (above): the platform's adapter is handed the site's own files as if Next.js had listed them.
+        const staticFiles = [...context.outputs.staticFiles, ...(await ownStaticFiles(context.distDir))];
+        await platform?.onBuildComplete?.({ ...context, outputs: { ...context.outputs, staticFiles } });
     },
 };
 

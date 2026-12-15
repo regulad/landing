@@ -33,7 +33,6 @@
 # misc
 .DS_Store
 *.pem
-!public/*.pem
 
 # debug
 npm-debug.log*
@@ -52,9 +51,6 @@ next-env.d.ts
 
 # Photos' originals, with all their metadata, which scripts/importPhotos.ts files in the store
 /imports/
-
-# The search index, which the build writes as next build completes (src/lib/searchAdapter.ts)
-/public/pagefind/
 
 # The PNGs scripts/exportXcf.ts exports from GIMP's files, which pages import as @gimp/
 /gimp/dist/

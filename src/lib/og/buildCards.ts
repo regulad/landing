@@ -2,15 +2,9 @@
  * Draws every OpenGraph card (CARDS in cards.ts) in every format (CARD_FORMATS) at build, into the build's
  * .next/static/ under CARD_FILES, which the proxy (src/proxy.ts) sends a request for a card to, by its Accept. The
  * site's adapter (src/lib/searchAdapter.ts) runs it as `next build` completes, and hands the files to the platform's
- * adapter as static files of the build's (writeCards). So no scraper waits while a card is drawn: drawn on request, on
- * a cold instance, a card took longer than GitHub's camo waits (AGENTS.md, "The OpenGraph cards").
- *
- * This is a hack. .next/static/ is Next.js's build output, not a folder Next.js offers for a project's own files, and
- * Next.js's adapter docs describe the outputs it hands an adapter, not an adapter adding to them before it hands them
- * to another. It rests on how Next.js 16.4.6 lists .next/static/ (build-complete.js), serves it under `next start`
- * (router-server.js), and marks some of its folders immutable, and on how Vercel's adapter deploys a static file
- * (nextjs/adapter-vercel's packages/adapter/src/outputs.ts), any of which an upgrade could change. It's in place of
- * public/, where Parker didn't want the cards (2026-12-15).
+ * adapter as static files of the build's, a hack, which the adapter's header explains. So no scraper waits while a
+ * card is drawn: drawn on request, on a cold instance, a card took longer than GitHub's camo waits (AGENTS.md, "The
+ * OpenGraph cards").
  *
  * The cards' pages come from the build's own files, which Next.js hands the adapter (`outputs`, "Output Types" in
  * Next.js's adapter docs), rather than over HTTP, since no deployment is serving them yet (buildSite): each page's HTML,
@@ -25,11 +19,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { performance } from "node:perf_hooks";
-import type { AdapterOutput, NextAdapter } from "next";
-// With its extension, which Node.js's resolution of an ES module needs, since next has no `exports`.
-import { AdapterOutputType } from "next/constants.js";
+import type { NextAdapter } from "next";
 import sharp from "sharp";
-import { CARD_FILES, CARDS, cardFile, cardFileUrl } from "./cards.ts";
+import { CARD_FILES, CARDS, cardFile } from "./cards.ts";
 import { CARD_FORMATS } from "./formats.ts";
 import type { Site } from "./pageImage.ts";
 import { checkWeight, pairCard } from "./pairCard.ts";
@@ -152,32 +144,23 @@ function buildSite(outputs: BuildContext["outputs"]): Site {
 
 /**
  * Draws every card in every format into the build's .next/static/ under CARD_FILES, from the build that `outputs`
- * describes, and returns the files as static files of the build's, to be added to `outputs.staticFiles`, which Next.js
- * listed from .next/static/ before they were drawn (handleBuildComplete in next/dist/build/adapter/build-complete.js).
- * Each is described as Next.js describes a file of .next/static/'s there, with no `immutableHash`, since its name holds
- * no hash of it. `next start` serves them as any file of .next/static/'s, which it lists as it starts, and Vercel's
- * adapter puts each of `outputs.staticFiles` in the deployment at its `pathname` (`handleStaticOutputs`,
- * nextjs/adapter-vercel's packages/adapter/src/outputs.ts).
+ * describes. The site's adapter hands them to the platform's (src/lib/searchAdapter.ts).
  */
-export async function writeCards({ outputs, distDir }: BuildContext): Promise<AdapterOutput["STATIC_FILE"][]> {
+export async function writeCards({ outputs, distDir }: BuildContext): Promise<void> {
     const site = buildSite(outputs);
     // Next.js empties .next/ as a build starts, but for its cache and its own logs (`cleanDistDir`), so no card of an
     // earlier build's is there.
-    const files: AdapterOutput["STATIC_FILE"][] = [];
     for (const card of CARDS) {
         const startedMs = performance.now();
         const drawn = await pairCard(site, card, CARD_FORMATS);
         const sizes: string[] = [];
         for (const [format, image] of drawn) {
             checkWeight(image, `${card.what} (${format})`);
-            const id = join("static", CARD_FILES, cardFile(card, format));
-            const filePath = join(distDir, id);
+            const filePath = join(distDir, "static", CARD_FILES, cardFile(card, format));
             await mkdir(dirname(filePath), { recursive: true });
             await writeFile(filePath, image);
-            files.push({ type: AdapterOutputType.STATIC_FILE, id, pathname: cardFileUrl(card, format), filePath, immutableHash: undefined });
             sizes.push(`${format} ${(image.length / 1e6).toFixed(2)} MB`);
         }
         console.log(`Drew ${card.what} in ${((performance.now() - startedMs) / 1000).toFixed(1)} s: ${sizes.join(", ")}`);
     }
-    return files;
 }

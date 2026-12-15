@@ -32,6 +32,10 @@ from `master`. [README.md](README.md) covers running it.
   - Noto Sans JP, which draws the U+FF20 that `BogusEmail` puts in place of an address's `@`, is the one face that isn't
     preloaded. Google Fonts serves that glyph in a slice with no subset name, and next/font preloads only named subsets
     (`layout.tsx`). The build hosts every slice; the browser fetches only that one, when a page draws it.
+  - Nothing goes in `public/`, and the site has none (Parker, 2026-12-15): Vercel sends every file of `public/`'s with
+    `Cache-Control: public, max-age=0, must-revalidate`, so a browser asks for it again each time it's used. The files
+    the build makes for the site, the search index and the OpenGraph cards, go in `.next/static/` instead, a hack
+    (Search).
 
 ## Conventions
 
@@ -965,13 +969,35 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 <!-- LTeX: rules-=EN_REPEATEDWORDS -->
 - The site's search is Pagefind's (Parker, 2026-12-07). The site's deployment adapter (`src/lib/searchAdapter.ts`,
   `adapterPath` in `next.config.ts`) indexes the sitemap's pages as `next build` completes, from the HTML Next.js
-  hands its `onBuildComplete` for each page it prerendered, each at its path, and writes the index to
-  `public/pagefind/`, which is gitignored. It then draws the OpenGraph cards into `.next/static/_cards/`, a hack (The
-  OpenGraph cards). In
-  the browser, Pagefind searches it with
-  WebAssembly in a Web Worker of its own, fetching only the parts of the index a query needs, and nothing third-party
-  is involved. `next dev` has no index until a build writes one.
+  hands its `onBuildComplete` for each page it prerendered, each at its path, and writes the index, with Pagefind's
+  module, into the build's `.next/static/_pagefind/` (`PAGEFIND_FILES` in `src/lib/pagefind.ts`), served at
+  `/_next/static/_pagefind/`, a hack (below). It then draws the OpenGraph cards into `.next/static/_cards/` (The
+  OpenGraph cards). In the browser, Pagefind searches it with WebAssembly in a Web Worker of its own, fetching only the
+  parts of the index a query needs, and nothing third-party is involved. `next dev`, whose build output is
+  `.next/dev/`, has no index, so its search shows `searchText.failed`.
   <!-- LTeX: rules#=EN_REPEATEDWORDS -->
+- **The site's own files are a hack:** the index and the cards go in the build's `.next/static/`, each in a folder
+  whose name starts with `_` (`OWN_FOLDERS` in `searchAdapter.ts`), which sets it apart from Next.js's own there
+  (Parker), rather than in `public/` (Goals: Speed). `.next/static/` is Next.js's build output, not a folder it offers
+  for a project's own files, and Next.js's adapter docs describe the outputs it hands an adapter, not one adapter
+  adding to them before it hands them to another. Next.js lists the build's static files, `outputs.staticFiles`, from
+  `.next/static/` before it runs the adapter, so the adapter hands the platform's those and its own files
+  (`ownStaticFiles`). Each is described as Next.js describes a file of that folder's, with no `immutableHash`, which
+  Next.js gives only a name it hashed. Vercel's adapter puts every static file it's handed in the deployment at its
+  `pathname` (`handleStaticOutputs`, `nextjs/adapter-vercel`'s `packages/adapter/src/outputs.ts`), and `next start`
+  serves every file `.next/static/` has as it starts. All of that is how Next.js 16.4.6 and Vercel's adapter work
+  rather than anything either promises, so an upgrade of either could break it.
+- On Vercel, Next.js 16.4.6 marks immutable for a year only the files of its own folders under `/_next/static/`, whose
+  names hold a hash or the build's ID (`onMatch` in `next/dist/build/adapter/build-complete.js`), and Vercel sends any
+  other static file with `public, max-age=0, must-revalidate`. `next start` marks every file under `/_next/static/`
+  immutable where the response has no `Cache-Control` yet (`router-server.js`). So each of the site's own files is
+  given one: the cards' by the proxy (The OpenGraph cards), and the index's by headers that the adapter's
+  `modifyConfig` adds (`withIndexCaching`). The files whose names hold a hash are immutable: Pagefind 1.6.0's
+  fragments, its index's chunks, its filters and its metadata (`pagefind.<language>_<hash>.pf_meta`). The rest,
+  its module, its worker and its WebAssembly, are `max-age=0, must-revalidate`. `pagefind-entry.json`, which names
+  the metadata, Pagefind asks for with the time in its query (`loadEntry` in `pagefind.js`), so no cache keeps it.
+  `next build` warns of the headers, as it does of any `Cache-Control` under `/_next/` ("Custom Cache-Control headers
+  detected"), which it says "can break Next.js development behavior," so `next dev` isn't given them.
 - Searching is the play side's (Parker, 2026-12-07): a search box in its navigation's right-hand block, where Windows'
   hourglass once was (`src/components/ui/searchBox/`), which goes to `/play/search?q=...`, a page of its own
   (`src/app/play/search/`). The box is Next.js's `<Form>`, so it navigates client-side, prefetching `/play/search` once
@@ -1003,7 +1029,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   site as it runs rather than bundling it, and draws them as plain HTML, which `classic.css` draws as IE9 would: a
   numbered list of the pages' titles, each a link, over the excerpt Pagefind marks the terms in. Pagefind's own UIs were
   passed over, since they bring styles of their own. Pagefind publishes types only for its Node.js API, so
-  `pagefind.ts` types the parts of the browser's the site uses.
+  `pagefind.ts` types the parts of the browser's the site uses. By default, Pagefind 1.6.0 puts a result's path under
+  the folder above its own (`getDefaultBaseUrl` in `pagefind.js`), `/_next/static/`, so `pagefind.ts` gives it a
+  `baseUrl` of `/`: without it, the results linked to `/_next/static` and `/_next/static/play` (2026-12-15).
 - `/play/search` is prerendered without results: they read the URL's query (`useSearchParams`), so they're in a Suspense
   boundary, which the build renders as its fallback. The box shows `/play/search`'s query through a context
   (`SearchQueryProvider`) rather than reading the URL, which would take it out of every page's prerendered HTML.
@@ -1023,9 +1051,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - A project names one adapter, and its `adapterPath` overrides the one a platform names by `NEXT_ADAPTER_PATH`, as
   Vercel's builder does where the environment has `NEXT_ENABLE_ADAPTER=1`, as Vercel's own builds do
   (`vercel/vercel`'s `packages/next/src/index.ts`). So the site's adapter loads the platform's from
-  `NEXT_ADAPTER_PATH`, and runs its `modifyConfig`, and its `onBuildComplete` once the index is in `public/` and the
-  cards are among the build's static files, a hack (The OpenGraph cards), both of which Vercel's copies into the
-  deployment. Next.js's docs don't describe one adapter running another, so an upgrade of Next.js or of Vercel's
+  `NEXT_ADAPTER_PATH`, and runs its `modifyConfig`, before its own, and its `onBuildComplete` once the index and the
+  cards are among the build's static files (above), which Vercel's copies into the deployment. Next.js's docs don't describe one adapter running another, so an upgrade of Next.js or of Vercel's
   adapter could break it. Under `next build` on Parker's machine, no platform names one, and
   the site's runs alone; a local `vercel build` uses Vercel's only with `NEXT_ENABLE_ADAPTER=1` in its environment.
 - Pagefind leaves a page's `<nav>` and `<footer>`, and its scripts and forms, out of the index by itself. Anything else
@@ -1202,28 +1229,16 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   index, and before the platform's adapter. `CARDS` in `src/lib/og/cards.ts` lists them: each paired page's, and
   `/_github`'s in each scheme. Each card's frames are drawn once for all its formats. On Parker's machine, the build
   drew the six cards' 24 files in 24 s, one card after another (2026-12-15).
-- **The cards' files are a hack:** they go in the build's `.next/static/_cards/` (`CARD_FILES`), served at
-  `/_next/static/_cards/`, rather than in `public/` (Parker, 2026-12-15), and the `_` sets the folder apart from
-  Next.js's own there (Parker). `.next/static/` is Next.js's build output, not a folder it offers for a project's own
-  files, and Next.js's adapter docs describe the outputs it hands an adapter, not one adapter adding to them before it
-  hands them to another. Next.js lists the build's static files, `outputs.staticFiles`, from `.next/static/` before it
-  runs the adapter, so the adapter hands the platform's those and the cards' files. Each is described as Next.js
-  describes a file of that folder's, with no `immutableHash`, since its name has no hash of it (`writeCards`). Vercel's
-  adapter puts every static file it's handed in the deployment at its `pathname` (`handleStaticOutputs`,
-  `nextjs/adapter-vercel`'s `packages/adapter/src/outputs.ts`), and `next start` serves every file `.next/static/`
-  has as it starts. All of that is how Next.js 16.4.6 and Vercel's adapter work rather than anything either promises,
-  so an upgrade of either could break it.
+- **The cards' files are a hack** (Search): they go in the build's `.next/static/_cards/` (`CARD_FILES`), served at
+  `/_next/static/_cards/`, rather than in `public/` (Parker, 2026-12-15).
 - The proxy (`src/proxy.ts`) is Next.js 16's middleware, which it renamed proxy, and the site's only one. It runs on
   the cards' addresses alone (its `matcher`), and sends a request for a card to its file in the format the request's
   `Accept` takes, by a rewrite, so the address stays the card's. It adds `Vary: Accept`, and
   `Cache-Control: public, max-age=0, must-revalidate`, since a card's file changes with each deployment under the same
-  name. That's what Vercel sends for a static file, but for those in Next.js's own folders under `/_next/static/`,
-  whose names hold a hash or the build's ID, which Next.js's routes mark immutable for a year (`onMatch` in
-  `next/dist/build/adapter/build-complete.js`). `next start` marks every file under `/_next/static/` so where the
-  response has no `Cache-Control` yet (`router-server.js`). A request the cards' routes would turn away, a 400, a 404
-  or a 406, goes on to them, and they turn it away. Under `next dev`, which has no build, the proxy lets every request
-  through, and the routes draw the card on request (`src/lib/og/request.ts`), over HTTP, as every card was drawn
-  before (Parker is unhappy with fetching the pages over HTTP, below).
+  name: Vercel would send it anyway, and `next start` would mark the file immutable (Search). A request the cards'
+  routes would turn away, a 400, a 404 or a 406, goes on to them, and they turn it away. Under `next dev`, which has
+  no build, the proxy lets every request through, and the routes draw the card on request (`src/lib/og/request.ts`),
+  over HTTP, as every card was drawn before (Parker is unhappy with fetching the pages over HTTP, below).
 - At build, the cards' pages come from the build's own files, which Next.js hands the adapter (`outputs`), rather
   than over HTTP, since no deployment serves them yet (`buildSite` in `buildCards.ts`): each page's HTML, as its
   prerender's `fallback`, and the files under `/_next/static/`, as `staticFiles`. Nothing in the build serves

@@ -25,7 +25,7 @@ export const CARD_FILE = "card.webp";
 /**
  * The folder of the build's .next/static/ the cards are built into, which Next.js serves at
  * /_next/static/ (CARD_FILES_URL). Its `_` sets it apart from Next.js's own folders there (Parker).
- * Putting files of the site's in Next.js's build output is a hack (buildCards.ts).
+ * Putting files of the site's in Next.js's build output is a hack (src/lib/searchAdapter.ts).
  */
 export const CARD_FILES = "_cards";
 
