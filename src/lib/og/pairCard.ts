@@ -1,14 +1,13 @@
 import { performance } from "node:perf_hooks";
-import { headers } from "next/headers";
-import Negotiator from "negotiator";
 import sharp from "sharp";
-import { AnimationWriter, encodeStill } from "./animation";
-import { CardTiles } from "./cardTiles";
-import { COLOR_SCHEMES, isColorScheme, type ColorScheme } from "./colorScheme";
-import { CARD_TYPES, isStill, type CardFormat } from "./formats";
-import { CARD_BYTE_LIMIT, FETCH_TIME_LIMIT_MS, networkMs } from "./limits";
-import { loadPage, requestOrigin, type Page } from "./pageImage";
-import { OG_SIZE, PAGE_SCALE } from "./viewport";
+import { AnimationWriter, encodeStill } from "./animation.ts";
+import { cardUrl, type Card } from "./cards.ts";
+import { CardTiles } from "./cardTiles.ts";
+import type { ColorScheme } from "./colorScheme.ts";
+import { CARD_TYPES, isStill, type AnimatedFormat, type CardFormat } from "./formats.ts";
+import { CARD_BYTE_LIMIT, FETCH_TIME_LIMIT_MS, networkMs } from "./limits.ts";
+import { loadPage, type Page, type Site } from "./pageImage.ts";
+import { OG_SIZE, PAGE_SCALE } from "./viewport.ts";
 
 // The OpenGraph card of a page paired with one on the other side (the clapboard's pairs,
 // src/lib/pairs.ts): an animation that holds on the page, goes to its counterpart by the clapboard's
@@ -22,7 +21,7 @@ import { OG_SIZE, PAGE_SCALE } from "./viewport";
 // The pages are drawn a frame every FRAME_MS, and the transition a frame every TILE_FRAME_MS, and
 // every frame drawn is shown. What moves in it is placed by time, not by counting frames: the
 // tiles by the transition's clock, and each page by its own (Page.at). It comes as an animated
-// WebP, or in another format for a request that takes no WebP (animation.ts, pairCardResponse).
+// WebP, or in another format for a request that takes no WebP (CARD_FORMATS, animation.ts).
 //
 // The pages are drawn dark (CARD_COLOR_SCHEME), as a browser preferring dark shows them; only
 // /_github, and a still (pageStill.ts), take another scheme, by their ?mode (requestedScheme).
@@ -30,11 +29,11 @@ import { OG_SIZE, PAGE_SCALE } from "./viewport";
 // around it (OUTLINE_PIXELS), which makes the image bigger than CARD_SIZE: the card inside is drawn
 // as every card is.
 //
-// It's drawn when it's first asked for, from the deployment answering, since the pages it shows
-// only exist once that deployment is serving them, and Vercel's CDN keeps it for the rest of the
-// deployment (cardResponse). The scraper that first asks for it waits while it's drawn, so as well
-// as weighing under CARD_BYTE_LIMIT, it has to be drawn quickly enough that the whole fetch takes
-// less than FETCH_TIME_LIMIT_MS.
+// Every card is drawn at build, in every format, by the site's adapter, from the build's own files
+// (buildCards.ts), and the proxy sends a request for one to its file (src/proxy.ts), so no scraper
+// waits while one is drawn: under `next dev` alone, which has no build, the cards' routes draw one
+// on request (request.ts). It still has to weigh under CARD_BYTE_LIMIT. It imports nothing Node.js
+// can't load by itself, for the adapter.
 
 /**
  * How many times smaller than OG_SIZE a card is drawn, each way: half, by Parker's choice
@@ -50,18 +49,6 @@ const RENDER_DIVISOR = 2;
 export const CARD_SIZE = { width: Math.round(OG_SIZE.width / RENDER_DIVISOR), height: Math.round(OG_SIZE.height / RENDER_DIVISOR) } as const;
 /** The pixels of a card to a CSS pixel of its pages: PAGE_SCALE, RENDER_DIVISOR times smaller. */
 const PAGE_DENSITY = PAGE_SCALE / RENDER_DIVISOR;
-
-/** The colour scheme the cards draw the pages in, unless /_github, or a still, is asked for another (requestedScheme). */
-export const CARD_COLOR_SCHEME: ColorScheme = "dark";
-
-/**
- * The scheme a request for /_github or a still asks for by its ?mode, CARD_COLOR_SCHEME without
- * one, or a 400 for a mode that isn't a ColorScheme.
- */
-export function requestedScheme(query: URLSearchParams): ColorScheme | Response {
-    const mode = query.get("mode") ?? CARD_COLOR_SCHEME;
-    return isColorScheme(mode) ? mode : new Response(`mode must be ${COLOR_SCHEMES.join(" or ")}`, { status: 400 });
-}
 
 /**
  * How long each frame of a page shows, outside the tile transition: 150 ms, about 6.7 a second.
@@ -153,15 +140,14 @@ const seconds = (ms: number) => (ms / 1000).toFixed(2);
  * headers"). It varies by Accept, which Vercel's CDN keys its cache on anyway, so caches downstream
  * do too.
  *
- * It warns in the server's console when the card weighs over CARD_BYTE_LIMIT, and when a fetch of
- * it would take FETCH_TIME_LIMIT_MS or more: the time since `startedMs` (performance.now()), when the
- * handler started drawing it, and networkMs's estimate for its size. The time before the handler
- * runs, a cold start's included, isn't counted. `what` names the card in the warnings.
+ * It warns in the server's console when the card weighs over CARD_BYTE_LIMIT (checkWeight), and when
+ * a fetch of it would take FETCH_TIME_LIMIT_MS or more: the time since `startedMs`
+ * (performance.now()), when the handler started drawing it, and networkMs's estimate for its size.
+ * The time before the handler runs, a cold start's included, isn't counted. `what` names the card in
+ * the warnings.
  */
 export function cardResponse(card: Buffer, what: string, format: CardFormat, startedMs: number): Response {
-    if (card.length > CARD_BYTE_LIMIT) {
-        console.warn(`${what} is ${(card.length / 1e6).toFixed(2)} MB, over the ${CARD_BYTE_LIMIT / 1e6} MB a card may weigh (CARD_BYTE_LIMIT in limits.ts)`);
-    }
+    checkWeight(card, what);
     const drawnMs = performance.now() - startedMs;
     const network = networkMs(card.length);
     if (drawnMs + network >= FETCH_TIME_LIMIT_MS) {
@@ -175,15 +161,11 @@ export function cardResponse(card: Buffer, what: string, format: CardFormat, sta
     });
 }
 
-/**
- * Of `formats`, in the order given, the first this request's Accept takes, as negotiator reads it,
- * q-values and wildcards included; the first of them without an Accept. Undefined when it takes
- * none: an image is only ever sent in a format the request accepts.
- */
-export async function acceptedFormat(formats: readonly CardFormat[]): Promise<CardFormat | undefined> {
-    const accept = (await headers()).get("accept") ?? undefined;
-    const acceptable = new Negotiator({ headers: { accept } }).mediaTypes(formats.map((format) => CARD_TYPES[format]));
-    return formats.find((format) => acceptable.includes(CARD_TYPES[format]));
+/** Warns in the console when `image`, which `what` names, weighs over CARD_BYTE_LIMIT. */
+export function checkWeight(image: Buffer, what: string): void {
+    if (image.length > CARD_BYTE_LIMIT) {
+        console.warn(`${what} is ${(image.length / 1e6).toFixed(2)} MB, over the ${CARD_BYTE_LIMIT / 1e6} MB a card may weigh (CARD_BYTE_LIMIT in limits.ts)`);
+    }
 }
 
 /** The answer to a request that takes none of `formats`. */
@@ -192,29 +174,13 @@ export function notAcceptable(formats: readonly CardFormat[]): Response {
 }
 
 /**
- * The formats a card comes in, by preference: the animation as WebP; as a smaller GIF, for a request
- * that takes no WebP; and its first frame still, as PNG or else JPEG, for one that takes neither
- * (animation.ts).
- */
-const CARD_FORMATS: readonly CardFormat[] = ["webp", "gif", "png", "jpeg"];
-
-/**
- * The last segment of a card's URL (cardImage), which ends in .webp: Discord animates a link preview's
- * image only when its URL's path ends in .webp, whatever its Content-Type and og:image:type say
- * (https://github.com/discord/discord-api-docs/issues/8756; AGENTS.md, "The OpenGraph cards"). A
- * request that takes no WebP is still sent the format it takes from that URL (pairCardResponse).
- */
-export const CARD_FILE = "card.webp";
-
-/**
  * The OpenGraph image of the paired page at `path` (src/lib/pairs.ts), its card, described by `alt`,
- * for its metadata's `openGraph.images`: /card/<path>/card.webp, or /card/card.webp for /'s
- * (src/app/card/[...path]/route.ts). Its size and type are given, as a still's are (stillImage), so a
- * scraper such as Discord's needn't fetch it to measure it.
+ * for its metadata's `openGraph.images`, at its URL (cardUrl). Its size and type are given, as a
+ * still's are (stillImage), so a scraper such as Discord's needn't fetch it to measure it.
  */
 export function cardImage(path: string, alt: string) {
     return {
-        url: `/card${path === "/" ? "" : path}/${CARD_FILE}`,
+        url: cardUrl(path),
         width: CARD_SIZE.width,
         height: CARD_SIZE.height,
         type: CARD_TYPES.webp,
@@ -222,48 +188,41 @@ export function cardImage(path: string, alt: string) {
     };
 }
 
-/** How a card is drawn, besides which pages it's between. */
-export interface CardOptions {
-    /** The pages are drawn as a browser preferring this scheme shows them: CARD_COLOR_SCHEME unless given. */
-    readonly colorScheme?: ColorScheme;
-    /** Whether the card has an outline around it, outside CARD_SIZE (OUTLINE_PIXELS): /_github's has. */
-    readonly outline?: boolean;
+/**
+ * `page`, which draws nothing again when it's asked for the time it last drew: a still format is
+ * the animation's first frame (pairCard), which the first hold asks for again.
+ */
+function remembering(page: Page): Page {
+    let last: { ms: number; frame: Promise<Buffer> } | undefined;
+    return { ...page, at: (ms) => (last?.ms === ms ? last : (last = { ms, frame: page.at(ms) })).frame };
 }
 
 /**
- * The card from the page at path `from` to the page at path `to` (pairCard), drawn as `options`
- * say, as a response in the format this request takes best of CARD_FORMATS. `what` names it in a
- * warning.
+ * `card`: the card from the page at its path `from` by the tile transition to the page at its path
+ * `to` and back, as a looping animation, both pages drawn as `site` serves them to a browser
+ * preferring its `colorScheme`, in its outline if it has one, in each of `formats`, drawn once for
+ * them all. In a still format, it's the animation's first frame, which is drawn alone for still
+ * formats alone.
  */
-export async function pairCardResponse(from: string, to: string, what: string, options?: CardOptions): Promise<Response> {
-    const startedMs = performance.now();
-    const format = await acceptedFormat(CARD_FORMATS);
-    if (!format) return notAcceptable(CARD_FORMATS);
-    return cardResponse(await pairCard(await requestOrigin(), from, to, format, options), `${what} (${format})`, format, startedMs);
-}
-
-/**
- * The card from the page at path `from` by the tile transition to the page at path `to` and back,
- * as a looping animation in `format`, both pages drawn as the site at `origin` serves them to a
- * browser preferring `colorScheme`, in its outline if it has one. In a still format, it's the
- * animation's first frame, drawn alone.
- */
-export async function pairCard(origin: string, from: string, to: string, format: CardFormat, { colorScheme = CARD_COLOR_SCHEME, outline: outlined = false }: CardOptions = {}): Promise<Buffer> {
-    const framing = outlined ? outline(colorScheme) : undefined;
+export async function pairCard(site: Site, card: Card, formats: readonly CardFormat[]): Promise<Map<CardFormat, Buffer>> {
+    const { from, to, colorScheme } = card;
+    const framing = card.outline ? outline(colorScheme) : undefined;
     const size = { width: framing?.width ?? CARD_SIZE.width, height: framing?.height ?? CARD_SIZE.height };
-    /** `card`, a frame of the card, in the outline if it has one. */
-    const framed = (card: Buffer) => (framing ? framing.around(card) : card);
+    /** `frame`, a frame of the card, in the outline if it has one. */
+    const framed = (frame: Buffer) => (framing ? framing.around(frame) : frame);
+    const animations = formats.filter((format): format is AnimatedFormat => !isStill(format));
     // In the viewport they'd have at OG_SIZE, drawn RENDER_DIVISOR times smaller. A still shows the
-    // page the card starts on alone, so the page it goes to isn't loaded for one.
+    // page the card starts on alone, so the page it goes to isn't loaded for stills alone.
     const [startPage, endPage] = await Promise.all([
-        loadPage(origin, from, CARD_SIZE, PAGE_DENSITY, { colorScheme }),
-        isStill(format) ? undefined : loadPage(origin, to, CARD_SIZE, PAGE_DENSITY, { colorScheme }),
+        loadPage(site, from, CARD_SIZE, PAGE_DENSITY, { colorScheme }),
+        animations.length > 0 ? loadPage(site, to, CARD_SIZE, PAGE_DENSITY, { colorScheme }) : undefined,
     ]);
     try {
         /** A page, and where its clock stands: when its next stretch starts. */
         type Clocked = { readonly page: Page; ms: number };
         const tiles = new CardTiles(CARD_SIZE, PAGE_DENSITY);
-        const start: Clocked = { page: startPage, ms: 0 };
+        const start: Clocked = { page: remembering(startPage), ms: 0 };
+        const encoded = new Map<CardFormat, Buffer>();
 
         // The first page's frames beneath the tiles as they turn away onto it at the end of the
         // loop come just before the animation's first frame on its clock, so they're drawn first,
@@ -273,13 +232,16 @@ export async function pairCard(origin: string, from: string, to: string, format:
         const returning: Buffer[] = [];
         for (let ms = 0; ms < tiles.revealMs; ms += FRAME_MS) returning.push(Buffer.from(await start.page.at(ms)));
         start.ms = tiles.revealMs;
-        if (isStill(format)) return await encodeStill(sharp(framed(await start.page.at(start.ms)), { raw: { ...size, channels: 4 } }), format);
+        for (const format of formats.filter(isStill)) {
+            encoded.set(format, await encodeStill(sharp(framed(await start.page.at(start.ms)), { raw: { ...size, channels: 4 } }), format));
+        }
+        if (animations.length === 0) return encoded;
 
         // Each frame is drawn into this one buffer, and the writer keeps a copy (animation.ts).
         const writer = new AnimationWriter(size.width, size.height);
         const frame = Buffer.alloc(FRAME_BYTES);
-        /** Adds `card`, a frame of the card, in the outline if it has one, shown for `delayMs`. */
-        const add = (card: Buffer, delayMs: number) => writer.add(framed(card), delayMs);
+        /** Adds `drawn`, a frame of the card, in the outline if it has one, shown for `delayMs`. */
+        const add = (drawn: Buffer, delayMs: number) => writer.add(framed(drawn), delayMs);
         const end: Clocked = { page: endPage!, ms: 0 };
 
         /** `clocked`'s page alone, for HOLD_MS. */
@@ -324,7 +286,8 @@ export async function pairCard(origin: string, from: string, to: string, format:
         await hold(end);
         // Back onto the first page, whose next frame is the animation's first.
         await passage(end, async (atMs) => returning[Math.floor(atMs / FRAME_MS)]);
-        return await writer.finish(format);
+        for (const format of animations) encoded.set(format, await writer.finish(format));
+        return encoded;
     } finally {
         startPage.close();
         endPage?.close();

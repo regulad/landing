@@ -1,8 +1,8 @@
 /**
  * The site's deployment adapter (Next.js's `adapterPath`, next.config.ts), which builds the search index (AGENTS.md,
- * "Search") from the pages `next build` prerendered, and then hands the build to the platform's own adapter, if one is
- * named. Node.js loads it as it is, as it does the MDX plugins beside it, so it imports nothing it can't load by
- * itself.
+ * "Search") from the pages `next build` prerendered, draws the OpenGraph cards from the build's files
+ * (src/lib/og/buildCards.ts), and then hands the build to the platform's own adapter, if one is named. Node.js loads it
+ * as it is, as it does the MDX plugins beside it, so it imports nothing it can't load by itself.
  *
  * Next.js hands an adapter's `onBuildComplete` every page it prerendered, each with the file its HTML is in
  * (`outputs.prerenders`, "Output Types" in Next.js's adapter docs), which is the interface the index is built from,
@@ -13,11 +13,13 @@
  *
  * A project names one adapter, and a platform names its own by `NEXT_ADAPTER_PATH`, which a project's `adapterPath`
  * overrides. So this one takes the platform's place, and runs the platform's after it: its `modifyConfig` as it is, and
- * its `onBuildComplete` once the index is written. Vercel's builder names Vercel's adapter where the environment has
+ * its `onBuildComplete` once the index and the cards are written, with the cards' files among the build's static files,
+ * a hack (src/lib/og/buildCards.ts). Vercel's builder names Vercel's adapter where the environment has
  * `NEXT_ENABLE_ADAPTER=1`, as Vercel's own builds do (vercel/vercel's packages/next/src/index.ts), and the adapter
- * copies public/ into the deployment in its `onBuildComplete` (`handlePublicFiles`, nextjs/adapter-vercel's
- * packages/adapter/src/outputs.ts), with the index already in it. Where no platform names one, as under `next build`
- * on Parker's machine, this one runs alone, and `next start` serves the index from public/.
+ * copies public/, with the index in it, and the build's static files into the deployment in its `onBuildComplete`
+ * (`handlePublicFiles` and `handleStaticOutputs`, nextjs/adapter-vercel's packages/adapter/src/outputs.ts). Where no
+ * platform names one, as under `next build` on Parker's machine, this one runs alone, and `next start` serves the index
+ * from public/ and the cards from .next/static/.
  *
  * It indexes the sitemap's pages (src/app/sitemap.ts), so search finds what search engines are told of, each at its
  * path, rather than at its file's name, which Pagefind would otherwise give it. A page whose HTML Next.js didn't hand
@@ -90,10 +92,15 @@ const platform = await platformAdapter();
 
 const adapter: NextAdapter = {
     ...platform,
-    name: platform ? `the search index, then ${platform.name}` : "the search index",
+    name: platform ? `the search index and the cards, then ${platform.name}` : "the search index and the cards",
     async onBuildComplete(context) {
         await writeSearchIndex(context);
-        await platform?.onBuildComplete?.(context);
+        // Loaded here rather than with the module, as the search index's packages are, since it brings in the renderer.
+        const { writeCards } = await import("./og/buildCards.ts");
+        const cardFiles = await writeCards(context);
+        // A hack, which buildCards.ts's header explains: the platform's adapter is handed the cards' files as if
+        // Next.js had listed them.
+        await platform?.onBuildComplete?.({ ...context, outputs: { ...context.outputs, staticFiles: [...context.outputs.staticFiles, ...cardFiles] } });
     },
 };
 

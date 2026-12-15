@@ -5,8 +5,7 @@ import { BlogThumbnail } from "@/components/ui/blogTransition/blogTransition";
 import { MORPH_SCOPE, morphPart } from "@/components/ui/blogTransition/morph";
 import { ContentDetails } from "@/components/ui/contentDetails/contentDetails";
 import { BLOG_PATH, blogEntries, parseDay } from "@/lib/content";
-import { COLOR_SCHEMES } from "@/lib/og/colorScheme";
-import { CARD_COLOR_SCHEME } from "@/lib/og/pairCard";
+import { CARD_COLOR_SCHEME, COLOR_SCHEMES } from "@/lib/og/colorScheme";
 import { pageImage, stillImage } from "@/lib/og/pageStill";
 import { BlogList, BlogListControls } from "./blogList";
 
@@ -97,7 +96,7 @@ export async function BlogBrowser({ heading }: Readonly<{ heading: ReactNode }>)
                                     <Link href={entry.href} className="sunkenBorder mt-[1.125em] mb-[1em] shrink-0 self-end" style={{ width: `${THUMBNAIL_SHARE * 100}%` }}>
                                         {/* The still as it's drawn, unoptimized: next/image's optimizer fetches a local image
                                             through a request with no headers (image-optimizer.js, Next.js 16.4.6), without the
-                                            Host that /og/ draws the page from (requestOrigin, src/lib/og/pageImage.ts). A
+                                            Host that /og/ draws the page from (requestSite, src/lib/og/request.ts). A
                                             thumbnail of its own is drawn the same way. A link to the entry grows a still into
                                             the entry's page while it's in view (blogTransition.tsx), and morphs a thumbnail of
                                             its own into the page's title background (morph.ts). */}

@@ -3,7 +3,9 @@ import { join } from "node:path";
 import { Canvas, PngFilter } from "@napi-rs/canvas";
 import { JSDOM } from "jsdom";
 import type { Container, Engine, ISourceOptions } from "@tsparticles/engine";
-import { particleOptions } from "@/components/ui/particleBackground/particleOptions";
+// By relative path, with its extension, so that Node.js can load it for the site's adapter, which
+// draws the cards at build (buildCards.ts): it doesn't read tsconfig.json's @/ alias.
+import { particleOptions } from "../../components/ui/particleBackground/particleOptions.ts";
 
 // The particle background for the OpenGraph cards (pageImage.ts), drawn by tsParticles itself, with
 // the page's own options (particleOptions.ts), since only a script draws it in the page.
@@ -73,8 +75,13 @@ export async function particleFrames(size: { width: number; height: number }, sc
         cancelAnimationFrame: () => {},
         matchMedia: (media: string) => ({ matches: false, media, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }),
         ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+        // Its callback is a field set in the constructor rather than a parameter property, which
+        // Node.js's type stripping can't take.
         IntersectionObserver: class {
-            constructor(private readonly callback: (entries: { isIntersecting: boolean; target: unknown }[]) => void) {}
+            readonly callback: (entries: { isIntersecting: boolean; target: unknown }[]) => void;
+            constructor(callback: (entries: { isIntersecting: boolean; target: unknown }[]) => void) {
+                this.callback = callback;
+            }
             observe(target: unknown) { this.callback([{ isIntersecting: true, target }]); }
             unobserve() {}
             disconnect() {}

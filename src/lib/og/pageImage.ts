@@ -1,10 +1,8 @@
-import { headers } from "next/headers";
 import { JSDOM } from "jsdom";
 import { measure, render } from "takumi-js";
-import { fetchOk } from "./cachingFetch";
-import type { ColorScheme } from "./colorScheme";
-import { OMIT_ATTRIBUTE, PARTICLES_ATTRIBUTE } from "./markers";
-import { particleFrames } from "./particles";
+import type { ColorScheme } from "./colorScheme.ts";
+import { OMIT_ATTRIBUTE, PARTICLES_ATTRIBUTE } from "./markers.ts";
+import { particleFrames } from "./particles.ts";
 
 /** A node of Takumi's measurement of a page's layout. */
 type MeasuredNode = Awaited<ReturnType<typeof measure>>;
@@ -16,9 +14,13 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 // name, variable fonts at the weights the page asks for. The HTML is parsed into a jsdom document,
 // the DOM a browser would build from it, which the card changes before Takumi draws it.
 //
-// The page comes over HTTP, from the deployment answering the request: Next.js has no supported
-// way for a route to render another in its own process. Parker is unhappy with this; should it
-// break, the replacement is Next.js's internals (AGENTS.md, "The OpenGraph cards").
+// The page, and everything it uses, comes from a Site, which whoever draws it hands over: the
+// build's own files, for the cards, which the site's adapter draws at build (buildCards.ts), or the
+// deployment answering a request, over HTTP, for the stills and for a card under `next dev`
+// (request.ts). Next.js has no supported way for a route to render another in its own process.
+// Parker is unhappy with fetching over HTTP; should it break, the replacement is Next.js's
+// internals (AGENTS.md, "The OpenGraph cards"). It imports nothing Node.js can't load by itself,
+// for the adapter.
 //
 // A few things don't come across as they are, so they're patched (patchCss, and the markup in
 // pageImage):
@@ -71,31 +73,15 @@ type MeasuredNode = Awaited<ReturnType<typeof measure>>;
 /** Elements whose content never draws, or that only work in a browser. */
 const OMITTED = ["script", "noscript", "template", "link", "meta", "title"];
 
-/**
- * Headers that let a fetch through Vercel's Deployment Protection, which guards preview deployments:
- * the secret of the project's Protection Bypass for Automation, which Vercel provides as
- * VERCEL_AUTOMATION_BYPASS_SECRET when it has one.
- */
-function protectionBypass(): Record<string, string> {
-    const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-    return secret ? { "x-vercel-protection-bypass": secret } : {};
-}
-
-/**
- * `url`, from the site's own origin, fetched through the cards' cache (cachingFetch.ts) with the
- * protection bypass, failing with a FetchError on an error status.
- */
-function fetchSite(url: string, init?: RequestInit): Promise<Response> {
-    return fetchOk(url, { ...init, headers: { ...init?.headers, ...protectionBypass() } });
-}
-
-/** The origin of the deployment answering this request, which serves the pages the cards show. */
-export async function requestOrigin(): Promise<string> {
-    const requestHeaders = await headers();
-    const host = requestHeaders.get("host");
-    if (!host) throw new Error("The request has no Host header, so there's no site to draw the card's pages from");
-    const protocol = requestHeaders.get("x-forwarded-proto")?.split(",")[0].trim() ?? "http";
-    return `${protocol}://${host}`;
+/** Where the pages an OpenGraph image draws come from, and everything they use. */
+export interface Site {
+    /** Its origin, which a page's URLs resolve against. */
+    readonly origin: string;
+    /**
+     * `url`, one of the site's own, as a response, failing on an error status. It takes and gives the
+     * Fetch API's standard types, as Takumi's `fetch` option does.
+     */
+    fetch(url: string, init?: RequestInit): Promise<Response>;
 }
 
 /** The values of border-style, which tell a border shorthand's style from its width and colour. */
@@ -265,21 +251,21 @@ export interface Page {
 const MEASURE_MARKER = "og-particles-area-measure-marker";
 
 /**
- * The page at `path` of the site at `origin`, laid out in a viewport `scale` times smaller than
- * `size` and drawn at `scale` times, as a screen of that pixel density shows it, as `size`'s RGBA,
- * at times on its own clock. Where it has a particle background (PARTICLES_ATTRIBUTE), tsParticles
- * draws it (particles.ts), a frame of its own a frame of the page's. It's drawn as a browser
- * preferring `colorScheme` draws it.
+ * The page at `path` of `site`, laid out in a viewport `scale` times smaller than `size` and drawn
+ * at `scale` times, as a screen of that pixel density shows it, as `size`'s RGBA, at times on its
+ * own clock. Where it has a particle background (PARTICLES_ATTRIBUTE), tsParticles draws it
+ * (particles.ts), a frame of its own a frame of the page's. It's drawn as a browser preferring
+ * `colorScheme` draws it.
  */
 export async function loadPage(
-    origin: string,
+    site: Site,
     path: string,
     size: { width: number; height: number },
     scale: number,
     { colorScheme }: { colorScheme: ColorScheme },
 ): Promise<Page> {
-    const pageUrl = new URL(path, origin);
-    const { window } = new JSDOM(await (await fetchSite(pageUrl.href)).text(), { url: pageUrl.href });
+    const pageUrl = new URL(path, site.origin);
+    const { window } = new JSDOM(await (await site.fetch(pageUrl.href)).text(), { url: pageUrl.href });
     // A DOM Document: @types/jsdom's window gives it as any.
     const document: Document = window.document;
     const closers = [() => window.close()];
@@ -288,7 +274,7 @@ export async function loadPage(
         const linked = await Promise.all(
             Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(async (link) => {
                 const url = new URL(link.getAttribute("href") ?? "", pageUrl);
-                return patchCss(await (await fetchSite(url.href)).text(), url, colorScheme);
+                return patchCss(await (await site.fetch(url.href)).text(), url, colorScheme);
             }),
         );
         for (const element of document.querySelectorAll([...OMITTED, `[${OMIT_ATTRIBUTE}]`].join(", "))) element.remove();
@@ -333,11 +319,11 @@ export async function loadPage(
         const drawable = drawableCodePoints(document, linked);
         const css = linked.map((sheet) => pruneFontFaces(sheet, drawable));
 
-        // Its fonts and images, fetched with the protection bypass, and from the page's origin only, or from a data URL,
-        // which fetches nothing: a Mermaid diagram's SVG carries its faces as data URLs (src/lib/rehypeMermaid.ts), and
-        // Takumi draws its text in a face of its own without them.
+        // Its fonts and images, from the site, and from the page's origin only, or from a data URL, which fetches
+        // nothing: a Mermaid diagram's SVG carries its faces as data URLs (src/lib/rehypeMermaid.ts), and Takumi draws
+        // its text in a face of its own without them.
         const fetching = {
-            fetch: fetchSite,
+            fetch: (url: string, init?: RequestInit) => site.fetch(url, init),
             allowUrl: (url: string) => /^data:/i.test(url) || new URL(url).origin === pageUrl.origin,
         };
         /** The page as it stands, with `sources` for its images. */
@@ -370,7 +356,7 @@ async function particleArea(
     size: { width: number; height: number },
     scale: number,
     css: string[],
-    fetching: { fetch: typeof fetchSite; allowUrl: (url: string) => boolean },
+    fetching: { fetch: Site["fetch"]; allowUrl: (url: string) => boolean },
 ): Promise<{ at(ms: number): { src: string; data: Uint8Array }; close(): void } | undefined> {
     const area = document.querySelector(`[${PARTICLES_ATTRIBUTE}]`);
     if (!area) return undefined;

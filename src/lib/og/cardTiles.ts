@@ -1,6 +1,8 @@
 import { Canvas, ImageData } from "@napi-rs/canvas";
 import { cubicBezier } from "framer-motion/dom";
-import { drawBorders } from "@/components/ui/tileTransition/sleightOverlay";
+// By relative path, with its extension, so that Node.js can load them for the site's adapter, which
+// draws the cards at build (buildCards.ts): it doesn't read tsconfig.json's @/ alias.
+import { drawBorders } from "../../components/ui/tileTransition/sleightOverlay.ts";
 import {
     BORDER_FADE_BEZIER,
     BORDER_FADE_MS,
@@ -15,7 +17,7 @@ import {
     tileStart,
     type Grid,
     type Viewport,
-} from "@/components/ui/tileTransition/tileGrid";
+} from "../../components/ui/tileTransition/tileGrid.ts";
 
 // The clapboard's tile transition (src/components/ui/tileTransition/) in an OpenGraph card
 // (pairCard.ts), as the site plays it in a window the size of the viewport the card's pages are

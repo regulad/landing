@@ -61,7 +61,7 @@ from `master`. [README.md](README.md) covers running it.
   crosshair turn white in dark mode (`xpCursors.css`), over the dark page.
 - An inversion (`filter: invert(1)`, with media inverted back) was tried first and dropped: it turned links yellow
   and green, and inverted text selection too.
-- The OpenGraph cards draw the dark pages (`CARD_COLOR_SCHEME` in `pairCard.ts`), and only `/_github` and the stills
+- The OpenGraph cards draw the dark pages (`CARD_COLOR_SCHEME` in `colorScheme.ts`), and only `/_github` and the stills
   at `/og/` can be asked for the light ones, by their `?mode` (`requestedScheme`), as `/play/blog`'s thumbnails ask for the
   scheme a visitor's browser prefers (Content). Takumi's core can match `prefers-color-scheme: dark`, but `takumi-js` 2.22.1's render options can't
   ask it to (`kane50613/takumi#2798`), so `pageImage.ts` swaps the stylesheets' `prefers-color-scheme` queries instead,
@@ -966,7 +966,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - The site's search is Pagefind's (Parker, 2026-12-07). The site's deployment adapter (`src/lib/searchAdapter.ts`,
   `adapterPath` in `next.config.ts`) indexes the sitemap's pages as `next build` completes, from the HTML Next.js
   hands its `onBuildComplete` for each page it prerendered, each at its path, and writes the index to
-  `public/pagefind/`, which is gitignored. In the browser, Pagefind searches it with
+  `public/pagefind/`, which is gitignored. It then draws the OpenGraph cards into `.next/static/_cards/`, a hack (The
+  OpenGraph cards). In
+  the browser, Pagefind searches it with
   WebAssembly in a Web Worker of its own, fetching only the parts of the index a query needs, and nothing third-party
   is involved. `next dev` has no index until a build writes one.
   <!-- LTeX: rules#=EN_REPEATEDWORDS -->
@@ -1021,9 +1023,10 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 - A project names one adapter, and its `adapterPath` overrides the one a platform names by `NEXT_ADAPTER_PATH`, as
   Vercel's builder does where the environment has `NEXT_ENABLE_ADAPTER=1`, as Vercel's own builds do
   (`vercel/vercel`'s `packages/next/src/index.ts`). So the site's adapter loads the platform's from
-  `NEXT_ADAPTER_PATH`, and runs its `modifyConfig`, and its `onBuildComplete` once the index is in `public/`, which
-  Vercel's copies into the deployment. Next.js's docs don't describe one adapter running another, so an upgrade of
-  Next.js or of Vercel's adapter could break it. Under `next build` on Parker's machine, no platform names one, and
+  `NEXT_ADAPTER_PATH`, and runs its `modifyConfig`, and its `onBuildComplete` once the index is in `public/` and the
+  cards are among the build's static files, a hack (The OpenGraph cards), both of which Vercel's copies into the
+  deployment. Next.js's docs don't describe one adapter running another, so an upgrade of Next.js or of Vercel's
+  adapter could break it. Under `next build` on Parker's machine, no platform names one, and
   the site's runs alone; a local `vercel build` uses Vercel's only with `NEXT_ENABLE_ADAPTER=1` in its environment.
 - Pagefind leaves a page's `<nav>` and `<footer>`, and its scripts and forms, out of the index by itself. Anything else
   that isn't the page's own text carries `data-pagefind-ignore`: the play side's footer lines, which aren't in a
@@ -1194,6 +1197,47 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   (`OUTLINE_PIXELS`), in the color opposite its scheme's: white around the dark pages, black around the light (Parker,
   2026-11-29). It's drawn outside the card, which is drawn as every card is (`CARD_SIZE`), so the image is 602 × 317.
   It replaced a nether portal's frame of Minecraft's obsidian, with the portal.
+- **Every card is drawn at build** (Parker, 2026-12-15), in every format it comes in (`CARD_FORMATS`, below), as
+  `next build` completes: the site's adapter (Search) runs `src/lib/og/buildCards.ts` after it writes the search
+  index, and before the platform's adapter. `CARDS` in `src/lib/og/cards.ts` lists them: each paired page's, and
+  `/_github`'s in each scheme. Each card's frames are drawn once for all its formats. On Parker's machine, the build
+  drew the six cards' 24 files in 24 s, one card after another (2026-12-15).
+- **The cards' files are a hack:** they go in the build's `.next/static/_cards/` (`CARD_FILES`), served at
+  `/_next/static/_cards/`, rather than in `public/` (Parker, 2026-12-15), and the `_` sets the folder apart from
+  Next.js's own there (Parker). `.next/static/` is Next.js's build output, not a folder it offers for a project's own
+  files, and Next.js's adapter docs describe the outputs it hands an adapter, not one adapter adding to them before it
+  hands them to another. Next.js lists the build's static files, `outputs.staticFiles`, from `.next/static/` before it
+  runs the adapter, so the adapter hands the platform's those and the cards' files. Each is described as Next.js
+  describes a file of that folder's, with no `immutableHash`, since its name has no hash of it (`writeCards`). Vercel's
+  adapter puts every static file it's handed in the deployment at its `pathname` (`handleStaticOutputs`,
+  `nextjs/adapter-vercel`'s `packages/adapter/src/outputs.ts`), and `next start` serves every file `.next/static/`
+  has as it starts. All of that is how Next.js 16.4.6 and Vercel's adapter work rather than anything either promises,
+  so an upgrade of either could break it.
+- The proxy (`src/proxy.ts`) is Next.js 16's middleware, which it renamed proxy, and the site's only one. It runs on
+  the cards' addresses alone (its `matcher`), and sends a request for a card to its file in the format the request's
+  `Accept` takes, by a rewrite, so the address stays the card's. It adds `Vary: Accept`, and
+  `Cache-Control: public, max-age=0, must-revalidate`, since a card's file changes with each deployment under the same
+  name. That's what Vercel sends for a static file, but for those in Next.js's own folders under `/_next/static/`,
+  whose names hold a hash or the build's ID, which Next.js's routes mark immutable for a year (`onMatch` in
+  `next/dist/build/adapter/build-complete.js`). `next start` marks every file under `/_next/static/` so where the
+  response has no `Cache-Control` yet (`router-server.js`). A request the cards' routes would turn away, a 400, a 404
+  or a 406, goes on to them, and they turn it away. Under `next dev`, which has no build, the proxy lets every request
+  through, and the routes draw the card on request (`src/lib/og/request.ts`), over HTTP, as every card was drawn
+  before (Parker is unhappy with fetching the pages over HTTP, below).
+- At build, the cards' pages come from the build's own files, which Next.js hands the adapter (`outputs`), rather
+  than over HTTP, since no deployment serves them yet (`buildSite` in `buildCards.ts`): each page's HTML, as its
+  prerender's `fallback`, and the files under `/_next/static/`, as `staticFiles`. Nothing in the build serves
+  next/image's `/_next/image`, so `buildSite` does it as Next.js 16.4.6's optimizer does, with sharp (`optimized`).
+  Takumi's fetches name no format in their `Accept`, so a photo keeps its own, a JPEG by mozjpeg's encoder. `/`'s
+  card drawn at build was the same to the pixel as one drawn on request from `next start`, and `/contact`'s WebP
+  the same in every frame as production's (2026-12-15). On Vercel, `/_next/image` is Vercel's own image service, whose
+  portrait in `/`'s card was off by at most 20 of 255. A file the build doesn't have fails it. On Windows, Next.js
+  16.4.6 hands a file under `/_next/static/` over at a path with backslashes in it, which `buildSite` mends
+  (`urlPathname`).
+- The adapter loads the drawing modules with Node.js as they are, as it loads itself. So the modules of `src/lib/og/`
+  that it reaches, and what they import of `src/`, import each other by relative paths that end in `.ts`. They use no
+  parameter properties, which Node.js's type stripping can't take, and import nothing of Next.js's server, which only
+  a request has: `request.ts`, which the routes import, reads the request's headers.
 - **The tile transition in a card** is the site's in a window of the pages' viewport (800 × 420 CSS pixels, a grid of
   15 × 8), from the same constants and functions (`tileGrid.ts`), and its borders from the sleight overlay's own
   `drawBorders`: the borders fade in over the page as it stands at the click, which then holds still, as the site
@@ -1210,15 +1254,17 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   1.99 MB, which Parker accepted, and its GIF from 1.53 to 1.08 MB (2026-11-29). Drawing a card takes as long as it did: alternating the two
   on Parker's `next dev`, `/_github`'s dark WebP took a median of 1,635 ms through the portal and 1,675 ms by the
   tiles.
-- Everything the cards fetch goes through one HTTP client with a cache in the server's memory
-  (`src/lib/og/cachingFetch.ts`: `undici`'s `interceptors.cache` with a `MemoryCacheStore`, which follows RFC 9111):
-  the site's own pages and their stylesheets, fonts, and images. An instance then doesn't fetch again what it fetched
-  for an earlier card, as far as each response's `Cache-Control` lets it: a deployment's `/_next/static` and
-  `/_next/image` files are immutable, and its pages are asked after again with `If-None-Match`. Parker asked for a
-  caching client rather than a cache of our own (2026-11-29). The protection bypass is added for the site's own origin
-  only (`pageImage.ts`).
-- The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` fetches a
-  page's HTML, which jsdom parses, and the stylesheets it links, and Takumi (`takumi-js`) lays them out and draws them,
+- Everything an image drawn on request fetches, a still or a card under `next dev`, goes through one HTTP client with
+  a cache in the server's memory (`src/lib/og/cachingFetch.ts`: `undici`'s `interceptors.cache` with a
+  `MemoryCacheStore`, which follows RFC 9111): the site's own pages and their stylesheets, fonts, and images. An
+  instance then doesn't fetch again what it fetched for an earlier image, as far as each response's `Cache-Control`
+  lets it: a deployment's `/_next/static` and `/_next/image` files are immutable, and its pages are asked after again
+  with `If-None-Match`. Parker asked for a caching client rather than a cache of our own (2026-11-29). The protection
+  bypass is added for the site's own origin only (`request.ts`, and `allowUrl` in `pageImage.ts`). At build,
+  `buildSite` keeps each file it reads, and each image it resizes, for every card after.
+- The pages in it are the real pages, as the site serves them, with no browser: `src/lib/og/pageImage.ts` reads a
+  page's HTML from a `Site`, the build's or the deployment's (above), which jsdom parses, and the stylesheets it
+  links, and Takumi (`takumi-js`) lays them out and draws them,
   with their fonts. jsdom, which replaced htmlparser2, gives it a standard DOM, and runs the particles' bundle too.
   It patches only what Takumi can't take as served, which its header comment lists: scripts and anything marked with
   `OMIT_ATTRIBUTE` (`markers.ts`), such as the clapboard, are left out; so are comments, since `ultrahtml` 1.7.0's
@@ -1254,8 +1300,9 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   preference: an animated WebP, lossless, at the card's size (`CARD_SIZE`); an animated GIF at that size too, for a
   request that takes no WebP; frame 0 alone, drawn without the rest of the card or the page it goes to, as PNG, or
   else JPEG, for one that takes neither; and a 406 for one that
-  takes none of them (`animation.ts`, `pairCardResponse`). Each response says `Vary: Accept`, which Vercel's CDN
-  keys its cache on anyway. A still page's image (below) comes as PNG or JPEG the same way.
+  takes none of them (`animation.ts`, and `acceptedFormat` in `src/lib/og/formats.ts`, which the proxy and
+  `pairCardResponse` share). Each response says `Vary: Accept`, which Vercel's CDN keys its cache on anyway. A still
+  page's image (below) comes as PNG or JPEG the same way.
 - Parker chose WebP after pasting test links into Discord and iMessage (2026-11-29): both animated the GIF and the
   WebP, only iMessage the APNG, and the WebP looked best. Discordbot sent no `Accept` for the image, and Apple's
   fetchers `*/*` or a list with `image/webp` first, so both get the WebP.
@@ -1268,10 +1315,11 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   0, 2 and 4, and the GIF, all animated from a `.webp` path; and one answered after 3 s still animated. Next.js gives
   a generated image's URL no extension (only the sitemap, `robots` and the manifest get one, in
   `get-metadata-route.js`), and a static `opengraph-image` may only be `.jpg`, `.jpeg`, `.png` or `.gif`. So the cards
-  have a route of their own, `src/app/card/[...path]/route.ts`, which serves a paired page's card at
-  `/card/<path>/card.webp`, and `/`'s at `/card/card.webp` (Parker, 2026-12-09). Each paired page names its card as its
+  have addresses of their own, a paired page's at `/card/<path>/card.webp`, and `/`'s at `/card/card.webp` (Parker,
+  2026-12-09; `cardUrl` in `cards.ts`), which the proxy sends to the card's file, and whose route,
+  `src/app/card/[...path]/route.ts`, draws it under `next dev`. Each paired page names its card as its
   image in its metadata, with the card's size, type and alt text (`cardImage` in `pairCard.ts`). It answers a
-  query with a 400, as `/og/` does, since each URL is drawn once and kept. It replaced each paired page's
+  query with a 400, as `/og/` does, since each URL names one card. The route replaced each paired page's
   `opengraph-image.tsx`, which declared its one image through `generateImageMetadata`, whose `id` Next.js put in the
   URL, as `/opengraph-image-.../card.webp?...`, a shape the docs don't promise. Under `/play`, it was also a route
   handler that the play layout's `footer` slot matched (Licenses). `scripts/ogTimes.ts` reads each page's `og:image`,
@@ -1292,13 +1340,15 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   all, to keep glibc's allocator from fragmenting memory, which isn't a cost here yet. The encoders hardly use the
   threads (`animation.ts` gives the measurements), so it's worth little more than a tenth of a second on production.
 <!-- LTeX: rules-=HAVE_NO_VB -->
-- **Parker is unhappy with fetching the pages over HTTP.** Next.js has no supported way for a route to render another
-  route in its own process, and reading the build's prerendered files from disk was ruled out. If the fetch ever
-  breaks, the replacement is Next.js's internals, not another workaround.
+- **Parker is unhappy with fetching the pages over HTTP**, which only what's drawn on request does: the stills, and a
+  card under `next dev`. Next.js has no supported way for a route to render another route in its own process, and
+  reading the build's prerendered files from disk was ruled out for a route. If the fetch ever breaks, the
+  replacement is Next.js's internals, not another workaround. The build reads them through the adapter's `outputs`,
+  which is Next.js's interface to them, as the search index does (Search).
   <!-- LTeX: rules#=HAVE_NO_VB -->
-- The cards are drawn on the first request after each deployment, since the pages they show only exist once the deployment
-  serves them, and the scraper that asks first waits while one is drawn (the limit on time, below). Reading the
-  request's headers (`requestOrigin`) is what makes Next.js render them on request.
+- A still is drawn on the first request for it after each deployment, since the pages it shows only exist once the
+  deployment serves them, and the scraper that asks first waits while it's drawn (the limit on time, below). Reading
+  the request's headers (`requestSite` in `request.ts`) is what makes Next.js render it on request.
   `Vercel-CDN-Cache-Control` keeps each on Vercel's CDN for the rest of the deployment. Preview deployments behind
   Vercel Authentication need the project's Protection Bypass for Automation, whose secret Vercel provides as
   `VERCEL_AUTOMATION_BYPASS_SECRET`, which the fetches send.
@@ -1326,11 +1376,13 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
 - **A card has two limits, and has to meet both** (Parker, 2026-11-29): on its size, and on the time a fetch of it
   takes (`src/lib/og/limits.ts`). They pull against each other: what makes a card smaller can make it slower to draw,
   as an encoder's effort does (`WEBP_EFFORT`, `GIF_EFFORT` in `animation.ts`). `cardResponse` warns in the server's
-  console when a card it returns breaks either.
+  console when an image it returns breaks either, and the build warns of a card over the limit on size
+  (`checkWeight`). A card drawn at build is fetched in the network's share of the limit on time alone, so that limit
+  binds what's drawn on request, the stills; the cards' settings below were chosen while it bound them too.
 - **A card may weigh at most 4.4 MB** (`CARD_BYTE_LIMIT`, 4,400,000 bytes): under Vercel's limit on a function's
   response body that isn't streamed, 4.5 MB, which covers the whole body, so 100,000 bytes are left for the rest of
-  the response. `cardResponse` warns in the server's console when a card it returns is over. It's under what the
-  scrapers take, by their own docs and code (checked 2026-11-29):
+  the response. A card drawn at build is a static file, which isn't a function's response, but it's held to the
+  limit all the same. It's under what the scrapers take, by their own docs and code (checked 2026-11-29):
   - X: under 5 MB, and only an animated GIF's first frame
     ([its Cards docs, now only on the Wayback Machine](https://web.archive.org/web/20260204074639/https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image)).
   - LinkedIn: 5 MB ([its help center](https://www.linkedin.com/help/linkedin/answer/a521928)).
@@ -1373,21 +1425,27 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
 - **`/_github` through GitHub's camo on production** (2026-11-30, each request a `_cachebuster` the CDN hadn't seen):
   warm, all six fetches were served, in 3.05–3.50 s, under camo's 4 s. The first two after a deployment got camo's 504,
   since the function was cold (a direct request took 6.9 s to its first byte), and Vercel doesn't keep a render the
-  client has given up on, so each retry draws the card again until an instance is warm. Parker found that acceptable.
+  client has given up on, so each retry draws the card again until an instance is warm. Parker found that acceptable,
+  but on 2026-12-15 camo's fetches were still timing out. By Sentry's traces, a cold instance drew `/_github`'s card
+  in 5 to 6.5 s, before its boot, and sparse traffic left most requests cold. Vercel's CDN, whose cache keys on
+  `Accept` and region as well as the URL, and lets a copy rarely asked for go, seldom held the one a README's viewer
+  asked for. So the cards are drawn at build (above).
 - **A change to the images is measured with `scripts/ogTimes.ts`**, before it and after, against Parker's `next dev`:
   `node scripts/ogTimes.ts`. It times every OpenGraph image in every format it comes in, scales the times to
   production's, and prints a table of each one's size and estimated fetch against the limits (its header gives the
   details). It means something only on Parker's machine, which the scalar was measured on, so it's never made a CI
-  task.
+  task. A card it times is drawn on request, as `next dev` draws one; deployed, a card is a file, which the limit on
+  time doesn't bind (above).
 - **A card's frame rate and size are at their lower bounds** (Parker, 2026-11-29), so a card can't be made faster by
   drawing fewer or smaller frames:
   - Frame rate: a page's frame every `FRAME_MS`, 150 ms, about 6.7 a second. It's noticeably low, but still fine to
     look at. The tile transition is drawn faster (`TILE_FRAME_MS`, above).
   - Size: half of 1200 × 630 (`RENDER_DIVISOR` 2), 600 × 315, the least Facebook shows as a large preview (above).
-- **A card is drawn on 1 vCPU with 2 GB of memory, the target** (Parker, 2026-11-29). On Hobby, Vercel's functions
-  "will always execute with 2 GB (1 vCPU)," which Hobby can't change; only Pro and Enterprise can choose 4 GB / 2 vCPUs
-  ([its docs](https://vercel.com/docs/functions/configuring-functions/memory)). So nothing a card does is spread
-  across threads to go faster: there's one processor to run them on.
+- **An image drawn on request is drawn on 1 vCPU with 2 GB of memory, the target** (Parker, 2026-11-29). On Hobby,
+  Vercel's functions "will always execute with 2 GB (1 vCPU)," which Hobby can't change; only Pro and Enterprise can
+  choose 4 GB / 2 vCPUs ([its docs](https://vercel.com/docs/functions/configuring-functions/memory)). So nothing an
+  image does is spread across threads to go faster: there's one processor to run them on. The build draws the cards
+  one after another, as a function would.
 - **Takumi's prepared renderer doesn't fit the cards.** `Renderer.prepare` (in `@takumi-rs/core` 2.22.1, which
   `takumi-js` doesn't export) fixes a page's markup, CSS, images and `timeMs`, and a render of what it prepares takes
   only `dithering`, `drawDebugBorder`, the output format and a signal (`BackendPreparedRenderOptions`). Every frame a
@@ -1400,7 +1458,8 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   region's entry for its own `Accept`. Runtime Cache is regional too. ISR is the one durable cache every region falls
   back on, but it would need a card per format at a URL of its own, rather than one chosen by `Accept`. It would also
   need the deployment's origin from its environment rather than the request, and a card drawn on its first request
-  rather than at build.
+  rather than at build. So the build draws every card, a file for each format, which the deployment has from its
+  start, and the proxy picks one by `Accept` (above).
 - **How a card gets under its size, by Parker's decision:** every scalar here is tuned at 1200 × 630 (`PAGE_SCALE`, the
   holds' timing). Until the limit on time, the pages were always drawn at that size, and whatever made a card smaller
   happened after they were drawn, on the frames or in encoding them. For the limit on time, Parker had cards drawn at

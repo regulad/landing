@@ -4,9 +4,10 @@ import sharp from "sharp";
 import { webzoneName } from "@/constants";
 import { encodeStill } from "./animation";
 import { CARD_TYPES, type StillFormat } from "./formats";
-import type { ColorScheme } from "./colorScheme";
-import { loadPage, requestOrigin } from "./pageImage";
-import { acceptedFormat, CARD_COLOR_SCHEME, cardResponse, notAcceptable } from "./pairCard";
+import { CARD_COLOR_SCHEME, type ColorScheme } from "./colorScheme";
+import { loadPage, type Site } from "./pageImage";
+import { cardResponse, notAcceptable } from "./pairCard";
+import { requestedFormat, requestSite } from "./request";
 import { OG_SIZE, PAGE_SCALE } from "./viewport";
 
 // The OpenGraph image of a page with no counterpart on the other side, so no card between the two
@@ -21,10 +22,10 @@ import { OG_SIZE, PAGE_SCALE } from "./viewport";
 // page, and none can sit under a catch-all segment such as /play/[...path], since its URL would follow
 // the catch-all.
 
-/** The page at `path` of the site at `origin`, still, in `format`, drawn as a browser preferring `colorScheme` shows it. */
-export async function pageStill(origin: string, path: string, format: StillFormat, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Buffer> {
+/** The page at `path` of `site`, still, in `format`, drawn as a browser preferring `colorScheme` shows it. */
+export async function pageStill(site: Site, path: string, format: StillFormat, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Buffer> {
     // The page at the start of its clock, so its particles, if it had any, would be where they start.
-    const page = await loadPage(origin, path, OG_SIZE, PAGE_SCALE, { colorScheme });
+    const page = await loadPage(site, path, OG_SIZE, PAGE_SCALE, { colorScheme });
     try {
         return await encodeStill(sharp(await page.at(0), { raw: { ...OG_SIZE, channels: 4 } }), format);
     } finally {
@@ -42,9 +43,9 @@ const STILL_FORMATS: readonly StillFormat[] = ["png", "jpeg"];
  */
 export async function stillResponse(path: string, colorScheme: ColorScheme = CARD_COLOR_SCHEME): Promise<Response> {
     const startedMs = performance.now();
-    const format = await acceptedFormat(STILL_FORMATS);
+    const format = await requestedFormat(STILL_FORMATS);
     if (!format) return notAcceptable(STILL_FORMATS);
-    const still = await pageStill(await requestOrigin(), path, format as StillFormat, colorScheme);
+    const still = await pageStill(await requestSite(), path, format, colorScheme);
     return cardResponse(still, `${path}'s ${colorScheme} OpenGraph image`, format, startedMs);
 }
 

@@ -64,11 +64,15 @@ export function encodeStill(image: ReturnType<typeof sharp>, format: StillFormat
 export class AnimationWriter {
     readonly #frames: Buffer[] = [];
     readonly #delays: number[] = [];
+    // Fields set in the constructor rather than parameter properties, which Node.js's type stripping
+    // can't take, for the site's adapter, which draws the cards at build (buildCards.ts).
+    readonly width: number;
+    readonly height: number;
 
-    constructor(
-        readonly width: number,
-        readonly height: number,
-    ) {}
+    constructor(width: number, height: number) {
+        this.width = width;
+        this.height = height;
+    }
 
     /** Adds `rgba`, a frame of the writer's size, shown for `delayMs`. It's copied, so the caller may reuse it at once. */
     add(rgba: Buffer, delayMs: number): void {

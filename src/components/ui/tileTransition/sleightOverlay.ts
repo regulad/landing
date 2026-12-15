@@ -4,6 +4,8 @@
 // the same device pixels (tileGrid.ts). It hides once the new route has committed, before the
 // tiles turn away, so nothing lies between them and the new page.
 
+// With its extension, so that Node.js can load this module for the OpenGraph cards, which the
+// site's adapter draws at build (src/lib/og/buildCards.ts).
 import {
   BORDER_ALPHA,
   BORDER_FADE_EASING,
@@ -14,7 +16,7 @@ import {
   edge,
   gridFor,
   type Viewport,
-} from "./tileGrid";
+} from "./tileGrid.ts";
 
 /**
  * What drawBorders draws with: a 2D context over a canvas of the viewport's device pixels, the

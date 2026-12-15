@@ -1,11 +1,12 @@
 import type { NextRequest } from "next/server";
 import { FetchError } from "@/lib/og/cachingFetch";
-import { requestedScheme } from "@/lib/og/pairCard";
+import { requestedScheme } from "@/lib/og/colorScheme";
 import { stillResponse } from "@/lib/og/pageStill";
 
 // /og/<path>: the page at /<path>, still, as its OpenGraph image (src/lib/og/pageStill.ts), for a
-// page with no counterpart's card, which points to it in its metadata (stillImage). Like the cards, it's
-// drawn when first asked for, from the deployment answering, and Vercel's CDN keeps it.
+// page with no counterpart's card, which points to it in its metadata (stillImage). Unlike the cards,
+// which are drawn at build (src/lib/og/buildCards.ts), it's drawn when first asked for, from the
+// deployment answering, and Vercel's CDN keeps it.
 //
 // ?mode=light or ?mode=dark draws the page as a browser preferring that scheme shows it, as
 // /_github's does, and without one, as the cards are drawn (CARD_COLOR_SCHEME): /play/blog's thumbnails
