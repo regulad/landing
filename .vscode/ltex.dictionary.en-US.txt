@@ -19,6 +19,7 @@ ExifTool
 fas
 frontmatter
 fullwidth
+gantt
 geocoder
 GeoNames
 glibc

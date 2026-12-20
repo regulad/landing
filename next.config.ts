@@ -94,6 +94,8 @@ const nextConfig: NextConfig = {
         localPlugin("photoStore"),
         localPlugin("colorSchemeSwitch"),
         localPlugin("mermaidPacketPaint"),
+        localPlugin("mermaidGanttPaint"),
+        localPlugin("smpteBars"),
         join(process.cwd(), "pnpm-lock.yaml"),
       ];
     }

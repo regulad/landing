@@ -734,6 +734,12 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   elements, and a background is drawn after the fields, with their boxes cut out of it. A range that takes no field fails the build,
   as a typo would. The extension is one of the modules of `src/` that `next.config.ts` makes build dependencies of
   webpack's cache (below).
+- A gantt chart's front matter can ask, under `ganttPaint`, for SMPTE color bars in every bar of the sections it names,
+  a full picture in each, so that each bar stands for one frame of video (Parker's request).
+  `src/lib/mermaidGanttPaint.ts` draws them, and its header gives the details. It names a bar's section from the
+  chart's AST, in its `postParse` hook, since the SVG doesn't. The bars' colors and drawing are `src/lib/smpteBars.ts`,
+  which both extensions import. A name no section has fails the build. Both modules are build dependencies of
+  webpack's cache too.
 - A click on a photo or a diagram in content opens the picture whole in a new tab, where it can be zoomed (Parker,
   2026-12-06), as a diagram drawn at its size may have to be on a screen of low density: a photo's original, as
   committed, and a diagram at `/diagram/<hash>.svg`, by its SVG's SHA-256. Navigating to a data URL from a page is
@@ -755,7 +761,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   mdx-js-loader.js for build dependencies failed"), so it doesn't know a compilation depends on them. A build after
   `@mermaid-js/plugin-icons` was installed still drew a diagram's icon as text, until the cache was deleted
   (2026-12-05). So `next.config.ts` makes the local plugins, the modules of `src/` they import (`photoStore.ts`,
-  `colorSchemeSwitch.ts` and `mermaidPacketPaint.ts`), and `pnpm-lock.yaml` build dependencies of the cache (Parker, 2026-12-05): a change to any
+  `colorSchemeSwitch.ts`, `mermaidPacketPaint.ts`, `mermaidGanttPaint.ts` and `smpteBars.ts`), and `pnpm-lock.yaml` build dependencies of the cache (Parker, 2026-12-05): a change to any
   of them starts it afresh, as a change to `next.config.ts` does. Since webpack hashes a TypeScript file without
   following its imports ("Assuming ... has no dependencies"), a module of `src/` that a plugin comes to import joins
   the list. Measured on 2026-12-05, a change to `rehypeMermaid.ts` or to the lockfile invalidated the cache and reached

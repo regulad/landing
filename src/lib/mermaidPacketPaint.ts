@@ -5,18 +5,15 @@
 // - `groups`, a list of `{ bytes: "41-76", color: "#e69f00" }`: a background behind each group's fields, as a
 //   flowchart's subgraph is behind its nodes, which follows the group from row to row and reaches past its fields over
 //   their byte numbers. Its color is drawn at FILL_OPACITY, over either scheme's page, and whole as its border.
-// - `bars`, a list of ranges, such as `"80-127"`: SMPTE color bars across the fields, EG 1's at 75%, in the colors the
-//   NTSC raster's figure in content/blog/dl30rock.mdx draws them in. They're one picture whose rows are the fields'
-//   rows, stacked without the gaps between them, so the first row shows the picture's top and the last its bottom, as
-//   a slice codes a picture's macroblocks, top row first. Its tiers take 8, 1 and 3 of 12 shares of the height, as the
-//   NTSC figure's rows do, so three rows put the castellations at the top of the third.
+// - `bars`, a list of ranges, such as `"80-127"`: SMPTE color bars across the fields (smpteBars.ts). They're one
+//   picture whose rows are the fields' rows, stacked without the gaps between them, so the first row shows the
+//   picture's top and the last its bottom, as a slice codes a picture's macroblocks, top row first, and three rows put
+//   the castellations at the top of the third.
 //
 // Mermaid's packet diagram draws every field in its theme's fill, with no classDef or style, and nothing in it groups
-// fields. An extension's postRender hook can edit the SVG Mermaid drew, but only as Mermaid's allow-list lets it, which
-// the draw step checks again after the hook: no <pattern> or <clipPath>, no paint-order, and an element only appended
-// after its siblings. So the bars are plain rects, each running on to its field's right edge and each tier to its
-// bottom, under the next, so no seam shows between them; a label over them is drawn twice, first stroked in the field's
-// own fill, as a halo. A group's background is drawn after every field, with each field's box cut out of it (evenodd),
+// fields. An extension's postRender hook can edit the SVG Mermaid drew, but only as Mermaid's allow-list lets it
+// (smpteBars.ts). The bars are drawn inside each field's own group, over its fill and under its outline and label. A
+// group's background is drawn after every field, with each field's box cut out of it (evenodd),
 // and the byte numbers are moved after it, so it covers neither. The room for it is the diagram's own spacing: it
 // reaches past its fields across and below by half of `packet.paddingX`, less SPACE, and above by what's left of the
 // space over each row. The SVG's viewBox grows to take it in, and with it the size `render()` gives.
@@ -25,22 +22,8 @@
 // rehypeMermaid.ts loads this through Node.js's own import(), so it imports nothing Node.js can't load by itself.
 
 import type { ExtensionPlugin } from "mermaid";
+import { type Attrs, copyText, haloLabel, paintBars as paintPicture, type SvgNode, type Tree } from "./smpteBars.ts";
 
-type Hook = NonNullable<ExtensionPlugin["postRender"]>;
-type Tree = Parameters<Hook>[0];
-type SvgNode = ReturnType<Tree["find"]>[number];
-type Attrs = NonNullable<Parameters<Tree["append"]>[2]>;
-
-/** SMPTE EG 1's color bars at 75%: each tier's share of the picture's height, then its bars' shares of the width. */
-const TIERS = [
-    [8 / 12, [[1 / 7, "#c0c0c0"], [1 / 7, "#c0c000"], [1 / 7, "#00c0c0"], [1 / 7, "#00c000"], [1 / 7, "#c000c0"], [1 / 7, "#c00000"], [1 / 7, "#0000c0"]]],
-    [1 / 12, [[1 / 7, "#0000c0"], [1 / 7, "#131313"], [1 / 7, "#c000c0"], [1 / 7, "#131313"], [1 / 7, "#00c0c0"], [1 / 7, "#131313"], [1 / 7, "#c0c0c0"]]],
-    // -I, white, +Q and black at 5/4 of a bar each, then PLUGE's three blacks at 1/3 of a bar each, and black.
-    [3 / 12, [[5 / 28, "#00214c"], [5 / 28, "#ffffff"], [5 / 28, "#32006a"], [5 / 28, "#131313"], [1 / 21, "#090909"], [1 / 21, "#131313"], [1 / 21, "#1d1d1d"], [1 / 7, "#131313"]]],
-] as const;
-
-/** How wide a label's halo is, in the diagram's units. */
-const HALO_WIDTH = 4;
 /** How opaque a group's background is, and how wide its border. */
 const FILL_OPACITY = 0.3;
 const BORDER_WIDTH = 1.5;
@@ -82,18 +65,6 @@ function within(fields: readonly Field[], bytes: string): Field[] {
     return found;
 }
 
-/** Appends a copy of a text element to `parent`, with `extra` attributes. */
-function copyText(tree: Tree, text: SvgNode, parent: SvgNode, extra: Record<string, string | number> = {}) {
-    const attrs: Record<string, string | number> = {};
-    for (const name of TEXT_ATTRS) {
-        const value = tree.getAttr(text, name);
-        if (value !== undefined) attrs[name] = value;
-    }
-    const copy = tree.append(parent, "text", { ...attrs, ...extra } as Attrs);
-    const content = tree.children(text).map((child) => tree.textOf(child) ?? "").join("");
-    if (content !== "") tree.appendText(copy, content);
-}
-
 /** Paints the bars across `fields`, inside each field's own group, over its fill and under its outline and label. */
 function paintBars(tree: Tree, fields: readonly Field[]) {
     const left = Math.min(...fields.map((field) => field.x));
@@ -110,28 +81,10 @@ function paintBars(tree: Tree, fields: readonly Field[]) {
         const group = tree.parent(field.rect)!;
         const label = tree.children(group).find((node) => tree.tag(node) === "text" && tree.getAttr(node, "class") === "packetLabel");
         if (label !== undefined) tree.remove(label);
-        const offset = start.get(field.y)!;
-        let tierStart = 0;
-        for (const [share, bars] of TIERS) {
-            const tierTop = Math.max(Math.round(tierStart * height), offset) - offset;
-            tierStart += share;
-            if (tierTop >= field.height) continue;
-            let barStart = 0;
-            for (const [barShare, color] of bars) {
-                const barLeft = Math.max(Math.round(left + barStart * (right - left)), field.x);
-                barStart += barShare;
-                if (barLeft >= field.x + field.width) continue;
-                const box = { x: barLeft, y: field.y + tierTop, width: field.x + field.width - barLeft, height: field.height - tierTop };
-                tree.append(group, "rect", { ...box, fill: color } as Attrs);
-            }
-        }
         const { x, y, width, height: fieldHeight } = field;
+        paintPicture(tree, group, field, { left, right, height, offset: start.get(field.y)! });
         tree.append(group, "rect", { x, y, width, height: fieldHeight, fill: "none", stroke: tree.getAttr(field.rect, "stroke") } as Attrs);
-        if (label !== undefined) {
-            const halo = { stroke: tree.getAttr(field.rect, "fill") ?? "none", "stroke-width": HALO_WIDTH, "stroke-linejoin": "round" };
-            copyText(tree, label, group, halo);
-            copyText(tree, label, group);
-        }
+        if (label !== undefined) haloLabel(tree, label, group, TEXT_ATTRS, tree.getAttr(field.rect, "fill"));
     }
 }
 
@@ -203,7 +156,7 @@ function paintGroups(tree: Tree, svg: SvgNode, fields: readonly Field[], groups:
     }
     const numbers = tree.append(svg, "g", { class: "packetBytes" } as Attrs);
     for (const text of tree.find((node) => tree.tag(node) === "text" && (tree.getAttr(node, "class") ?? "").startsWith("packetByte"))) {
-        copyText(tree, text, numbers);
+        copyText(tree, text, numbers, TEXT_ATTRS);
         tree.remove(text);
     }
     tree.setAttr(svg, "viewBox", [minX, minY, maxX - minX, maxY - minY]);
