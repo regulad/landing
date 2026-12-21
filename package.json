@@ -34,7 +34,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "feed": "6.0.0",
-    "framer-motion": "^14.14.0",
+    "framer-motion": "^15.0.1",
     "jsdom": "31.0.1",
     "json5": "^2.2.3",
     "mermaid": "13.0.0-beta.5",
