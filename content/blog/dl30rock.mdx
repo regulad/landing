@@ -1,5 +1,5 @@
 ---
-title: Time-based latency compensation and real-time clip tagging for Valve Software's Deadlock
+title: Timestamp-based latency compensation and real-time clip tagging for Valve Software's Deadlock
 tags:
   - deadlock
   - broadcast-engineering
@@ -9,7 +9,7 @@ tags:
   - homelab
   - blog
   - timekeeping
-written-date: 2026-12-08
+written-date: 2026-12-31
 deadlockPillColor: "#563b2b"
 deadlockPillStroke: "#FFEFD7"
 description: Solving a pair of broadcast engineering problems for the web-based esports broadcaster Deadlock Night Shift
@@ -17,7 +17,7 @@ opengraphThumbnail: "@gimp/dl30rock.og.png"
 titleBackground: "@gimp/dl30rock.png"
 ---
 
-Much like our very own *Big Apple*, the [*Cursed Apple*](https://www.playdeadlock.com/cityneversleeps) too has a burgeoning television scene. And, just like the networks of yore, the broadcaster [*Deadlock Night Shift*](https://dlns.gg/) has encountered friction in its pipeline. In circumstances like these, it's time for some good old-fashioned broadcast engineering.
+Much like our very own _Big Apple_, the [_Cursed Apple_](https://www.playdeadlock.com/cityneversleeps) too has a burgeoning television scene. And, just like the networks of yore, the broadcaster [_Deadlock Night Shift_](https://dlns.gg/) has encountered friction in its pipeline. In circumstances like these, it's time for some good old-fashioned broadcast engineering.
 
 This blog entry documents my experience and work as a solo participant in the DLNS Hackathon.
 
@@ -25,7 +25,7 @@ This blog entry documents my experience and work as a solo participant in the DL
 
 ## Introduction
 
-When I heard that [*Deadlock Night Shift* was holding a hackathon with a $2,500 prize pool](https://hackathon.dlns.gg/), I dropped almost everything to participate!
+When I heard that [_Deadlock Night Shift_ was holding a hackathon with a $2,500 prize pool](https://hackathon.dlns.gg/), I dropped almost everything to participate!
 
 This hackathon didn't have a particular prompt besides "Deadlock Night Shift"; indeed, all direction for projects was given in the summary of the event, which read
 
@@ -95,7 +95,8 @@ flowchart TD
     TD --> restream[/Restreamer\]
     restream -.->|RTMP, RTMPS, HLS, or DASH| youtube([fab:fa-youtube YouTube's CDN])
     restream -.->|RTMP, RTMPS, or WHIP| twitch([fab:fa-twitch Twitch's CDN])
-```
+
+````
 <figcaption>This diagram is not a 1:1 map of the actual production. See footnotes[^intercom][^audio][^interoperator][^restream][^livedata] for more information.</figcaption>
 </figure>
 
@@ -136,7 +137,7 @@ flowchart LR
     TD ==>|SDI| restream[/Haivision Makito\]
 
     restream -.->|Encrypted SRT| espn([fa:fa-football ESPN's CDN])
-```
+````
 
 > vMix drove two monitors: one for the TD, one for the Replay Op. Both had their own set of control planes; they were effectively two completely separate stations.
 
@@ -170,7 +171,7 @@ I'll first discuss why I had to synchronize the clocks and timestamp streams to 
 
 ## Problem #1: Stream Synchronization
 
-An on-site production in our digital, HD era normally has a physical sync generator: a device that emits a pulse pattern, repeating every frame period, whose pulses each swing between a negative voltage and a positive voltage. Devices listening for the signal find where the pattern starts, wait for the moment its first pulse's sweeping voltage crosses the x-axis at 0V, and start drawing their frame there.[^genlock] A hardware sync source will also have some way of making sure each pulse pattern starts *exactly* one frame period after the last (for us, it's 1001/60000s).
+An on-site production in our digital, HD era normally has a physical sync generator: a device that emits a pulse pattern, repeating every frame period, whose pulses each swing between a negative voltage and a positive voltage. Devices listening for the signal find where the pattern starts, wait for the moment its first pulse's sweeping voltage crosses the x-axis at 0V, and start drawing their frame there.[^genlock] A hardware sync source will also have some way of making sure each pulse pattern starts _exactly_ one frame period after the last (for us, it's 1001/60000s).
 
 [^genlock]: This simplification primarily concerns hardware switching setups like [Ross's](https://www.rossvideo.com/products/production-switchers/ultrix-carbonite/). Software-based switchers like vMix and Ross's [software switching platform](https://www.rossvideo.com/products/production-switchers/carbonite-code/) often neglect genlock entirely. [NDI](https://news.broadfield.com/what-is-ndi-network-device-interface/), the protocol that can link video devices over a network, [actually has a concept of genlock](https://docs.ndi.video/all/developing-with-ndi/advanced-sdk/genlock), but I have yet to see it implemented. [vMix doesn't have it](https://forums.vmix.com/posts/t27360-NDI-5-Genlock).
 
@@ -180,13 +181,13 @@ An on-site production in our digital, HD era normally has a physical sync genera
 <figcaption>An oscilloscope showing a trace of a tri-level sync pulse, part of the pulse pattern. [Work of Simontheu, used under the terms of CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Tri_Level_Sync.JPG).</figcaption>
 </figure>
 
-Everything that handles a real-time stream in an on-site production is typically synchronized to the same sync source. A device is *genlocked* when its frame interval and phase (together called the frame grid) are held to said sync source. It's also said that a production node in that state "has genlock." This isn't a given for us: OBS starts its loop when it starts up, and doesn't bother synchronizing its phase with any given source. It doesn't even attempt to keep a consistent interval relative to any source that exists outside the computer's chassis: it instead uses the operating system's own monotonic (always increasing) clock source for its interval. That clock source isn't guaranteed to be accurate, either: its ticks only approximate their declared length (e.g., 100ns for Windows' `QueryPerformanceCounter`), since it's normally driven by a crystal on the motherboard, as the processor's clock is. On my machine, Windows Time synchronized to my local `time.cloudflare.com` shard ran the system clock 24.8 ppm faster than `QueryPerformanceCounter`, which slides OBS's frames a whole frame against UTC every 11 minutes.
+Everything that handles a real-time stream in an on-site production is typically synchronized to the same sync source. A device is _genlocked_ when its frame interval and phase (together called the frame grid) are held to said sync source. It's also said that a production node in that state "has genlock." This isn't a given for us: OBS starts its loop when it starts up, and doesn't bother synchronizing its phase with any given source. It doesn't even attempt to keep a consistent interval relative to any source that exists outside the computer's chassis: it instead uses the operating system's own monotonic (always increasing) clock source for its interval. That clock source isn't guaranteed to be accurate, either: its ticks only approximate their declared length (e.g., 100ns for Windows' `QueryPerformanceCounter`), since it's normally driven by a crystal on the motherboard, as the processor's clock is. <span id="slide-length">On my machine, Windows Time synchronized to my local `time.cloudflare.com` shard ran the system clock 24.8 ppm faster than `QueryPerformanceCounter`, which slides OBS's frames a whole frame against UTC every 11 minutes.</span>
 
 You may be wondering: why do we need all of our video sources to be synchronized, anyway? In the analog era, the answer was mostly physical: as a CRT was sweeping through a raster, switching and compositing equipment did not "re-project" the incoming raster from video sources and instead switched between inputs and composited in graphics "hot-potato" style. If one source's field began slightly before or after another's, the picture could have a line longer or shorter than another or a field taller or shorter by a line. In our digital era, however, the concern is primarily with temporal consistency. Raster sync is now largely irrelevant. Some real-time digital video signals still depict a raster that sweeps line by line. For the most part, though, video is now decoded into a buffer holding raw pixels, then re-encoded into the signal that travels downstream to the next node in the production. Now, we need to worry about when each source captures a discrete moment.
 
-Let's set up a hypothetical. For simplicity's sake, let's assume that Camera A and Camera B each have an accurate and precise oscillator of their own that makes them emit a frame every 1001/60000s, on the dot. Camera B may emit a frame 10ms later than Camera A every period, though, since they don't share the same start time. This makes the two *out of phase* with each other, so they never capture the same instant: each of Camera B's frames shows the scene 10ms after Camera A's does. A switcher will receive Camera B's frame while compositing an image containing Camera A's frame, so it may pair Camera A's newest frame with Camera B's previous one. That means a single moment can land a frame apart in the two pictures. With a shared sync pulse, all sources in the production capture and emit their frames at the same instants, so each source's frame depicts the same moment as every other's.
+Let's set up a hypothetical. For simplicity's sake, let's assume that Camera A and Camera B each have an accurate and precise oscillator of their own that makes them emit a frame every 1001/60000s, on the dot. Camera B may emit a frame 10ms later than Camera A every period, though, since they don't share the same start time. This makes the two _out of phase_ with each other, so they never capture the same instant: each of Camera B's frames shows the scene 10ms after Camera A's does. A switcher will receive Camera B's frame while compositing an image containing Camera A's frame, so it may pair Camera A's newest frame with Camera B's previous one. That means a single moment can land a frame apart in the two pictures. With a shared sync pulse, all sources in the production capture and emit their frames at the same instants, so each source's frame depicts the same moment as every other's.
 
-What does that look like for DLNS? As we mentioned before, OBS doesn't lock its phase to any reference, so frames can arrive at a switcher out of step. There is another confounding factor, too: latency. DLNS is a globe-spanning production, and even a light-speed link between Newark and London takes 18.61ms, or about 1.12 frames at 59.94Hz. And, that's ***before*** considering encoder latency (which may also be nondeterministic) or network/processing overhead. Therefore, we also need to account for the latency difference between streams.
+What does that look like for DLNS? As we mentioned before, OBS doesn't lock its phase to any reference, so frames can arrive at a switcher out of step. There is another confounding factor, too: latency. DLNS is a globe-spanning production, and even a light-speed link between Newark and London takes 18.61ms, or about 1.12 frames at 59.94Hz. And, that's **_before_** considering encoder latency (which may also be nondeterministic) or network/processing overhead. Therefore, we also need to account for the latency difference between streams.
 
 You can see the result of these two issues on a DLNS stream as of this writing: when two game views are being composited onto each other, one often lags the other.
 
@@ -269,7 +270,8 @@ graph TD
     S23 --> CF_NA
     S23 -.-> CF_EU
     S23 --> CF_AP
-```
+
+````
 <figcaption>I don't actually know what Cloudflare does upstream of their edge servers, this is just an educated guess. Also, Cloudflare's edge servers *might* be Stratum 2 and not Stratum 3, but they present themselves as Stratum 3 to clients. Additionally, there are probably Stratum 0 sources unique to each region.</figcaption>
 </figure>
 
@@ -400,8 +402,9 @@ block
   class vbiL,leftLabelsPin,l21L,rightLabelsPin,actL label
   style leftLabels,rightLabels fill:none,stroke:none
   style raster fill:#0d0d0d,stroke:#666666,stroke-width:4px
-```
-<figcaption>The unit of video sent over the wire is larger than just the video being drawn, and parts of the video signal that aren't turned into something drawn contain extra data.</figcaption>
+````
+
+<figcaption>The unit of video sent over the wire is larger than just the video being drawn, and parts of the video signal that aren't turned into something drawn contain extra data. Diagram prepared by Claude Opus 5.5.</figcaption>
 </figure>
 
 Crucially, a compliant television set doesn't need the whole vertical blanking interval to properly synchronize, so clever engineers of the time decided to store caption data in line 21 of the video signal. A caption decoder could then use the digital data contained in that line to reconstruct caption strings that would later be drawn over the picture.
@@ -463,17 +466,75 @@ I named the first versions of the plugin `OpenClockInject`, but since OCI means 
 
 #### SMPTE 2059-1
 
-Next, I moved to have OBS's rendering line up with the SMPTE 2059-1 frame grid.
+Next, I resolved to have OBS's rendering line up with the SMPTE 2059-1 frame grid, which, unfortunately, was not as easy as getting it to insert timestamps.
 
-TODO
+Unmodified OBS doesn't seem to care about the phase of its output[^obs-phase], and, as before mentioned, [the monotonic clock can drift by a non-trivial amount](#slide-length). You can see what this looks like at runtime--to a greatly exaggerated degree--below.
 
-The end product doesn't feature any setup for the observers: simply installing with default settings and opening OBS will have their streams come out of OBS with the necessary timestamp.
+[^obs-phase]: OBS sets its start point along the monotonic timeline once, at boot. https://github.com/obsproject/obs-studio/blob/f2aa9ce69caa7239ef26660b5889de4f53d9880e/libobs/obs-video.c#L1172
 
-### Working Smarter
+<figure>
+```mermaid
+---
+config:
+  themeVariables:
+    gridColor: "#ff0000"
+  gantt:
+    displayMode: compact
+    useWidth: 960
+    leftPadding: 130
+    rightPadding: 30
+    barHeight: 56
+  ganttPaint:
+    bars: ["SMPTE grid", "Undisciplined OBS"]
+---
+gantt
+  dateFormat x
+  axisFormat %-S
+  tickInterval 1second
+  todayMarker off
+  section SMPTE grid
+  Frame 0 : 0, 800ms
+  Frame 1 : 1000, 800ms
+  Frame 2 : 2000, 800ms
+  Frame 3 : 3000, 800ms
+  Frame 4 : 4000, 800ms
+  Frame 5 : 5000, 800ms
+  section Undisciplined OBS
+  Frame 0 : 350, 800ms
+  Frame 1 : 1397, 800ms
+  Frame 2 : 2444, 800ms
+  Frame 3 : 3491, 800ms
+  Frame 4 : 4538, 800ms
+  Frame 5 : 5585, 800ms
+```
+<figcaption>OBS's drift against the frame grid is extremely exaggerated here. Diagram and caption prepared by Claude Opus 5.5.</figcaption>
+</figure>
 
-With a timecode format settled on, and with all nodes participating in the production synced to UTC, I could now move on to actually synchronizing the separate incoming streams.
+Unfortunately, since OBS doesn't offer an API to plugins that we can use to influence frame pacing, we'll need to come up with a hacky workaround in order to get OBS's render loop genlocked.
 
-There is a big fork in the road here that isn't immediately obvious.
+[comment]: <> "LTeX: rules-=MORFOLOGIK_RULE_EN_US"
+
+Remember the `QueryPerformanceCounter` (QPC) I mentioned before[^linux]? I ended up settling on a design where we basically "lie" to OBS about what time it is. I overrode the definition of the QPC symbol with one from our plugin's DLL, and then fed OBS a fabricated QPC that starts at the same moment as the true QPC. Since we have absolute control over the fabricated QPC, we can alter it until OBS's render loop lines up with the SMPTE grid. OBS relies on the QPC's nature as a monotonic counter (meaning it can only go up), so our fabricated QPC can only be monotonically incremented as well.
+
+[comment]: <> "LTeX: rules#=MORFOLOGIK_RULE_EN_US"
+
+[^linux]: On non-Windows platforms, a different monotonic clock is used, but it behaves more-or-less the same as the Windows QPC.
+
+In the final plugin, I set up the fake QPC to increment at some frequency that is a multiple of the true QPC rate. Then, the plugin adjusts that multiplier as needed in order to [slew](https://en.wikipedia.org/wiki/Clock_skew) OBS's render grid to start on the same moment that the SMPTE grid does. After the plugin has the loop locked to the grid, it then maintains the clock rate against the NTP client-disciplined system clock, which makes sure that the frequency of the render loop is exactly the frame time.
+
+I'm quite proud of the end product, as it doesn't feature any setup for the observers: simply installing with default settings and opening OBS will have their streams come out of OBS with the necessary timestamp and the frames therein aligned to the grid.
+
+### Alignment
+
+With the observer side done, all the remaining work lies in getting the switching nodes downstream to use the timestamps to align and annotate the streams.
+
+Before we talk about implementing alignment, let's talk about the switching nodes themselves.
+
+[comment]: <> "LTeX: rules-=MORFOLOGIK_RULE_EN_US"
+
+Unlike OBS, which is FOSS and has a well-formed Plugin API, vMix--the software the replay operator must use--is proprietary software that doesn't prioritize extensibility. It has a script system and an HTTP API that can be used to instruct the frontend to change in a few ways, but that's it. So, if we want to compose with synchronized streams, they'll need to be synchronized before they go into vMix.
+
+There is a big design decision to be made here: where in the pipeline should the streams be aligned? Let's return to the earlier diagram, skipping out places where latency isn't important (like the link from the replay operator). Then, let's group links by the network route they take.
 
 ```mermaid
 flowchart TD
@@ -529,7 +590,16 @@ flowchart TD
     class tdIngestB tdIngests
     class tdIngestC tdIngests
 ```
-### Development Hurdles
+
+My first thought was that the synchronization logic could be consolidated into the `srtrelay`, which would mean that no vMix code would be needed, and that OBS wouldn't need any extra code either. I made a prototype of the relay-based synchronization, but, it sucked. There were a few reasons why I had to abandon it.
+
+[comment]: <> "LTeX: rules-=PUNCTUATION_PARAGRAPH_END"
+
+1. Observability. With the synchronization on the relay, there isn't an easy way to reach out to an operator that something is wrong. With a local application, we can get a dialog in the users face asking for reconfiguration, but on the relay, we'd just be emitting something into the log that a sysadmin would need to read.
+2. Overhead. Even with SRT's UDP, there is still a non-determinstic amount of latency on the path introduced by routes along the way, and in the OS's own UDP stack.
+3. Reconnection. OBS (and vMix to an unknown extent) both attempt to
+
+[comment]: <> "LTeX: rules#=PUNCTUATION_PARAGRAPH_END"
 
 TODO
 
@@ -551,7 +621,11 @@ TODO
 
 I did not attempt to ensure that OS scheduler or encoders were identical. Both observers used OBS and Deadlock as they nominally would, including the use of hardware-accelerated encode. I also used hardware-accelerated decode for the incoming SRT streams.
 
+[comment]: <> "LTeX: rules-=TOO_LONG_SENTENCE"
+
 I also won't attempt to explain or compensate for delay caused by the game itself. [Source engine games compensate for latency](https://developer.valvesoftware.com/wiki/Source_Multiplayer_Networking), but the mechanisms used in Deadlock's [Source 2](https://en.wikipedia.org/wiki/Source_2)[^engine] aren't publicly disclosed. Neither of my observers was playing the game: both were only spectating, so their only account of the game's state came from the server, and they sent it no inputs. In Counter-Strike 2, another game based on Source 2, Valve rebuilt its netcode around ["sub-tick" updates](https://www.counter-strike.net/cs2), which let the server know the exact instant a player starts moving or fires, but everything it has disclosed concerns players' inputs, which my observers didn't send. Even so, the synchronized clip above shows the London observer's client keeping Rake's animation aligned to well within the 70ms difference between the two observers' latencies.[^latency] Something must be afoot.
+
+[comment]: <> "LTeX: rules#=TOO_LONG_SENTENCE"
 
 [^engine]: I said "Deadlock's Source 2" as opposed to "Source 2, Deadlock's engine," since [Valve tends to modify its engines for each game as needed](https://developer.valvesoftware.com/wiki/List_of_Source_engine_branches).
 
@@ -581,35 +655,61 @@ Be warned that if you are reading it as an outsider, it may not be very actionab
 
 ### Observer
 
-`ChronoTV`, the OBS plugin I wrote to inject the needed MISB ST 0604 timestamps into the outgoing streams, is available as a signed one-click installer.
+{/* prelim AI draft */}
+`ChronoTV`, the OBS plugin I wrote to inject the needed MISB ST 0604 timestamps into the outgoing streams and to hold OBS to the SMPTE ST 2059-1 frame grid, is available as a signed one-click installer.
 
-`ChronoTV`'s only requirements are OBS 31 or newer, Windows 11, and <span className="tooltip-span" title="processor must support AVX2">a processor made after ~2013</span>.
+{/* prelim AI draft */}
+`ChronoTV`'s only requirements are OBS 33.0 or newer, Windows 11, and <span className="tooltip-span" title="processor must support AVX2">a processor made after ~2013</span>. Arm PCs are supported too, with an installer of their own.
 
 If you don't have it already, you'll also need the [Visual C++ Redistributable v14 (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-180#latest-supported-redistributable-version).
 
-[Download it here, on the GitHub Releases page of `regulad/ChronoTV`](https://github.com/regulad/ChronoTV/releases).
+{/* prelim AI draft */}
+[Download it here, on the GitHub Releases page of `regulad/ChronoTV`](https://github.com/regulad/ChronoTV/releases/latest). You want `ChronoTV-<version>-x64.msi`, or `-arm64.msi` on an Arm PC.
 
 Run the installer, and it'll set everything up as needed to inject accurate timestamps.
 
+{/* prelim AI draft */}
+
 <figure>
-![`class:sizeMedium` ChronoTV for OBS installer's Clock step, with "Keep this computer's clock accurate" checked to set Windows Time to high-accuracy sync before installing.](@/assets/89/89d5a565053ad79d290d254b8c0cab3cf4b74021087c99df66cacdbec16b002d.png)
+![`class:sizeMedium` ChronoTV for OBS installer's Clock step, with "Keep this computer's clock accurate" checked to set Windows Time to high-accuracy sync before installing.](@/assets/2b/2bbec66efed81849f4572a964636dc6bbbe5b0f1664368a2fcc5b984aca9e389.png)
 
 <figcaption>You may also see a shield on the Install button: installing takes an administrator's approval, which Windows asks for once you click it.</figcaption>
 </figure>
 
-> ***It is vitally important you check this box while installing `ChronoTV`. It will configure Windows's NTP server to precisely discipline the clock. As mentioned before, accurate timekeeping is critical for the whole stack to work.***
+{/* prelim AI draft */}
 
-![`class:sizeMedium` ChronoTV for OBS installer's Clock step, with "Keep this computer's clock accurate" grayed out, and the installer notifying the user that the settings are already sufficient.](@/assets/ac/ac94da6cc2ad6f33bcd5df94b1949d6faf017dabc965d7a36b97af15447c76b9.png)
+> **_It is vitally important you leave this box checked while installing `ChronoTV`. It configures Windows Time, Windows's NTP client, to precisely discipline the clock against Cloudflare's timeserver (unless your organization has set its own). As mentioned before, accurate timekeeping is critical for the whole stack to work._**
+
+{/* prelim AI draft */}
+![`class:sizeMedium` ChronoTV for OBS installer's Clock step, with "Keep this computer's clock accurate" grayed out, and the installer notifying the user that the settings are already sufficient.](@/assets/02/021b8199cd42dcc5ed43c74ec8940b2f88c0ccc3ce15bd623d686aad88b1d391.png)
 
 > If your computer's timekeeping settings are already sufficient to keep time accurately, the box will instead be grayed out, and the installer will tell you as much. You can install without worry.
 
-![`class:sizeMedium` ChronoTV for OBS installer's Done step, saying OBS loads the plugin on its next start and then stamps every streamed frame with the computer's time.](@/assets/af/af9b8db723a017c42a4c71e73e96e0771cbdc3223d8ff92e80465e5e6e33fa1c.png)
+{/* prelim AI draft */}
+![`class:sizeMedium` ChronoTV for OBS installer's Done step, saying OBS loads the plugin on its next start and then stamps every streamed frame with the computer's time, with an "Open OBS Studio" checkbox.](@/assets/8a/8a8fe3de4fc195c25b0e6cc710c9efea85ab9e50c8693b5b336f24a0815220e3.png)
 
-And, that's it! You don't need to do anything more to have your streams be timestamped, but, **you may need to wait up to 15 minutes to let Windows fully synchronize your time with a remote timeserver**. The plugin will warn you if you attempt to start a stream in OBS before synchronization has completed. You can retain the existing stream profile you had previously set up.
+{/* prelim AI draft */}
+And, that's it! You don't need to do anything more to have your streams be timestamped and on the frame grid. You can retain the existing stream profile you had previously set up, so long as it uses an AVC/H.264 or HEVC/H.265 encoder, at the same frame rate as the Technical Director's OBS.
+
+{/* prelim AI draft */}
+Do give Windows a chance to synchronize your clock before you go live. Until it has, OBS's status bar reads `PENDING`, which normally clears within a couple of minutes. If Windows can't look up the timeserver at first, though, **it waits 15 minutes to try again**. Should your clock still not be kept accurate a few minutes after OBS starts, the plugin will warn you.
 
 #### Checking the Clock
 
-Once Windows has synchronized, OBS's status bar shows how far off it reckons your clock is, after the FPS, in green when it's within half a frame. **That should be good enough for your production. You should only follow the instructions below if you're attempting to troubleshoot a Windows Time issue.**
+{/* prelim AI draft */}
+`ChronoTV` adds three readouts to OBS's status bar, after the FPS:
+
+{/* prelim AI draft */}
+
+- How far the frame being rendered is from its slot on the frame grid, in green when it's within a line of video.
+- The frame's time, in UTC.
+- How far off Windows reckons your clock is, plus or minus half the round trip to the timeserver, in green when that all fits within half a frame.
+
+{/* prelim AI draft */}
+![OBS with a ChronoTV Clock source in its preview, and, at the right of its status bar, a green offset from the frame grid, the time in UTC, and a green clock offset.](@/assets/10/10deb8e567fe99cf0a914368716d30b09c7308728404cdf193bab5b248e83c75.png)
+
+{/* prelim AI draft */}
+**Green numbers should be good enough for your production. You should only follow the instructions below if you're attempting to troubleshoot a Windows Time issue.**
 
 To manually check the clock, run the following command in a terminal:
 
@@ -641,16 +741,154 @@ As of OBS 33.0.3, OBS will only attempt to send H.264 and H.265 streams down an 
 
 First, [install `ChronoTV` for OBS the same way as an observer would](#observer).
 
-TODO
+{/* prelim AI draft */}
+Next, _unlike the observers_, you'll need to set a clock slide, under `Tools > ChronoTV Settings` (each OBS profile keeps its own). The clock slide is what ChronoTV aligns incoming streams against. **Your chosen clock slide must be at least the length of the one-way encoding and network latency from your slowest/furthest-away observer**. I strongly recommend setting it to negative 10 seconds first, and then walking it forward as needed.
+
+{/* prelim AI draft */}
+![OBS's ChronoTV Settings dialog, with the clock slide set to -10 seconds.](@/assets/00/0048a8d6a61e9fd9d6532099c740feb94287d33944f1c1709bd2235601fb1625.png)
+
+{/* prelim AI draft */}
+Then, swap the observers' `Media Source` inputs for `ChronoTV Receiver` sources. `Tools > Convert Media Sources to ChronoTV Receivers` replaces each one you check, keeping its URL, filters, mixer settings, and place in every scene. **It can't be undone**, so duplicate your scene collection first. Only check the observers' sources, since anything else, such as the replay operator's feed, won't carry timestamps.
+
+{/* prelim AI draft */}
+![OBS's dialog for converting Media Sources to ChronoTV Receivers, with the two observers' sources checked, and the replay source left unchecked.](@/assets/ee/ee71396cee219cee143095a5f9cee8aead640c715457f736866cd673f5078fd0.png)
+
+{/* prelim AI draft */}
+If you'd rather add them by hand, add a `ChronoTV Receiver` for each observer, and give it the URL the `Media Source` used to pull that stream from the relay, such as `srt://<relay>:1337?streamid=play/observerA`. Either way, your OBS has to run at the same frame rate as the observers' (`59.94`, under `Settings > Video`).
+
+{/* prelim AI draft */}
+![The properties of a ChronoTV Receiver named Observer A, with the relay's SRT address as its URL and hardware decoding checked.](@/assets/b1/b1fbb7434fafe51f16c930522655f7dbb2b3e514ec38e2b608ac5134e3836007.png)
+
+{/* prelim AI draft */}
+If your clock slide is too short for one of the streams, its receiver will tell you, and suggest a slide that would take it in. Until you set one, that stream keeps playing, but out of step with the others.
+
+{/* prelim AI draft */}
+
+> **_The clock slide only delays what comes in through a `ChronoTV Receiver`._** Everything else, such as talent audio and cameras, or your browser source graphics, still shows up as it happens, ahead of the game feeds by as much as the slide. Delay those to match where it matters, and keep the slide as short as your observers allow.
 
 ### Replay Operator
 
-Just like a TD, you should immediately notice that incoming streams will be aligned. Auto-labeling replay clips requires installation of the separate `30rock` daemon.
+You need to install two pieces of software:
 
-TODO
+1. `srtrelay-sync-frontend`, an interposer that sits on your computer between the relay and vMix
+2. `30rock`, the daemon that annotates the Deadlock clips in your replay area.
+
+{/* prelim AI draft */}
+Both need Windows 11 on an x86-64 processor with AVX2. Install vMix first (I built against vMix 30.0.0.38), so that both installers can set their programs to open and close along with it. Then, grab the `.msi` from the latest release of [`srtrelay-sync-frontend`](https://github.com/regulad/srtrelay-sync-frontend/releases/latest), followed by [`30rock`](https://github.com/regulad/30rock/releases/latest). As with `ChronoTV`, leave `Keep this computer's clock accurate` checked while installing `srtrelay-sync-frontend`.
+
+{/* prelim AI draft */}
+
+<figure>
+![`class:sizeMedium` srtrelay-sync-frontend installer's Clock step, with "Keep this computer's clock accurate" checked to set Windows Time to high-accuracy sync.](@/assets/d9/d9c0bd4d70e4432ff6a7b98a85bee8288c1bd70e41ebd1afd84ea8342f4f92cb.png)
+![`class:sizeMedium` srtrelay-sync-frontend installer's vMix step, with checkboxes to open it when vMix starts and close it when vMix closes, both checked.](@/assets/15/152f0ffc4577f01648b84265cee7913ac1aca8ff1c92708178daa3923b95e3ea.png)
+![`class:sizeMedium` srtrelay-sync-frontend installer's Done step, with an "Open srtrelay-sync-frontend" checkbox.](@/assets/cb/cbcec9cdbdd3245e477e54e88667567c86c8ecb889c81844c76b0d5498489743.png)
+
+<figcaption>`srtrelay-sync-frontend`'s installer.</figcaption>
+</figure>
+
+{/* prelim AI draft */}
+
+<figure>
+![`class:sizeMedium` 30rock installer's vMix step, with checkboxes to open it when vMix starts and close it when vMix closes, both checked.](@/assets/40/40248127c2723d44342e6a9239f1b502fc13bbf6dc6d78330d55485ba08342d8.png)
+![`class:sizeMedium` 30rock installer's Done step, with an "Open 30rock" checkbox.](@/assets/f8/f805ecb1747fb7cb9e070af1775f2dfd9cce5201fdc5082f2be794af940b6ad9.png)
+
+<figcaption>`30rock`'s installer.</figcaption>
+</figure>
+
+{/* prelim AI draft */}
+If you'd rather use `winget`, [my source](https://github.com/regulad/winget-regulad) installs both at once, from an elevated prompt:
+
+{/* prelim AI draft */}
+
+```powershell
+winget source add --name regulad --arg https://regulad.github.io/winget-regulad --type Microsoft.PreIndexed.Package --explicit
+winget install --id Regulad.30rock --source regulad
+```
+
+#### Lining Up the Feeds
+
+{/* prelim AI draft */}
+`srtrelay-sync-frontend` pulls the observers' streams on vMix's behalf, holds each frame until its turn, and hands them all to vMix lined up.
+
+{/* prelim AI draft */}
+
+<figure>
+![`class:sizeMedium` vMix's output of three test streams it calls itself, each showing a different time.](@/assets/90/90cd1d54088eefd2cb8b9f5efe20d81e1efd6eec9a892d759437e04bf453d57c.png)
+![`class:sizeMedium` vMix's output of the same three streams through srtrelay-sync-frontend, all showing the same time.](@/assets/d6/d61beb9abcc074da08419afd44e942650541edc93cad5ed2185f5a7bbd96e747.png)
+
+<figcaption>Three test publishers, 20, 70, and 200 ms away: called by vMix directly, then through `srtrelay-sync-frontend`.</figcaption>
+</figure>
+
+{/* prelim AI draft */}
+The easiest way to set it up is to have it adopt the preset you already have:
+
+[comment]: <> "LTeX: rules-=MORFOLOGIK_RULE_EN_US rules-=PUNCTUATION_PARAGRAPH_END"
+
+{/* prelim AI draft */}
+
+1. In vMix, save your preset, then close vMix.
+2. Open `srtrelay-sync-frontend` from the tray, choose `Tools > Adopt SRT callers`, and pick your preset. It points every SRT input whose Stream Type is `Caller` at itself, and keeps a backup of your preset beside it, as `<name>.bak.vmix`.
+3. Open your preset in vMix. Each source in `srtrelay-sync-frontend` now shows its delay.
+4. The clock slide starts at -2 seconds. If any source's delay is longer than that, or your streams are still arriving out of step, set the slide to -10 seconds, and press `Start/Restart`.
+5. In vMix, turn off `Use Hardware Decoder` on every input that Instant Replay records.[^vmixknownissue]
+
+[comment]: <> "LTeX: rules#=MORFOLOGIK_RULE_EN_US rules#=PUNCTUATION_PARAGRAPH_END"
+
+[^vmixknownissue]: [This is a known issue with vMix, because it needs to re-encode the incoming feed into the vMix codec.](https://www.vmix.com/knowledgebase/article.aspx/325/using-srt-sources-with-vmix-replay#:~:text=1.%20Turn%20off%20Hardware%20Decoder) [StudioCoast offers a hacky workaround to get a GPU-decoded feed copied into the Replay Engine, but, as mentioned, it's hacky.](https://www.vmix.com/knowledgebase/article.aspx/325/using-srt-sources-with-vmix-replay#:~:text=3.%20Use%20up%20to%203%20sources%20by%20using%20the%20vMix%20outputs.)
+
+{/* prelim AI draft */}
+![A message saying three SRT callers were adopted from the preset, listing each input's address, and that a backup of the preset was made.](@/assets/4b/4b999ddf8cc397d6619d7915fc913f11a24e0a133e742e52a79257fadd6c2dba.png)
+
+{/* prelim AI draft */}
+![srtrelay-sync-frontend's window, with a clock slide of -2.0 s, three aligned sources, and the settings for vMix's SRT inputs below them.](@/assets/34/348890f1901abbaec54cb316f1fec2da6eea8fdfe51d0111c33bca8f8ad94bf0.png)
+
+{/* prelim AI draft */}
+
+> It lines the streams up as best it can, but vMix's inputs can still end up a few frames apart.
+
+#### Annotating Replays
+
+{/* prelim AI draft */}
+`30rock` writes what happened in the match onto the events you mark in Replay. To do that, it needs:
+
+{/* prelim AI draft */}
+
+- `srtrelay-sync-frontend` running on the same computer.
+- A custom game, since it doesn't work with any other way of spectating a match.
+- vMix's [Web Controller](https://www.vmix.com/help30/WebController.html) on port 8088, as vMix ships it, with `Allow software on this computer access without login` checked if you've given it a password.
+- A Replay session.
+- Internet access, for the [Deadlock API](https://deadlock-api.com) and Valve's broadcast relay.
+
+{/* prelim AI draft */}
+For each match, open `30rock`, enter the match's ID, and press `Start/Restart`. Do it before the match starts if you can, as `30rock` only annotates the events you mark while it's following along.
+
+{/* prelim AI draft */}
+![30rock's window, with a Match ID field, Start/Restart and Stop buttons, and a line saying that vMix is answering.](@/assets/64/64ded1998aa5dc320b790c38d508edfca6e834b4fc0ceeee57eb520602874f28.png)
+
+{/* prelim AI draft */}
+Then, replay as you normally would. A new event's first angle reads `PENDING` until about half a minute after its out point, since Valve's broadcast trails the match by 30 seconds. After that, it reads something like `2k1a1o;A_<name>;12:31-12:45`:
+
+{/* prelim AI draft */}
+
+- `2k1a1o`: the principal player's kills and assists, and the objectives their team took.
+- `A_<name>`: the principal player, on Amber (`A_`) or Sapphire (`S_`).
+- `12:31-12:45`: where the event falls on the game clock.
+
+{/* prelim AI draft */}
+![vMix's Replay, with a list of events that 30rock annotated with kills, assists and objectives, a player, and the game clock.](@/assets/17/1704445fd0c4e80be7080b9c9afe7df107a0977d896f1fdf2392c69fc228cc96.jpg)
+
+{/* prelim AI draft */}
+
+> Leave the first angle's text to `30rock`: it writes over anything you type there. It also can't annotate a session's very first event, because of a quirk in vMix, so mark a throwaway one first. And, an annotation describes what happened in the match during the event, not necessarily what your camera was looking at.
 
 ## Conclusion
 
 This was a very fun project to take on!
+
+- Tally lights for OBS operators
+- Automatic clip selection from the data in addition to annotation
+- Having `30rock` automatically track the match ID from the DLNS backend
+
+![My own broadcast, a game of Archipelago depicted from multiple games, and with live stats on the side.](@/assets/e1/e1d1909425cd7ce056f40db0fe45eb760e233ef09b8980a190334c48d6e360e9.png)
 
 TODO
