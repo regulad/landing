@@ -1,0 +1,4 @@
+# Prettier reads MDX by MDX 1's rules, so it joins a code block that follows an opening tag, such as a diagram's in a
+# <figure>, into a paragraph, which breaks the build. So Prettier formats no MDX here, on save or otherwise.
+# This is a workaround for https://github.com/prettier/prettier/issues/12209
+*.mdx

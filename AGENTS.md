@@ -1124,6 +1124,10 @@ hosts, with no releases, tags or packages, so there's nothing for a version to n
 - `next.config.ts`, `tsconfig.json`, `components.json`, pnpm's files, `.pre-commit-config.yaml` and
   `git-conventional-commits.yaml` stay at the root too: Next.js, editors, the shadcn CLI, pnpm, pre-commit and
   git-conventional-commits look for them only there.
+- `.prettierignore` stays at the root, where Prettier's editor extensions look for it by default, and keeps Prettier off
+  MDX, though the project itself doesn't use Prettier. Prettier reads MDX by MDX 1's rules (`prettier/prettier#12209`,
+  Prettier 3.7.4). So a format on save, where a user's settings turn that on, joins a code block that follows an opening
+  tag, such as a diagram's in a `<figure>`, into a paragraph, which breaks the build.
 
 ## Checks
 
