@@ -20,6 +20,11 @@ const nextConfig: NextConfig = {
   // Off, so next dev doesn't add its generic agent instructions to
   // AGENTS.md, which holds only this project's own notes.
   agentRules: false,
+  experimental: {
+    // Off for the same reason: next dev otherwise adds a block of upgrade reminders there, which agentRules doesn't
+    // cover. Dependabot proposes the upgrades.
+    agentUpgrade: false,
+  },
 
   // The site's deployment adapter, which builds the search index from the pages the build prerendered and then runs
   // the platform's own, which NEXT_ADAPTER_PATH names, such as Vercel's (src/lib/searchAdapter.ts).
