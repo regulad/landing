@@ -92,7 +92,7 @@ export function LogoSpin({
         if (Math.sign(spinning) === Math.sign(velocity) && Math.abs(spinning) >= Math.abs(velocity)) return;
         clearTimeout(still.current);
         // Where the drag stops it, which `inertia` works out for itself from `velocity`, but which has to be
-        // given: framer-motion 14.14.0 skips an animation to the value it's at, whatever its velocity,
+        // given: framer-motion 15.0.1 skips an animation to the value it's at, whatever its velocity,
         // unless its type is "spring" (`canAnimate` in motion-dom's can-animate.mjs).
         animate(angle, angle.get() + velocity * DRAG_SECONDS, {
             type: "inertia",
