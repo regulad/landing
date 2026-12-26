@@ -33,6 +33,7 @@ glibc
 glibc-based
 globals
 glsl
+Haivision
 headless-gl
 hotspot
 Iconify

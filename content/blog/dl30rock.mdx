@@ -10,7 +10,7 @@ tags:
   - blog
   - timekeeping
 written-date: 2026-12-02
-publish-date: 2026-12-31
+publish-date: 2026-12-26
 deadlockPillColor: "#563b2b"
 deadlockPillStroke: "#FFEFD7"
 description: Solving a pair of broadcast engineering problems for the web-based esports broadcaster Deadlock Night Shift
@@ -22,7 +22,7 @@ Much like our very own _Big Apple_, _Deadlock_'s [_Cursed Apple_](https://www.pl
 
 This blog entry documents my experience and work as a solo participant in the DLNS Hackathon.
 
-I built three tools: [`ChronoTV`](https://github.com/regulad/ChronoTV), an OBS plugin that timestamps the observers' streams, keeps their frames on a shared grid, and lines them up for the technical director; [`srtrelay-sync-frontend`](https://github.com/regulad/srtrelay-sync-frontend), which lines them up for the replay operator's vMix; and [`30rock`](https://github.com/regulad/30rock), which labels instant replay clips with what happened in the match.
+I built three tools: [`ChronoTV`](https://github.com/regulad/ChronoTV), an OBS plugin that timestamps the observers' streams, keeps their frames on a shared grid, and lines them up for the technical director (TD); [`srtrelay-sync-frontend`](https://github.com/regulad/srtrelay-sync-frontend), which lines them up for the replay operator's vMix; and [`30rock`](https://github.com/regulad/30rock), which labels instant replay clips with what happened in the match.
 
 ## Table of Contents
 
@@ -30,7 +30,7 @@ I built three tools: [`ChronoTV`](https://github.com/regulad/ChronoTV), an OBS p
 
 When I heard that [_Deadlock Night Shift_ was holding a hackathon with a $2,500 prize pool](https://hackathon.dlns.gg/), I dropped almost everything to participate!
 
-This hackathon didn't have a particular prompt besides "Deadlock Night Shift"; indeed, all direction for projects was given in the summary of the event, which read
+This hackathon didn't have a particular prompt besides "Deadlock Night Shift"; indeed, all direction for projects was given in the summary of the event, which read:
 
 > We're looking for projects that can enhance our show & tournaments. Whether on-stream or off, a stat tracker, Discord bot or game mod, building solo or with a group, anything that might make Night Shift more fun to watch and engage with.
 
@@ -107,7 +107,7 @@ flowchart TD
 <figcaption>This diagram is not a 1:1 map of the actual production. See footnotes[^intercom][^audio][^interoperator][^restream][^livedata] for more information.</figcaption>
 </figure>
 
-> The [`srtrelay`](https://github.com/voc/srtrelay) is a one-to-many hub: media comes in with a given `streamid`, and can then be pulled down by any number of clients provided they request the same `streamid`.
+> Streams travel over SRT ([Haivision's Secure Reliable Transport](https://www.haivision.com/products/srt-secure-reliable-transport/)), a protocol for low-latency video over the internet. The [`srtrelay`](https://github.com/voc/srtrelay) is a one-to-many hub: media comes in with a given `streamid`, and can then be pulled down by any number of clients provided they request the same `streamid`.
 
 > All dashed lines are links over the network. Thick lines carry uncompressed video, and thin lines carry everything else.
 
@@ -148,7 +148,7 @@ flowchart LR
 
 > vMix drove two monitors: one for the TD, one for the Replay Op. Both had their own set of control surfaces; they were effectively two completely separate stations.
 
-A workflow like that is basically the minimum viable product for a live sports broadcast in the contemporary era. Viewers expect replays, overlays, and live stats on their content. We used a second computer to run the scoreboard OCR, draw an overlay, and then draw it over the SDI output. vMix is an all-in-one piece of software that can do everything needed for a production: audio, compositing, recording, and effects. It's used all across the industry, but it carries a massive per-computer license fee.
+A workflow like that is basically the minimum viable product for a live sports broadcast in the contemporary era. Viewers expect replays, overlays, and live stats on their content. We used a second computer to run the scoreboard OCR, draw an overlay, and send it to vMix over SDI. vMix is an all-in-one piece of software that can do everything needed for a production: audio, compositing, recording, and effects. It's used all across the industry, but it carries a massive per-computer license fee.
 
 Major differences include:
 
@@ -161,7 +161,7 @@ From watching the stream, it was also evident that:
 - In some cases, instant replays and graphics can take time to cue up
 - Different observer views can be temporally mismatched
 
-The DLNS stack appears to have been driven by what was available: [OBS](https://obsproject.com/) is free, and most streamers are either familiar with it or a derivative thereof. OBS is FOSS: it can be used for free in commercial productions. It came as no surprise to me that DLNS had vMix on-deck for replay ops: its instant replay is far more fully featured than [OBS's replay functionality](https://obsproject.com/forum/resources/how-to-setup-instant-replay-in-obs-studio.613/), and it's the de facto industry standard. Indeed, `person839`, the replay operator I spoke to, also has experience working in sports broadcasting.
+The DLNS stack appears to have been driven by what was available: [OBS](https://obsproject.com/) is free, and most streamers are familiar with either it or a derivative thereof. OBS is FOSS: it can be used for free in commercial productions. It came as no surprise to me that DLNS had vMix on-deck for replay ops: its instant replay is far more fully featured than [OBS's replay functionality](https://obsproject.com/forum/resources/how-to-setup-instant-replay-in-obs-studio.613/), and it's the de facto industry standard. Indeed, `person839`, the replay operator I spoke to, also has experience working in sports broadcasting.
 
 [comment]: <> "LTeX: rules-=ALL_OF_THE rules-=SOME_OF_THE rules-=TOO_LONG_SENTENCE"
 
@@ -169,7 +169,7 @@ Disclaimer: I used large language models (LLMs), specifically Claude Fable 5.2 a
 
 [comment]: <> "LTeX: rules#=ALL_OF_THE rules#=SOME_OF_THE rules#=TOO_LONG_SENTENCE"
 
-[^proofreading]: I used Claude Opus 5.5 and Claude Sonnet 5.6 to proofread this document, and to suggest or implement grammar, cohesion, and correctness fixes.
+[^proofreading]: I used Claude Opus 5.5, Claude Opus 5.6, and Claude Sonnet 5.6 to proofread this document, and to suggest or implement grammar, cohesion, and correctness fixes.
 
 ## Planning My Solution
 
@@ -200,7 +200,7 @@ An on-site production in our digital, HD era normally has a physical sync genera
 
 Everything that handles a real-time stream in an on-site production is typically synchronized to the same sync source. A device is _genlocked_ when its frame interval and phase (together called the frame grid) are held to said sync source. It's also said that a production node in that state "has genlock." This isn't a given for us: OBS starts its loop when it starts up, and doesn't bother synchronizing its phase with any given source. It doesn't even attempt to keep a consistent interval relative to any source that exists outside the computer's chassis: it instead uses the operating system's own monotonic (always increasing) clock source for its interval. That clock source isn't guaranteed to be accurate, either: its ticks only approximate their declared length (e.g., 100ns for Windows' `QueryPerformanceCounter`), since it's normally driven by a crystal on the motherboard, as the processor's clock is.
 
-What does that look like for DLNS? Since OBS doesn't lock its phase to any reference, so frames can arrive at a switcher out of step. There is another confounding factor, too: latency. DLNS is a globe-spanning production, and even a light-speed link between Newark and London takes 18.61ms, or about 1.12 frames at 59.94Hz. And, that's **_before_** considering encoder latency (which may also be nondeterministic) or network/processing overhead. Therefore, we also need to account for the latency difference between streams.
+What does that look like for DLNS? OBS doesn't lock its phase to any reference, so frames can arrive at a switcher out of step. There is another confounding factor, too: latency. DLNS is a globe-spanning production, and even a light-speed link between Newark and London takes 18.61ms, or about 1.12 frames at 59.94Hz. And, that's **_before_** considering encoder latency (which may also be nondeterministic) or network/processing overhead. Therefore, we also need to account for the latency difference between streams.
 
 You can see the result of these two issues on a DLNS stream as of this writing: when two game views are being composited onto each other, one often lags the other.
 
@@ -223,7 +223,7 @@ To get clocks synced, we need to choose two things:
 
 The client is easy: Windows has a [built-in NTP client](https://learn.microsoft.com/en-us/windows-server/networking/windows-time-service/windows-time-service-tools-and-settings?tabs=config). Funnily enough, it's actually on by default, but, for reasons completely unbeknownst to me, [Microsoft has Windows Time check against its timeserver only rarely unless otherwise configured](https://superuser.com/questions/529367/automatically-sync-windows-time-more-often-than-default). Luckily, with a few [registry writes and service configurations](https://learn.microsoft.com/en-us/windows-server/networking/windows-time-service/configuring-systems-for-high-accuracy), we can have Windows Time disciplining the clock satisfactorily.
 
-The server to pick is a lot more nuanced of a decision. We need something that A: is available with one-way latency less than 16.68ms (1 frame at 59.94Hz) and B: reports the same time no matter where the request is coming from. These two criteria appear to be at odds with each other: to get latency below our threshold, a service would need to be globally distributed. If a service is globally distributed, then the geographically disparate timeservers could be out of sync. Thankfully, our [Lady Liberty](https://www.sciencefocus.com/future-technology/who-pays-gps-global-positioning-system) provides us with an invaluable service that can alleviate the risk of globally distributed timeservers drifting out of sync: GPS. [GPS satellites are calibrated by the Space Force in Colorado](https://www.spaceforce.mil/About-Us/Fact-Sheets/Fact-Sheet-Display/Article/2197765/global-positioning-system/), bringing the individual atomic clocks (which are very accurate: they even have to correct for general relativity) aboard each satellite in the constellation [within nanoseconds of each other and the USNO-measured UTC time](https://www.nist.gov/atomic-clocks/how-does-atomic-time-get-your-phone).
+The server to pick is a lot more nuanced of a decision. We need something that A: is available with one-way latency less than 16.68ms (1 frame at 59.94Hz) and B: reports the same time no matter where the request is coming from. These two criteria appear to be at odds with each other: to get latency below our threshold, a service would need to be globally distributed. If a service is globally distributed, then the geographically disparate timeservers could be out of sync. Thankfully, our [Lady Liberty](https://www.sciencefocus.com/future-technology/who-pays-gps-global-positioning-system) provides us with an invaluable service that can alleviate the risk of globally distributed timeservers drifting out of sync: GPS. [GPS satellites are calibrated by the Space Force in Colorado](https://www.spaceforce.mil/About-Us/Fact-Sheets/Fact-Sheet-Display/Article/2197765/global-positioning-system/), bringing the individual atomic clocks (which are very accurate: they even have to correct for general relativity) aboard each satellite in the constellation [within nanoseconds of each other and the USNO-measured UTC time](https://www.gps.gov/gps-accuracy).
 
 NTP sources are ranked into "strata." Stratum 0 is the reference clocks themselves, such as GPS receivers and atomic clocks. A server wired directly to one is stratum 1, a server that syncs to a stratum 1 server is stratum 2, and so on. A client typically syncs to a server at stratum 1, 2, or 3.
 
@@ -287,7 +287,7 @@ graph TD
 
 [^cloudflare-strata]: I don't actually know what Cloudflare does upstream of their edge servers; this diagram is just an educated guess. Also, Cloudflare's edge servers *might* be Stratum 2 and not Stratum 3, but they present themselves as Stratum 3 to clients. Additionally, there are probably Stratum 0 sources unique to each region. I didn't directly test how well Cloudflare's regions agree with each other, but `time.cloudflare.com` did sync my two observer computers, across the pond from each other in London and Newark, to within half of the round-trip time between the two.
 
-So, we have a time client picked out, and a timeserver for all of them to connect to. Nice! All nodes now share a clock that is likely to be never more than a frame out. Next, we need to use that clock to synchronize our videos. But, how? We know we need to adhere to SMPTE ST 2059-1, but how can we actually make OBS do that?
+So, we have a time client picked out, and a timeserver for all of them to connect to. Nice! All nodes now share a clock that is likely never more than a frame out. Next, we need to use that clock to synchronize our videos. But, how? We know we need to adhere to SMPTE ST 2059-1, but how can we actually make OBS do that?
 
 ### Smuggling Time into the Bitstream
 
@@ -529,7 +529,7 @@ Remember the `QueryPerformanceCounter` (QPC) I mentioned before[^linux]? I ended
 
 [^linux]: On non-Windows platforms, a different monotonic clock is used, but it behaves more-or-less the same as the Windows QPC.
 
-In the final plugin, I set up the fake QPC to increment at some frequency that is a multiple of the true QPC rate. Then, the plugin adjusts that multiplier as needed in order to slew OBS's render grid to start on the same moment that the SMPTE grid does. After the plugin has the loop locked to the grid, it then maintains the clock rate against the NTP client-disciplined system clock, which makes sure that the period of the render loop is exactly the frame time.
+In the final plugin, I set up the fake QPC to increment at the true QPC rate times a multiplier. Then, the plugin adjusts that multiplier as needed in order to slew OBS's render grid to start on the same moment that the SMPTE grid does. After the plugin has the loop locked to the grid, it then maintains the clock rate against the NTP client-disciplined system clock, which makes sure that the period of the render loop is exactly the frame time.
 
 I'm quite proud of the end product, as it doesn't feature any setup for the observers: simply installing with default settings and opening OBS will have their streams come out of OBS with the necessary timestamp and the frames therein aligned to the grid.
 
@@ -545,7 +545,7 @@ Unlike OBS, which is FOSS and has a well-formed Plugin API, vMix--the software t
 
 [comment]: <> "LTeX: rules#=MORFOLOGIK_RULE_EN_US"
 
-There is a big design decision to be made here: where in the pipeline should the streams be aligned? Let's return to the earlier diagram, skipping out places where latency isn't important (like the link from the replay operator). Then, let's group links by the network route they take.
+There is a big design decision to be made here: where in the pipeline should the streams be aligned? Let's return to the earlier diagram, leaving out the places where latency isn't important (like the link from the replay operator). Then, let's group links by the network route they take, one color to a route.
 
 ```mermaid
 flowchart TD
@@ -602,33 +602,37 @@ flowchart TD
     class tdIngestC tdIngests
 ```
 
-My first thought was that the synchronization logic could be consolidated into the `srtrelay`, which would mean that no vMix code would be needed, and that OBS wouldn't need any extra code either. [I made a prototype of the relay-based synchronization](https://github.com/regulad/srtrelay/tree/feat/sync), but, it sucked. There were a few reasons why I had to abandon it.
+My first thought was that the synchronization logic could be consolidated into the `srtrelay`, which would mean that no vMix code would be needed, and that OBS wouldn't need any extra code either. [I made a prototype of the relay-based synchronization](https://github.com/regulad/srtrelay/tree/feat/sync), but it sucked. There were a few reasons why I had to abandon it.
 
-[comment]: <> "LTeX: rules-=PUNCTUATION_PARAGRAPH_END"
+[comment]: <> "LTeX: rules-=PUNCTUATION_PARAGRAPH_END rules-=TOO_LONG_SENTENCE"
 
 1. Observability. With the synchronization on the relay, there isn't an easy way to reach out to an operator that something is wrong. With a local application, we can get a dialog in the user's face asking for reconfiguration, but on the relay, we'd just be emitting something into the log that a sysadmin would need to read.
-2. Overhead. Even with SRT's UDP, there is still a non-deterministic amount of latency on the path introduced by routes along the way, and in the OS's own UDP stack.
-3. Buffering & Reconnection. Compliant SRT clients buffer at least 150ms of the incoming MPEG-TS stream, but they can also pull in more. If one of the streams breaks and needs to be reconnected to, that stream's buffer will underrun while other buffers continue their normal drain/fill cycle. When the buffer of the broken stream starts filling again on reconnection, it can then start playing at a different point temporally.
+2. Overhead. Even with SRT's UDP, there is still a non-deterministic amount of latency on the path introduced by routes along the way, and in the OS's own UDP stack, so streams that leave the relay together can still arrive out of step.
+3. Buffering & Reconnection. SRT clients buffer 120ms of the incoming MPEG-TS stream by default, but they can also pull in more. If one of the streams breaks and needs to be reconnected to, that stream's buffer will underrun while other buffers continue their normal drain/fill cycle. When the buffer of the broken stream starts filling again on reconnection, it can then start playing at a different point temporally.
 
-[comment]: <> "LTeX: rules#=PUNCTUATION_PARAGRAPH_END"
+[comment]: <> "LTeX: rules#=PUNCTUATION_PARAGRAPH_END rules#=TOO_LONG_SENTENCE"
 
 Since the TD uses OBS, I had room there to create a non-hacky solution. But, for the replay operator using vMix, I still had to deploy a relay.
 
 #### vMix
 
-I toyed with more direct ways to get a video feed into vMix. The canonical way to get an arbitrary video feed into vMix is the capture API, and you can create virtual capture devices using the Windows Virtual Camera system. However, in my testing (see next paragraph), I noticed that vMix would desync camera feeds by up to 3 frames after getting them into the replay engine, so, I still had to use an SRT relay.
+I toyed with more direct ways to get a video feed into vMix. The canonical way to get an arbitrary video feed into vMix is the capture API, and you can create virtual capture devices using the Windows Virtual Camera system. However, in my testing (more on that below), I noticed that vMix's replay engine recorded those feeds out of step, typically by 2 to 5 frames, so I still had to use an SRT relay.
 
-To minimize the network overhead, I packaged the relay to run on the replay operator's computer directly. This also helps mitigate the observability problem, since my application can trivially raise a dialogue to the operator informing them that something is wrong. Once I created the repository, [`srtrelay-sync-frontend`](https://github.com/regulad/srtrelay-sync-frontend), I populated it with a first pass of the implementation and began testing it.
+To minimize the network overhead, I packaged the relay to run on the replay operator's computer directly. This also helps mitigate the observability problem, since my application can trivially raise a dialog to the operator informing them that something is wrong. Once I created the repository, [`srtrelay-sync-frontend`](https://github.com/regulad/srtrelay-sync-frontend), I populated it with a first pass of the implementation and began testing it.
 
-...but, I ran into an issue regarding testing itself.
+...but I ran into an issue regarding testing itself.
 
-With OBS, I can run unit tests composing only the relevant parts of OBS's engine actually live, and all the other parts "mocked" (stubbed out). However, with vMix, I could only test my work against its complete, monolithic interactive application.
+With OBS, I can run unit tests with only the relevant parts of its engine live, and all the other parts "mocked" (stubbed out). However, with vMix, I could only test my work against its complete, monolithic interactive application.
 
-Historically, in cases like these where I or an autonomous agent need to test my application against a self-contained proprietary package, I would set up a **Windows Sandbox** to run apps in clean environment isolated from my own personal desktop. For this case, though, that wasn't a viable solution.
+[comment]: <> "LTeX: rules-=TOO_LONG_SENTENCE"
+
+Historically, in cases like these where I or an autonomous agent need to test my application against a self-contained proprietary package, I would set up a **Windows Sandbox** to run apps in a clean environment isolated from my own personal desktop. For this case, though, that wasn't a viable solution.
+
+[comment]: <> "LTeX: rules#=TOO_LONG_SENTENCE"
 
 vMix needed my GPU for hardware decoding and acceleration in its DirectX-based compositing, and I don't have a second GPU, which means any VM-based sandbox will need to use a paravirtualized GPU. In the interest of brevity, I won't dig into why all Hyper-V-backed paravirtualized GPU solutions are insufficient, but I'll be moving forward under the assumption that they are.
 
-Even though we have to use the same kernel, though, it doesn't mean that we couldn't set up a sandbox where an agent could work separately from me. I had an agent write a harness that uses the [Windows virtual desktop APIs](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createdesktopa), and then write tooling to interact with it from PowerShell, which could then be run by its tools or a deterministic pipeline. You can look at my sandboxing code in my [`skills`](https://github.com/regulad/skills) and [`srtrelay-sync-frontend`](https://github.com/regulad/srtrelay-sync-frontend) repositories.
+Even though we have to use the same kernel, that doesn't mean we couldn't set up a sandbox where an agent could work separately from me. I had an agent write a harness that uses the [Win32 desktop APIs](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createdesktopa), and then write tooling to interact with it from PowerShell, which could then be run by its tools or a deterministic pipeline. You can look at my sandboxing code in my [`skills`](https://github.com/regulad/skills) and [`srtrelay-sync-frontend`](https://github.com/regulad/srtrelay-sync-frontend) repositories.
 
 I iterated on the sync frontend for a couple of days, finally getting it to a point where I could feed a test broadcast into it and measure the differential latency.
 
@@ -639,11 +643,11 @@ I iterated on the sync frontend for a couple of days, finally getting it to a po
 <figcaption>Three test publishers, 20, 70, and 200 ms away: called by vMix directly, then through `srtrelay-sync-frontend`.</figcaption>
 </figure>
 
-The test above was effectively a synthetic test since the latency was introduced in software, but it still demonstrated that the synchronization logic was working and vMix wasn't further desyncing the streams in its pipeline.
+The test above was effectively a synthetic test since the latency was introduced in software, but it still demonstrated that the synchronization logic was working, and that vMix's output kept the streams together. Its replay recordings did too in most of my runs, though they could still end up a few frames apart.
 
-For use in the later `30rock`, I had `srtrelay-sync-frontend` register an inter-process communication (IPC) handle[^windows-named-pipe] that `30rock` could read to determine the time depicted in the clips and the currently set clock slide.
+For use in the later `30rock`, I had `srtrelay-sync-frontend` register an inter-process communication (IPC) handle[^windows-named-pipe] that `30rock` could read to determine the time depicted in the clips and the currently set clock slide: how far behind real time the streams play, which I'll get to in the next section.
 
-[^windows-named-pipe]: There are limitless ways to pass a value this compact between processes, but, I chose a [Windows Named Pipe](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipes).
+[^windows-named-pipe]: There are limitless ways to pass a value this compact between processes, but I chose a [Windows Named Pipe](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipes).
 
 Next was syncing streams in OBS.
 
@@ -655,7 +659,7 @@ While I could have resolved to make the TD-side plugin a separate package from t
 
 I first added a new primitive to `ChronoTV`: the *clock slide*. Effectively a "target latency," the clock slide determines the timebase on which the TD's OBS composites: how far behind real time it runs, written as a negative number.
 
-In a production, the TD's clock slide might be 6 seconds. If one incoming stream (observer A) incurs 2 seconds of latency, then it will need to wait 4 seconds in order to arrive on-grid after the clock slide is applied. Similarly, if another incoming stream (observer B) incurs 5 seconds of latency, `ChronoTV` will then delay it for only a single second to have it line up with the TD clock slide.
+In a production, the TD's clock slide might be -6 seconds. If one incoming stream (observer A) incurs 2 seconds of latency, then it will need to wait 4 seconds in order to arrive on-grid after the clock slide is applied. Similarly, if another incoming stream (observer B) incurs 5 seconds of latency, `ChronoTV` will then delay it for only a single second to have it line up with the TD clock slide.
 
 `ChronoTV` can't hook into the pipeline that media travels through when it's rendered as an OBS "Media Source" directly, but as a plugin, it can create its own source types. That's what the `ChronoTV` receiver is. It has some options in common with the Media Source type, like the URL, FFmpeg options, and hardware decoding. But it then feeds its decoded stream back through `ChronoTV` so it can delay the stream before handing it back to OBS's rendering pipeline. To make the adoption of `ChronoTV` on the TD side as smooth as possible, I added a tool in the OBS `Tools` menu that allows an operator to convert SRT media sources in a Scene Collection to one of these.
 
@@ -665,7 +669,7 @@ To use in testing, I also had a `ChronoTV Clock` source made that bakes the time
 
 With both sides of the pipeline outfitted, I moved to set up a proper end-to-end test to validate the stream synchronization.
 
-I began said set-up by controlling as many confounding variables as possible, and ended up with a setup featuring the following controls:
+I controlled as many confounding variables as possible, and ended up with the following setup:
 
 [comment]: <> "LTeX: rules-=PUNCTUATION_PARAGRAPH_END"
 
@@ -680,7 +684,7 @@ I began said set-up by controlling as many confounding variables as possible, an
 
 [comment]: <> "LTeX: rules#=PUNCTUATION_PARAGRAPH_END"
 
-I did not attempt to ensure that the OS schedulers or encoders were identical. Both observers used OBS and Deadlock as they nominally would, including the use of hardware-accelerated encode. I also used hardware-accelerated decode for the incoming SRT streams.
+I did not attempt to ensure that the OS schedulers or encoders were identical. Both observers used OBS and Deadlock as they normally would, including the use of hardware-accelerated encode. I also used hardware-accelerated decode for the incoming SRT streams.
 
 [comment]: <> "LTeX: rules-=TOO_LONG_SENTENCE rules-=COMMA_PARENTHESIS_WHITESPACE"
 
@@ -738,10 +742,10 @@ Earlier, when making `srtrelay-sync-frontend`, the testing scripts used the vMix
 
 To get match data, the daemon starts by asking the [Deadlock API](https://deadlock-api.com) for the address of the match's SteamTV replay. It doesn't parse the replay itself. Instead, it hands that address back to the API with a few SQL queries, and as the match plays, the API streams back the rows they select: each player's running totals of kills, assists and hero damage, the objectives as they fall, and the state of the game clock.
 
-The tricky part is knowing which moment of the match a clip shows. For each replay event, vMix only knows what time it was on the replay operator's computer at the in point and at the out point. `30rock` works backward from each of those times:
+The tricky part is knowing which moment of the match a clip shows. For each replay event (vMix's name for a marked clip), vMix only knows what time it was on the replay operator's computer at the in point and at the out point. `30rock` works backward from each of those times:
 
 1. It subtracts 150 ms, which I assume is how long vMix takes to record a frame after getting it.
-2. It adds the clock slide, which `srtrelay-sync-frontend` reports over that handle. The slide is how far behind real time the frontend runs, so this gives the moment an observer's computer drew the frame.
+2. It adds the clock slide (a negative number), which `srtrelay-sync-frontend` reports over that handle. The slide is how far behind real time the frontend runs, so this gives the moment an observer's computer drew the frame.
 3. It adds 30 seconds. The observers in a custom game see the match live, but the SteamTV replay includes a delay for purposes of anti-streamsniping, which is 30 seconds as of publishing time. In testing, the delay came out to between 29.6 and 30.1 seconds.
 4. It finds which _tick_ Valve's relay had at that moment; a tick is one step of the game server's simulation, and the replay numbers everything by them. To find it, `30rock` asks the relay every few seconds for the newest tick it has and how long ago that arrived. That's the only thing it asks of the relay directly.
 5. It turns the tick into a time on the game clock, using the game rules recorded in the replay: the clock's last reading, the tick it was taken on, and whether the game is paused.
@@ -752,19 +756,30 @@ After weaving my way through some horribly annoying bugs in the vMix API (like t
 
 ### End-to-end test of clip annotation
 
-TODO
+With a bot match going, I had one friend play in the match for some interesting footage (Deadlock bots are so horrible it's funny), and then another observe like a DLNS observer might.
 
+The observer published to the relay via SRT, and then `srtrelay-sync-frontend` interposed between vMix and the `srtrelay` instance.
+
+During the match, I took replay clips like a replay operator would. My skills certainly aren't up to snuff for a real production, but they were sufficient for the test.
+
+<figure>
 <ContentYTNC videoId="SUK60jpN4UA" />
+<figcaption>An audio-free recording of the end-to-end test, served via YouTube since my page's CDN is free-tier :p. The version of `30rock` in use here is a few builds behind the releases, so the format of the labels may not match what you see.</figcaption>
+</figure>
+
+And, it worked! In a true Christmas miracle, it actually worked first try. Since `30rock` doesn't know what the observer might actually be looking at in a given moment, it can only annotate based on events global to the entire match. You can see the format of the annotation [below](#annotating-replays).
+
+That concludes my journey creating the submission's apps.
 
 ## Installing
 
-The following section is intended primarily for the judges of the DLNS hackathon and, if the stack is to be adopted, the crew of DLNS.
+This section is intended primarily for the judges of the DLNS hackathon and, if the stack is to be adopted, the crew of DLNS.
 
 Be warned that if you are reading it as an outsider, it may not be very actionable!
 
 ### Observer
 
-`ChronoTV`, the OBS plugin I wrote to inject the needed MISB ST 0604 timestamps into the outgoing streams and to hold OBS to the SMPTE ST 2059-1 frame grid, is available as a signed one-click installer.
+`ChronoTV`, the OBS plugin I wrote to inject the needed MISB ST 0604 timestamps into the outgoing streams and to hold OBS to the SMPTE ST 2059-1 frame grid, is available as a signed installer.
 
 `ChronoTV` requires OBS 33.0 or newer, Windows 11, and the [Visual C++ v14 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-180#latest-supported-redistributable-version) (x64, or ARM64 on an Arm PC), without which the installer won't continue. On Intel and AMD PCs, the processor must also support AVX2, as most made after ~2013 do. Arm PCs are supported too, with an installer of their own.
 
@@ -935,7 +950,7 @@ The principal player comes from the team that took more objectives or, on a tie,
 
 This was a very fun project to take on! I picked up a lot of knowledge regarding AV-over-IP primitives; applying my process and earlier experience to a game I've spent >100 hours in over the past few months was very rewarding; and I've ended up with more projects with real-world application I can slap on my resume.
 
-Should I get asked to return to Night Shift, or if I simply want to work on some AV stuff more, I have a few ideas for future additions:
+Should I get asked to return to Night Shift, or simply want to work on some AV stuff more, I have a few ideas for future additions:
 
 - Tally lights for OBS operators
 - Automatic clip selection from the data in addition to annotation
@@ -953,9 +968,9 @@ I've also been applying a lot of the tooling I made to my personal productions, 
 <figcaption>My own broadcast, a session of Archipelago depicted from multiple games, and with live stats on the side. All of the stats are being gathered on-the-fly, including adding and removing relay sources as players connect and disconnect!</figcaption>
 </figure>
 
-Creating the broadcast layout was almost as fun as actually playing the game: if you organize similar events in your group, I would highly recommend!
+Creating the broadcast layout was almost as fun as actually playing the game: if you organize similar events in your group, I would highly recommend it!
 
-I'd also like to extend a special thanks to my following friends who volunteered to help me test my projects.
+I'd also like to extend a special thanks to the following friends, who volunteered to help me test my projects:
 
 - `McBubba64` (Newark operator & `30rock` observer)
 - `aEri` (London operator)
