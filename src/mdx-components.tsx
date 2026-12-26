@@ -2,14 +2,15 @@ import type { MDXComponents } from "mdx/types";
 import Image, { type StaticImageData } from "next/image";
 import { Children, isValidElement, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { ContentVideo } from "@/components/ui/contentVideo/contentVideo";
+import { ContentYTNC } from "@/components/ui/contentYTNC/contentYTNC";
 import { FLink } from "@/components/ui/fLink/fLink";
 import { COLUMN_WIDTH } from "@/lib/column";
 import { readSidecar, tooltip, videoSize } from "@/lib/photoStore";
 
 // The components @next/mdx draws content/'s MDX with, which Next.js requires of the App Router
 // (its "mdx-components.tsx" convention). Everything is plain HTML, which each side styles, but
-// links, images, paragraphs of nothing but images, which are photo grids, and the footnotes'
-// section, which a rule comes before.
+// links, images, paragraphs of nothing but images, which are photo grids, the footnotes'
+// section, which a rule comes before, and the components content names as tags, ContentYTNC.
 
 /**
  * The sizes a photo in content may be given, by a tag in its alt text (liftClasses), and how tall
@@ -196,6 +197,7 @@ const components: MDXComponents = {
     img: ContentImage,
     p: ContentParagraph,
     section: ContentSection,
+    ContentYTNC,
 };
 
 export function useMDXComponents(): MDXComponents {

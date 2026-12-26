@@ -31,6 +31,7 @@ hotspot
 Iconify
 idc
 jemalloc
+jsDelivr
 JSDoc
 jsdom
 LFS
@@ -79,3 +80,4 @@ Wahle
 webring
 webzone
 Xvfb
+YTNC

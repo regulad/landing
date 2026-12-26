@@ -696,6 +696,11 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   is the file's. `next start` served it as `video/webm`, with ranges and an immutable `Cache-Control`, and Chrome 158
   and Firefox 160.0.1 played three of `dl30rock`'s 60 fps clips on one page, dropping 3 frames and 1 by
   `getVideoPlaybackQuality()` (2026-12-08).
+- A YouTube video is `<ContentYTNC videoId="SUK60jpN4UA" />` in any MDX file, its ID alone (Parker).
+  `mdx-components.tsx` provides the tag, so no file imports it. It's `src/components/ui/contentYTNC/`'s plain `<iframe>`
+  of `youtube-nocookie.com`, YouTube's privacy-enhanced mode, across the column at 16:9, with `loading="lazy"`, as
+  Next.js's video guide embeds another platform's video. `@next/third-parties`' `YouTubeEmbed` isn't used, since it
+  loads its script and stylesheet from jsDelivr at `@master` (16.5.0).
 - A code block whose language is named, ```` ```java ````, is highlighted as GitHub highlights it, at build, by
   `rehype-starry-night` (`src/lib/rehypeHighlight.ts`, which `next.config.ts` runs after `rehype-mdx-import-media`)
   with every grammar `starry-night` has, rather than its default `common`: the TextMate grammars GitHub's Linguist
