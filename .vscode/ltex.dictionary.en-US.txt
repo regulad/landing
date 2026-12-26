@@ -16,6 +16,7 @@ Cousine
 CRF
 DefinitelyTyped
 desync
+desyncing
 Discordbot
 dpr
 dsn
@@ -53,6 +54,7 @@ NCSU
 netcode
 OffscreenCanvas
 Pagefind
+paravirtualized
 postcss
 prerender
 prerendered
@@ -78,6 +80,7 @@ subgraph
 Suchow
 TAI
 Takumi
+timebase
 Tinos
 tri-license
 tsconfig

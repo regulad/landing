@@ -74,6 +74,9 @@ flowchart TD
 
     dataagg{{deadlock-api.com}}
 
+    Valve -.->|SteamTV Replay| dataagg
+    Valve -.->|SteamTV Replay| BrowserSources
+
     subgraph ReplayOperator[fas:fa-computer Replay Operator's PC]
         ReplayOp(fa:fa-table-cells Replay Operator's vMix)
     end
@@ -115,7 +118,7 @@ flowchart TD
 
 [^restream]: Similarly, I didn't inquire about their uplink downstream of the TD's switcher. They broadcast on both YouTube and Twitch, so I have a generic restreamer node on the graph that could represent one of many options for getting a stream to multiple platforms.
 
-[^livedata]: Finally, I was also told that some live match data was collected beyond that which is available on https://deadlock-api.com, but was not told anything more. Fortunately, my plan didn't need it.
+[^livedata]: Finally, I was also told that some live match data was collected beyond that which is available on https://deadlock-api.com, but was not told anything more. Fortunately, my plan didn't need it. The edge from Valve to the graphics is an educated guess: from implementing my own live graphics, I determined that parsing the replay stream was necessary, and also determined that many other graphics would need it.
 
 It looks complicated, but by the standards of modern productions, globally distributed ones especially, it's relatively simple. Most of the large logical blocks of the workflow match what I've encountered on other productions. For instance, I previously worked on collegiate ESPN+ productions at NCSU's OIT as a camera operator and director-in-training. There, our workflow looked like this:
 
@@ -539,6 +542,8 @@ Before we talk about implementing alignment, let's talk about the switching node
 
 Unlike OBS, which is FOSS and has a well-formed Plugin API, vMix--the software the replay operator must use--is proprietary software that doesn't prioritize extensibility. It has a script system and an HTTP API that can be used to instruct the frontend to change in a few ways, but that's it. So, if we want to compose with synchronized streams, they'll need to be synchronized before they go into vMix.
 
+[comment]: <> "LTeX: rules#=MORFOLOGIK_RULE_EN_US"
+
 There is a big design decision to be made here: where in the pipeline should the streams be aligned? Let's return to the earlier diagram, skipping out places where latency isn't important (like the link from the replay operator). Then, let's group links by the network route they take.
 
 ```mermaid
@@ -600,8 +605,8 @@ My first thought was that the synchronization logic could be consolidated into t
 
 [comment]: <> "LTeX: rules-=PUNCTUATION_PARAGRAPH_END"
 
-1. Observability. With the synchronization on the relay, there isn't an easy way to reach out to an operator that something is wrong. With a local application, we can get a dialog in the users face asking for reconfiguration, but on the relay, we'd just be emitting something into the log that a sysadmin would need to read.
-2. Overhead. Even with SRT's UDP, there is still a non-determinstic amount of latency on the path introduced by routes along the way, and in the OS's own UDP stack.
+1. Observability. With the synchronization on the relay, there isn't an easy way to reach out to an operator that something is wrong. With a local application, we can get a dialog in the user's face asking for reconfiguration, but on the relay, we'd just be emitting something into the log that a sysadmin would need to read.
+2. Overhead. Even with SRT's UDP, there is still a non-deterministic amount of latency on the path introduced by routes along the way, and in the OS's own UDP stack.
 3. Buffering & Reconnection. Compliant SRT clients buffer at least 150ms of the incoming MPEG-TS stream, but they can also pull in more. If one of the streams breaks and needs to be reconnected to, that stream's buffer will underrun while other buffers continue their normal drain/fill cycle. When the buffer of the broken stream starts filling again on reconnection, it can then start playing at a different point temporally.
 
 [comment]: <> "LTeX: rules#=PUNCTUATION_PARAGRAPH_END"
@@ -620,9 +625,9 @@ With OBS, I can run unit tests composing only the relevant parts of OBS's engine
 
 Historically, in cases like these where I or an autonomous agent need to test my application against a self-contained proprietary package, I would set up a **Windows Sandbox** to run apps in clean environment isolated from my own personal desktop. For this case, though, that wasn't a viable solution.
 
-vMix needed my GPU for hardware decoding and acceleration in its DirectX-based compositing, and I don't have a second GPU, which means any VM-based sandbox will need to use a paravirtalized GPU. In the interest of brevity, I won't dig into why all Hyper-V-backed paravirtualized GPU solutions are insufficient, but I'll be moving forward under the assumption that they are.
+vMix needed my GPU for hardware decoding and acceleration in its DirectX-based compositing, and I don't have a second GPU, which means any VM-based sandbox will need to use a paravirtualized GPU. In the interest of brevity, I won't dig into why all Hyper-V-backed paravirtualized GPU solutions are insufficient, but I'll be moving forward under the assumption that they are.
 
-Even though we have to use the same kernel, though, it doesn't mean that we couldn't set up a sandbox where an agent could work seperately from me. I had an agent write a harness that uses the [Windows virtual desktop APIs](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createdesktopa), and then write tooling to interact with it from PowerShell, which could then be run by its tools or a determinsitic pipeline. You can look at my sandboxing code in my [`skills`](https://github.com/regulad/skills) and [`srtrelay-sync-frontend`](https://github.com/regulad/srtrelay-sync-frontend) repositories.
+Even though we have to use the same kernel, though, it doesn't mean that we couldn't set up a sandbox where an agent could work separately from me. I had an agent write a harness that uses the [Windows virtual desktop APIs](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createdesktopa), and then write tooling to interact with it from PowerShell, which could then be run by its tools or a deterministic pipeline. You can look at my sandboxing code in my [`skills`](https://github.com/regulad/skills) and [`srtrelay-sync-frontend`](https://github.com/regulad/srtrelay-sync-frontend) repositories.
 
 I iterated on the sync frontend for a couple of days, finally getting it to a point where I could feed a test broadcast into it and measure the differential latency.
 
@@ -637,45 +642,88 @@ The test above was effectively a synthetic test since the latency was introduced
 
 Next was syncing streams in OBS.
 
+#### OBS
+
+As mentioned before, OBS's openness to extensibility meant my solution to synchronizing streams could be far less hacky and feature fewer moving pieces.
+
+While I could have resolved to make the TD-side plugin a separate package from the observer-side one, I instead chose to make both sides into the single `ChronoTV` package. This was done to enable the reuse of the clock discipline checking code and the frame grid alignment, which would otherwise either need to be lifted out into a common package or duplicated.
+
+I first added a new primitive to `ChronoTV`: the *clock slide*. Effectively a "target latency," the clock slide determines the timebase on which the TD's OBS composites: how far behind real time it runs, written as a negative number.
+
+In a production, the TD's clock slide might be 6 seconds. If one incoming stream (observer A) incurs 2 seconds of latency, then it will need to wait 4 seconds in order to arrive on-grid after the clock slide is applied. Similarly, if another incoming stream (observer B) incurs 5 seconds of latency, `ChronoTV` will then delay it for only a single second to have it line up with the TD clock slide.
+
+`ChronoTV` can't hook into the pipeline that media travels through when it's rendered as an OBS "Media Source" directly, but as a plugin, it can create its own source types. That's what the `ChronoTV` receiver is. It has some options in common with the Media Source type, like the URL, FFmpeg options, and hardware decoding. But it then feeds its decoded stream back through `ChronoTV` so it can delay the stream before handing it back to OBS's rendering pipeline. To make the adoption of `ChronoTV` on the TD side as smooth as possible, I added a tool in the OBS `Tools` menu that allows an operator to convert SRT media sources in a Scene Collection to one of these.
+
+To use in testing, I also had a `ChronoTV Clock` source made that bakes the time `ChronoTV` perceives as current into the stream itself.
+
 ### An end-to-end test
 
-TODO
+With both sides of the pipeline outfitted, I moved to set up a proper end-to-end test to validate the stream synchronization.
+
+I began said set-up by controlling as many confounding variables as possible, and ended up with a setup featuring the following controls:
 
 [comment]: <> "LTeX: rules-=PUNCTUATION_PARAGRAPH_END"
 
 - Two observer hosts, located in Newark and London (shown as left and right respectively)
 - Both observer OBS 33.0.3 installations set up with the `ChronoTV` OBS plugin
-- OBS submitting to SRT relay with the default 120ms buffer and default "Network Buffering" setting
-- Both observers set up with an instance of the `ChronoTV` timestamp source to be baked into the stream
+- OBS submitting to the SRT relay with the default 120ms buffer and default "Network Buffering" setting
+- Both observers set up with an instance of the `ChronoTV Clock` source to be baked into the stream
 - Both observer PCs had Windows Time configured and [checked](#checking-the-clock)
 - Relay hosted in Newark
 - My OBS 33.0.3, with `ChronoTV` also in Newark and with Windows Time configured and checked
+- My OBS setup with a negative 10-second clock slide
 
 [comment]: <> "LTeX: rules#=PUNCTUATION_PARAGRAPH_END"
 
-I did not attempt to ensure that OS scheduler or encoders were identical. Both observers used OBS and Deadlock as they nominally would, including the use of hardware-accelerated encode. I also used hardware-accelerated decode for the incoming SRT streams.
+I did not attempt to ensure that the OS schedulers or encoders were identical. Both observers used OBS and Deadlock as they nominally would, including the use of hardware-accelerated encode. I also used hardware-accelerated decode for the incoming SRT streams.
 
-[comment]: <> "LTeX: rules-=TOO_LONG_SENTENCE"
+[comment]: <> "LTeX: rules-=TOO_LONG_SENTENCE rules-=COMMA_PARENTHESIS_WHITESPACE"
 
-I also won't attempt to explain or compensate for delay caused by the game itself. [Source engine games compensate for latency](https://developer.valvesoftware.com/wiki/Source_Multiplayer_Networking), but the mechanisms used in Deadlock's [Source 2](https://en.wikipedia.org/wiki/Source_2)[^engine] aren't publicly disclosed. Neither of my observers was playing the game: both were only spectating, so their only account of the game's state came from the server, and they sent it no inputs. In Counter-Strike 2, another game based on Source 2, Valve rebuilt its netcode around ["sub-tick" updates](https://www.counter-strike.net/cs2), which let the server know the exact instant a player starts moving or fires, but everything it has disclosed concerns players' inputs, which my observers didn't send. Even so, the synchronized clip above shows the London observer's client keeping Rake's animation aligned to well within the 70ms difference between the two observers' latencies.[^latency] Something must be afoot.
+I also won't attempt to explain or compensate for delay caused by the game itself. [Source engine games compensate for latency](https://developer.valvesoftware.com/wiki/Source_Multiplayer_Networking), but the mechanisms used in Deadlock's [Source 2](https://en.wikipedia.org/wiki/Source_2)[^engine] aren't publicly disclosed. Neither of my observers was playing the game: both were only spectating. In the synchronized clip below, Rake starts 3-6 frames (50-100ms) later on London's screen than on Newark's. One possible explanation is the 70ms difference between the two observers' latencies,[^latency] since `ChronoTV` lines up when each observer's PC drew its frames, not when the game server's state reached it.
 
-[comment]: <> "LTeX: rules#=TOO_LONG_SENTENCE"
+[comment]: <> "LTeX: rules#=TOO_LONG_SENTENCE rules#=COMMA_PARENTHESIS_WHITESPACE"
 
 [^engine]: I said "Deadlock's Source 2" as opposed to "Source 2, Deadlock's engine," since [Valve tends to modify its engines for each game as needed](https://developer.valvesoftware.com/wiki/List_of_Source_engine_branches).
 
 [^latency]: These ping readings were taken from Deadlock's UI directly. I'm unsure whether they're rolling means or some other measure; I lean toward rolling means, since they seem quite stable moment to moment and don't change much over the match.
 
-Then, I had the two observers join a bot match and hover over me playing Mina. With a screen capture going, I used Rake and measured the frames between the two streams as I received them in Raleigh. I selected Rake because it's an instantaneously cast ability, and it has an after-cast animation that draws a large AOE box that's very obvious frame-to-frame.
+I had the two observers join a bot match and hover over me playing Mina. With both observers streaming through the relay and my OBS rolling, I used Rake to compare the two streams as my OBS received them in Newark. I selected Rake because it's an instantaneously cast ability, and it has an after-cast animation that draws a large AOE box that's very obvious frame-to-frame.
 
-![Two observer views side by side of Mina on a rooftop; it opens on the left well before it does on the right, showing the streams out of sync.](@/assets/1d/1d622b2f60073c1ab808c4a09390e4a4f97ae48dbf233ab2cd2a5a1651dbf1cd.webm)
+I performed three tests:
+
+1. Stock OBS receiver
+2. ChronoTV receiver, with `Receiving bypass` on
+3. ChronoTV receiver, with delay enabled
+
+I chose to make the second and third tests separate, to isolate the effect of dropping the Media Source's own buffering from the delay compensation.
+
+Without further ado, here is the recording from the first test. This test approximates what taking in multiple streams looks like in production today. (The clock at the bottom is mine. It reads behind the others because of the slide.)
+
+![Two observer views side by side of Mina on a rooftop; each Rake shows on the right almost two seconds before it does on the left, showing the streams out of sync.](@/assets/1d/1d622b2f60073c1ab808c4a09390e4a4f97ae48dbf233ab2cd2a5a1651dbf1cd.webm)
+
+The desync is clearly visible. Paradoxically, the feed from London appears to be almost two seconds ahead of the feed from Newark. This is due to the broken-buffer desync I mentioned before: the stream from London broke more often, since that route was lossy.
+
+Next, let's look at the difference in latency with `Receiving bypass` turned on in the `ChronoTV Receiver`, which shows each stream as a Media Source would, minus its buffering and without the compensation delay:
 
 {/* Receiver on but synchronization off */}
 
 ![Two spectator views side by side, left from Newark and right from London, each framed the same as the other sample. The clock overlay is present, and, while hosts are closer than the previous sample, they are still out-of-sync.](@/assets/2c/2c8bd464a6ac9d2e5d32534fc8ff863dea64870889d391ba530e96f33eb039f8.webm)
 
+By the clocks baked into the screen, the Newark stream is now 80ms ahead of the London one.
+
+Looking at my clock (baked below), which the slide holds 10 seconds back, there's about 1,141ms between the Newark stream being drawn and my OBS compositing it. So, to line up with the slide, the receiver has to hold that stream for another 8.86s.
+
+Now, let's finally turn on our compensatory delay!
+
 {/* Receiver on synchronization on */}
 
 ![Two spectator views side by side, left from Newark and right from London, each showing Mina on a rooftop with a near-identical clock overlay at the bottom.](@/assets/a8/a839c59c9fdd3031acd2b7888ea26195d6e6b7a0231bff4bde899c3d8fd0caba.webm)
+
+It worked wonderfully! At any given moment, the clocks burned in by the Newark and London observers are 1-8ms apart. That's less than half a frame, so it's nearly impossible to perceive at full rate. The receiver can't close that gap by itself, since it picks whole frames. One possible explanation for it is that London's OBS was running at 60FPS rather than 59.94, which would make its frames drift against Newark's and mine.
+
+The difference between the timebase the incoming streams are adjusted to and my time as stamped into the stream is about one frame (16-17ms on the Newark stream). I don't have an exact explanation for this, but I suspect it's due to the order in which OBS processes the callback that updates the `ChronoTV Clock` source and adjusts the delay for the incoming streams.
+
+Within a frame is absolutely satisfactory, so let's move on to our second problem: annotating the clips in the vMix replay engine.
 
 ## Problem #2: Replay Clip Annotation
 
