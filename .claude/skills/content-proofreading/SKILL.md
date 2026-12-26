@@ -48,8 +48,20 @@ If nothing is left in scope, say so, mention `all`, and stop.
 Work out who the page is for from its introduction. Pitch the pass a level above the smallest nitpick, at what a reader
 would notice, stumble on or be misled by: his deadlines are short.
 
-- **Flow:** the order of ideas, what's used before it's introduced, what's said twice, and whether each section leads
-  to the next.
+- **Flow:** the order of ideas, what's used before it's introduced, what's said twice, whether each section leads to the
+  next, and whether each qualifier in a sentence sits by what it qualifies. For example, from `dl30rock`:
+
+  > **A:** The observers in a custom game see the match live, while the SteamTV replay is perpetually 30 seconds behind
+  > it, for purposes of anti-streamsniping as of publishing time.
+  >
+  > **B:** The observers in a custom game see the match live, but the SteamTV replay includes a delay for purposes of
+  > anti-streamsniping, which is 30 seconds as of publishing time.
+
+  A tacks the purpose and the date onto the end, so `as of publishing time` seems to date the purpose rather than the
+  30 seconds. B says that there's a delay and what it's for, and then gives its length, with the date beside it.
+
+  Consider the entire page, not only what's in scope, when judging where a concept is introduced and how it's referred
+  to afterward.
 - **Correctness:** grammar, American spelling and facts. Check a fact against its source rather than from memory: the
   documentation, the code of the project it describes (Parker's are in `D:\repositories`) or a measurement. Check that
   each link resolves and says what the text says it does. Give the source with the finding, since a correction that's
