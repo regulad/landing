@@ -83,6 +83,12 @@ body:has(#htmlSurrogate) {
     margin-right: auto !important;
 }
 
+/* A word too long for a line of its own, such as a bare URL, breaks rather than running past the column's edge, which
+   would make the page scroll sideways on a phone. Every element of the body inherits it. */
+#htmlSurrogate #bodySurrogate {
+    overflow-wrap: break-word;
+}
+
 /* Preformatted text, a code block's included, wraps rather than running past the column's edge, as IE9's didn't
    (classic.css), and breaks inside a word that can't fit on a line of its own. Each line a wrap starts is indented half
    a character, so it shows as the rest of the line before it: text-indent's each-line indents the lines after each of

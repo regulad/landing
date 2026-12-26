@@ -711,6 +711,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   past its edge as IE9's would (`classicAddendum.css`, Parker, 2026-12-06). Each line a wrap starts is indented by half
   a character, so that it shows as one. It's `text-indent`'s `hanging` and `each-line`, which Chrome took last, in
   146; a browser without them wraps without the indent.
+- Anywhere else on the play side, a word too long for a line of its own, such as a bare URL in a footnote, breaks too,
+  by `overflow-wrap: break-word` on the body, which its elements inherit (`classicAddendum.css`). Without it, such a
+  URL made a blog entry scroll sideways on a phone.
 - A ```` ```mermaid ```` block is drawn as a picture, at build, by `src/lib/rehypeMermaid.ts`, whose header gives the
   details. Mermaid draws the diagram as SVG in Node.js, and the block becomes a paragraph of nothing but its image, a
   data URL with its size. `mdx-components.tsx` draws it in a photo grid of its own, at its own size, and like prose,
