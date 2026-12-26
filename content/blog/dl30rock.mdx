@@ -641,6 +641,10 @@ I iterated on the sync frontend for a couple of days, finally getting it to a po
 
 The test above was effectively a synthetic test since the latency was introduced in software, but it still demonstrated that the synchronization logic was working and vMix wasn't further desyncing the streams in its pipeline.
 
+For use in the later `30rock`, I had `srtrelay-sync-frontend` register an inter-process communication (IPC) handle[^windows-named-pipe] that `30rock` could read to determine the time depicted in the clips and the currently set clock slide.
+
+[^windows-named-pipe]: There are limitless ways to pass a value this compact between processes, but, I chose a [Windows Named Pipe](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipes).
+
 Next was syncing streams in OBS.
 
 #### OBS
@@ -732,17 +736,17 @@ Since so much of what is needed to get clip annotation working was common with t
 
 Earlier, when making `srtrelay-sync-frontend`, the testing scripts used the vMix Web Controller API to operate vMix autonomously. `30rock`, the daemon responsible for annotating the replay clips, does the same thing. vMix's Web Controller API exposes surface to manipulate the tags on replay clips.
 
-To get match data, the daemon starts by asking the [Deadlock API](https://deadlock-api.com) for the address of the match's SteamTV replay. It doesn't parse the replay itself: the API does that on its servers. `30rock` sends it SQL queries, and as the match plays, the API streams back the rows they select: each player's running totals of kills, assists and hero damage, the objectives as they fall, and the state of the game clock.
+To get match data, the daemon starts by asking the [Deadlock API](https://deadlock-api.com) for the address of the match's SteamTV replay. It doesn't parse the replay itself. Instead, it hands that address back to the API with a few SQL queries, and as the match plays, the API streams back the rows they select: each player's running totals of kills, assists and hero damage, the objectives as they fall, and the state of the game clock.
 
-The trickier part is knowing which moment of the match a clip shows. All vMix knows about a replay event is when its in and out points were recorded, as times of day on the replay operator's computer. For each of the two, `30rock` works backward:
+The tricky part is knowing which moment of the match a clip shows. For each replay event, vMix only knows what time it was on the replay operator's computer at the in point and at the out point. `30rock` works backward from each of those times:
 
-1. It subtracts 150 ms, a fixed figure I took for how long vMix takes to record a frame it's been handed.
-2. It adds the clock slide (a negative number), which `srtrelay-sync-frontend` reports over a named pipe. Since the frontend holds every frame until that long after it was stamped, this gives the moment an observer's computer drew it.
-3. It adds 30 seconds. The observers in a custom game see the match live, while the SteamTV replay is perpetually 30 seconds behind it, for purposes of anti-streamsniping as of publishing time. In testing, the delay came out to between 29.6 and 30.1 seconds.
-4. It finds the _tick_ (a single step of the game server's simulation, which the replay numbers everything by) that Valve's relay had at that moment. To do that, it asks the relay every few seconds for the newest tick it has and how long ago that arrived. That's the only thing it asks of the relay directly.
+1. It subtracts 150 ms, which I assume is how long vMix takes to record a frame after getting it.
+2. It adds the clock slide, which `srtrelay-sync-frontend` reports over that handle. The slide is how far behind real time the frontend runs, so this gives the moment an observer's computer drew the frame.
+3. It adds 30 seconds. The observers in a custom game see the match live, but the SteamTV replay includes a delay for purposes of anti-streamsniping, which is 30 seconds as of publishing time. In testing, the delay came out to between 29.6 and 30.1 seconds.
+4. It finds which _tick_ Valve's relay had at that moment; a tick is one step of the game server's simulation, and the replay numbers everything by them. To find it, `30rock` asks the relay every few seconds for the newest tick it has and how long ago that arrived. That's the only thing it asks of the relay directly.
 5. It turns the tick into a time on the game clock, using the game rules recorded in the replay: the clock's last reading, the tick it was taken on, and whether the game is paused.
 
-That leaves `30rock` with the ticks at both ends of the clip, so it can total up what happened between them, pick who the clip is about, and write the [label](#annotating-replays), game clock and all, onto the event. Step 3 is also why this only works with a custom game, since other ways of spectating a match don't show it live.
+That leaves `30rock` with the ticks at both ends of the clip, so it can total up what happened between them, pick who the clip is about, and write the [label](#annotating-replays), game clock and all, onto the event. Step 3 counts on the observers seeing the match live, so this only works with a custom game.
 
 After weaving my way through some horribly annoying bugs in the vMix API (like the first clip taken each session being intangible), I had a working prototype ready, and I once again "rallied the troops" and set up an end-to-end test.
 
@@ -782,7 +786,7 @@ Run the installer, and it'll set everything up as needed to inject accurate time
 
 ![`class:sizeMedium` ChronoTV for OBS installer's Done step, saying OBS loads the plugin on its next start and then stamps every streamed frame with the computer's time, with an "Open OBS Studio" checkbox.](@/assets/8a/8a8fe3de4fc195c25b0e6cc710c9efea85ab9e50c8693b5b336f24a0815220e3.png)
 
-And, that's it! You don't need to do anything more to have your streams be timestamped and on the frame grid. You can retain the existing stream profile you had previously set up, so long as it uses an AVC/H.264 or HEVC/H.265 encoder, at the same frame rate as the Technical Director's OBS.
+And, that's it! You don't need to do anything more to have your streams be timestamped and on the frame grid. You can retain the existing stream profile you had previously set up, so long as it uses an AVC/H.264 or HEVC/H.265 encoder and runs at the same frame rate as the Technical Director's OBS.
 
 Give Windows a chance to synchronize your clock before you go live. Until it has, OBS's status bar reads `PENDING`, which normally clears within a couple of minutes. If Windows can't look up the timeserver at first, though, **it waits 15 minutes to try again**. Should your clock still not be kept accurate a few minutes after OBS starts, the plugin will warn you.
 
@@ -921,7 +925,7 @@ Then, replay as you normally would. A new event's first angle reads `PENDING` un
 - `A_<name>`: the principal player, on Amber (`A_`) or Sapphire (`S_`).
 - `12:31-12:45`: where the event falls on the game clock.
 
-The principal player is whoever did the most hero damage among those with a kill or assist, on the team that took more objectives or, on a tie, got more kills.
+The principal player comes from the team that took more objectives or, on a tie, got more kills. Of that team's players with a kill or assist, it's whoever did the most hero damage.
 
 ![vMix's Replay, with a list of events that 30rock annotated with kills, assists and objectives, a player, and the game clock.](@/assets/17/1704445fd0c4e80be7080b9c9afe7df107a0977d896f1fdf2392c69fc228cc96.jpg)
 
