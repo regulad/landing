@@ -1112,9 +1112,14 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 
 - `content/privacy.mdx` is the site's privacy policy, at `/play/privacy`, on the play side (Parker), which Claude drafted
   at Parker's direction, as tersely as it could be (2026-12-14), an exception to "Prose and the `drafting` branch." It
-  says what Google Analytics and Sentry get, and what the site keeps in the browser: Google Analytics' cookies,
-  Sentry's IDs for the visit in `sessionStorage` (`@sentry/replay`'s `sentryReplaySession`, and the browser SDK's
-  previous trace), and the pages a visitor has viewed in `localStorage` (`src/lib/visitedLinks.ts`).
+  says what Google Analytics, Sentry, and YouTube get, and what the site keeps in the browser: Google Analytics'
+  cookies, Sentry's IDs for the visit in `sessionStorage` (`@sentry/replay`'s `sentryReplaySession`, and the browser
+  SDK's previous trace), and the pages a visitor has viewed in `localStorage` (`src/lib/visitedLinks.ts`).
+- What it says of YouTube rests on `ContentYTNC`'s embed (Content). In headless Chrome 159, signed in to nothing, an
+  embed requested nothing before it was scrolled near, then Google's hosts alone, with the site's origin for its
+  referrer. It set no cookies, before or after playing, and kept `localStorage` and IndexedDB entries on its own origin.
+  YouTube's help page on the mode (`answer/171780`) promises no personalization and says nothing of cookies or storage,
+  so the policy claims nothing about cookies.
 - Every page's footer, on both sides, links to it, as `Privacy` after a semicolon in the copyright line (`footerLines`
   in `src/constants.ts`, Parker). The work side's footer draws its links as plain `<a>` elements, so it loads
   `/play/privacy` as a document, without the clapboard. `/privacy` redirects to it permanently (`next.config.ts`).
