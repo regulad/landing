@@ -1,5 +1,6 @@
 addons
 AnalogExif
+anti-streamsniping
 anycast
 anycasted
 AppImage
@@ -75,6 +76,7 @@ snapdom
 srcset
 sRGB
 srtrelay-sync-frontend
+SteamTV
 strikethrough
 subgraph
 Suchow

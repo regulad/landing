@@ -602,7 +602,7 @@ flowchart TD
     class tdIngestC tdIngests
 ```
 
-My first thought was that the synchronization logic could be consolidated into the `srtrelay`, which would mean that no vMix code would be needed, and that OBS wouldn't need any extra code either. [I made a prototype of the relay-based synchronization], but, it sucked. There were a few reasons why I had to abandon it.
+My first thought was that the synchronization logic could be consolidated into the `srtrelay`, which would mean that no vMix code would be needed, and that OBS wouldn't need any extra code either. [I made a prototype of the relay-based synchronization](https://github.com/regulad/srtrelay/tree/feat/sync), but, it sucked. There were a few reasons why I had to abandon it.
 
 [comment]: <> "LTeX: rules-=PUNCTUATION_PARAGRAPH_END"
 
@@ -657,7 +657,7 @@ In a production, the TD's clock slide might be 6 seconds. If one incoming stream
 
 To use in testing, I also had a `ChronoTV Clock` source made that bakes the time `ChronoTV` perceives as current into the stream itself.
 
-### An end-to-end test
+### End-to-end test of stream sync
 
 With both sides of the pipeline outfitted, I moved to set up a proper end-to-end test to validate the stream synchronization.
 
@@ -728,7 +728,29 @@ Within a frame is absolutely satisfactory, so let's move on to our second proble
 
 ## Problem #2: Replay Clip Annotation
 
+Since so much of what is needed to get clip annotation working was common with the sync work, this part of my saga for this hackathon was rather short.
+
+Earlier, when making `srtrelay-sync-frontend`, the testing scripts used the vMix Web Controller API to operate vMix autonomously. `30rock`, the daemon responsible for annotating the replay clips, does the same thing. vMix's Web Controller API exposes surface to manipulate the tags on replay clips.
+
+To get match data, the daemon starts by asking the [Deadlock API](https://deadlock-api.com) for the address of the match's SteamTV replay. It doesn't parse the replay itself: the API does that on its servers. `30rock` sends it SQL queries, and as the match plays, the API streams back the rows they select: each player's running totals of kills, assists and hero damage, the objectives as they fall, and the state of the game clock.
+
+The trickier part is knowing which moment of the match a clip shows. All vMix knows about a replay event is when its in and out points were recorded, as times of day on the replay operator's computer. For each of the two, `30rock` works backward:
+
+1. It subtracts 150 ms, a fixed figure I took for how long vMix takes to record a frame it's been handed.
+2. It adds the clock slide (a negative number), which `srtrelay-sync-frontend` reports over a named pipe. Since the frontend holds every frame until that long after it was stamped, this gives the moment an observer's computer drew it.
+3. It adds 30 seconds. The observers in a custom game see the match live, while the SteamTV replay is perpetually 30 seconds behind it, for purposes of anti-streamsniping as of publishing time. In testing, the delay came out to between 29.6 and 30.1 seconds.
+4. It finds the _tick_ (a single step of the game server's simulation, which the replay numbers everything by) that Valve's relay had at that moment. To do that, it asks the relay every few seconds for the newest tick it has and how long ago that arrived. That's the only thing it asks of the relay directly.
+5. It turns the tick into a time on the game clock, using the game rules recorded in the replay: the clock's last reading, the tick it was taken on, and whether the game is paused.
+
+That leaves `30rock` with the ticks at both ends of the clip, so it can total up what happened between them, pick who the clip is about, and write the [label](#annotating-replays), game clock and all, onto the event. Step 3 is also why this only works with a custom game, since other ways of spectating a match don't show it live.
+
+After weaving my way through some horribly annoying bugs in the vMix API (like the first clip taken each session being intangible), I had a working prototype ready, and I once again "rallied the troops" and set up an end-to-end test.
+
+### End-to-end test of clip annotation
+
 TODO
+
+<ContentYTNC videoId="SUK60jpN4UA" />
 
 ## Installing
 
@@ -917,6 +939,7 @@ Should I get asked to return to Night Shift, or if I simply want to work on some
 - Native re-streaming inside of OBS or a daemon with VA-API
 - Listings for ChronoTV on the OBS plugin registries, and for my other applications in their respective app stores
 - Fuller instant replay functionality inside OBS
+- Using what the observer was actually looking at to annotate the clips as opposed to a heuristic measurement only
 
 I've also been applying a lot of the tooling I made to my personal productions, like one session of *Archipelago* my friends and I recently began.
 
@@ -928,6 +951,12 @@ I've also been applying a lot of the tooling I made to my personal productions, 
 
 Creating the broadcast layout was almost as fun as actually playing the game: if you organize similar events in your group, I would highly recommend!
 
-With that said, that's all from me. Merry (belated) Christmas, and happy new year!
+I'd also like to extend a special thanks to my following friends who volunteered to help me test my projects.
+
+- `McBubba64` (Newark operator & `30rock` observer)
+- `aEri` (London operator)
+- `Jon Arbuckle` (Drifter in `30rock` test match)
+
+That's all from me. Merry (belated) Christmas, and happy new year!
 
 \- Parker Wahle
