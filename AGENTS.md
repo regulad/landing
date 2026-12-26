@@ -1544,6 +1544,8 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   of one, or the text the code draws, such as `src/constants.ts`'s. An agent may make an edit to prose that Parker
   spells out, such as a word he names, and may add LTeX+'s magic comments. A photo's alt text, which
   `scripts/altText.ts` writes (The photo-paste extension), is the one exception.
+- An agent proofreads a page by the `content-proofreading` skill (`.claude/skills/content-proofreading/`), which covers
+  what isn't committed, or the whole file when asked, reports numbered findings, and applies only those Parker picks.
 - Parker writes prose on the `drafting` branch, which the main checkout has checked out while he does (Parker,
   2026-12-07). A commit an agent makes on `drafting` that isn't prose, a tooling commit, such as a change to the code,
   the configuration or this file, is cherry-picked onto `master` too, so that `master` has it without the draft. The
