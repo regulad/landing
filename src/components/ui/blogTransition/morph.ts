@@ -20,7 +20,7 @@
 export const BLOG_MORPH_TYPE = "blog-morph";
 
 /** The parts that are text, whose snapshots are drawn at their own size and scaled by their font sizes. */
-export const TEXT_PARTS = ["title", "tags", "pill", "written", "updated"] as const;
+export const TEXT_PARTS = ["title", "tags", "pill", "published", "updated"] as const;
 
 /**
  * The parts of a page's details: its text, and its picture, a thumbnail on /play/blog and the title background on its

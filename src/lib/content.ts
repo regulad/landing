@@ -38,7 +38,15 @@ export interface ContentMetadata {
     order?: number;
     /** What the page is about, each one of `tags` (src/constants.ts), drawn under its title. */
     tags?: Tag[];
-    /** The day the page was written (parseDay), which it draws under its title; left out, or null, if it's not given. */
+    /**
+     * The day the page was published (parseDay), which it draws under its title. A blog entry (isBlogEntry) has to give
+     * it; another page may leave it out, or give null.
+     */
+    "publish-date"?: string | null;
+    /**
+     * The day it was written, before its `publish-date`, which its date is then drawn as a range from (ContentDays);
+     * left out, or null, if it's not given.
+     */
     "written-date"?: string | null;
     /** The day it was last updated (parseDay), drawn under that; left out, or null, if it hasn't been. */
     "updated-date"?: string | null;
@@ -109,6 +117,10 @@ const FIELDS = {
         expected: "a list of tags from `tags` in src/constants.ts",
         valid: (value) => value === undefined || (Array.isArray(value) && value.every((tag) => tags.includes(tag))),
     },
+    "publish-date": {
+        expected: "a date, such as 2026-12-06, or null",
+        valid: (value) => value == null || parseDay(value) !== undefined,
+    },
     "written-date": {
         expected: "a date, such as 2026-12-06, or null",
         valid: (value) => value == null || parseDay(value) !== undefined,
@@ -138,7 +150,16 @@ function checkMetadata(path: readonly string[], metadata: unknown): ContentMetad
             ? `${file} needs a \`${key}\` in its frontmatter: ${expected}`
             : `${file}'s \`${key}\`, ${JSON.stringify(value)}, isn't ${expected}`);
     }
-    return fields as unknown as ContentMetadata;
+    const checked = fields as unknown as ContentMetadata;
+    const { "publish-date": published, "written-date": written } = checked;
+    if (published == null) {
+        if (isBlogEntry(checked)) throw new Error(`${file} is a blog entry, so it needs a \`publish-date\` in its frontmatter`);
+        if (written != null) throw new Error(`${file} has a \`written-date\`, so it needs a \`publish-date\` after it`);
+    } else if (written != null && written >= published) {
+        // Days written as parseDay takes them sort as text.
+        throw new Error(`${file}'s \`written-date\`, ${written}, isn't before its \`publish-date\`, ${published}`);
+    }
+    return checked;
 }
 
 interface ContentFile {
@@ -258,17 +279,15 @@ export function isBlogEntry(metadata: ContentMetadata): boolean {
     return metadata.tags?.includes("blog") ?? false;
 }
 
-/**
- * The blog's entries (isBlogEntry), each with its address and its metadata: newest first by `written-date`, then by
- * title, and those without one after them, by title.
- */
-export async function blogEntries(): Promise<({ href: string } & ContentMetadata)[]> {
+/** A blog entry's address and metadata, whose `publish-date` checkMetadata has made it give. */
+export type BlogEntry = ContentMetadata & { href: string; "publish-date": string };
+
+/** The blog's entries (isBlogEntry), newest first by `publish-date`, then by title. */
+export async function blogEntries(): Promise<BlogEntry[]> {
     const pages = await Promise.all(
         (await contentPaths()).map(async (path) => ({ href: contentHref(path), ...(await loadContent(path)).metadata })),
     );
-    const entries = pages.filter(isBlogEntry);
-    // A page without a day is at -Infinity, after the rest, and -Infinity - -Infinity is NaN, which falls through to
-    // the titles.
-    const written = (entry: ContentMetadata) => parseDay(entry["written-date"])?.getTime() ?? -Infinity;
-    return entries.sort((a, b) => written(b) - written(a) || a.title.localeCompare(b.title));
+    const entries = pages.filter(isBlogEntry) as BlogEntry[];
+    // Days written as parseDay takes them sort as text.
+    return entries.sort((a, b) => b["publish-date"].localeCompare(a["publish-date"]) || a.title.localeCompare(b.title));
 }

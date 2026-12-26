@@ -37,8 +37,8 @@ import styles from "./blogList.module.css";
 export interface BlogItem {
     href: string;
     title: string;
-    /** The day it was written, in milliseconds since the epoch, or null if it gives none. */
-    written: number | null;
+    /** The day it was published, its `publish-date`, such as `2026-12-06`, which sorts as text. */
+    published: string;
     tags: readonly string[];
     entry: ReactNode;
 }
@@ -82,13 +82,10 @@ const COLLATOR = new Intl.Collator("en-US");
 
 const byTitle = (a: BlogItem, b: BlogItem) => COLLATOR.compare(a.title, b.title);
 
-/**
- * Each sort's order. An entry without a day goes after those with one either way, and -Infinity - -Infinity, or
- * Infinity - Infinity, is NaN, which falls through to the titles.
- */
+/** Each sort's order. */
 const COMPARE: Record<Sort, (a: BlogItem, b: BlogItem) => number> = {
-    newest: (a, b) => (b.written ?? -Infinity) - (a.written ?? -Infinity) || byTitle(a, b),
-    oldest: (a, b) => (a.written ?? Infinity) - (b.written ?? Infinity) || byTitle(a, b),
+    newest: (a, b) => b.published.localeCompare(a.published) || byTitle(a, b),
+    oldest: (a, b) => a.published.localeCompare(b.published) || byTitle(a, b),
     title: (a, b) => byTitle(a, b) || COMPARE.newest(a, b),
 };
 

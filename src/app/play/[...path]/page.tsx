@@ -33,7 +33,7 @@ async function contentPath(params: Props["params"]): Promise<string[]> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const path = await contentPath(params);
     const {
-        title, description, author = authorName, tags, "written-date": written, "updated-date": updated, opengraphThumbnail,
+        title, description, author = authorName, tags, "publish-date": published, "updated-date": updated, opengraphThumbnail,
     } = (await loadContent(path)).metadata;
     const url = contentHref(path);
     return {
@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
             url: new URL(url, siteOrigin),
             siteName: webzoneName,
             locale: "en_US",
-            publishedTime: written ?? undefined,
+            publishedTime: published ?? undefined,
             modifiedTime: updated ?? undefined,
             authors: author,
             tags,
@@ -59,7 +59,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * The page: its metadata block (MetadataBlock), its title as its first heading, so the file doesn't open
- * with one, and under it its tags and the days it was written and updated, over its title background if
+ * with one, and under it its tags and the days it was published and updated, over its title background if
  * it has one; then a rule across the column, and the file's body (Parker, 2026-12-08). A blog entry sends Google
  * Analytics an event once it's been read (BlogReadEvent), which draws nothing, where Google Analytics is loaded: on
  * Vercel's production deployments alone (src/app/layout.tsx).

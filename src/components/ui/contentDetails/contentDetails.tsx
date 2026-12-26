@@ -8,8 +8,8 @@ import styles from "./contentDetails.module.css";
 // What a content page draws under its title, in its metadata block (src/components/ui/metadataBlock/), and /play/blog under
 // each entry's (BlogBrowser): its tags, between middle dots that no line starts or ends with
 // (contentDetails.module.css), but for `deadlock`, a pill before them, and the days it was
-// written and updated, if it gives them, as Parker's old blog (regulad.github.io/old-blog) drew a
-// post's date under its title, in an <h6>. The update is a size smaller than the writing, which
+// published and updated, if it gives them, as Parker's old blog (regulad.github.io/old-blog) drew a
+// post's date under its title, in an <h6>. The update is a size smaller than the publication, which
 // takes an <h5> so that it can be (Parker, 2026-12-06).
 
 /**
@@ -18,9 +18,23 @@ import styles from "./contentDetails.module.css";
  */
 const DAY_FORMAT = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" });
 
+/** The days from a page's `written-date` to its `publish-date`, without weekdays (Parker). */
+const RANGE_FORMAT = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+
 /** A day in a page's frontmatter, already checked (parseDay, src/lib/content.ts). */
 function Day({ date }: Readonly<{ date: string }>) {
     return <time dateTime={date}>{DAY_FORMAT.format(parseDay(date))}</time>;
+}
+
+/**
+ * The days from `written` to `date`, a later one, both already checked, as `December 11-22, 2026`,
+ * `November 11-December 12, 2026`, or `November 11, 2026-January 12, 2027`, with what they share given once
+ * (Parker). Intl sets them apart with a spaced en dash, in whose place Parker wants a hyphen. The
+ * machine-readable day is the publication's, `date`.
+ */
+function DayRange({ written, date }: Readonly<{ written: string, date: string }>) {
+    const range = RANGE_FORMAT.formatRange(new Date(written), new Date(date));
+    return <time dateTime={date}>{range.replace(/\s*\u2013\s*/, "-")}</time>;
 }
 
 /** The tag drawn as a pill, as deadlock.wiki draws a hero's tags, and first (Parker, 2026-12-08). */
@@ -62,13 +76,18 @@ export function ContentTags({ metadata }: Readonly<{ metadata: ContentMetadata }
     );
 }
 
-/** The days a page was written and updated, each if it gives it. */
+/** The days a page was published, or written and published, and updated, each if it gives it. */
 export function ContentDays({ metadata }: Readonly<{ metadata: ContentMetadata }>) {
+    const published = metadata["publish-date"];
     const written = metadata["written-date"];
     const updated = metadata["updated-date"];
     return (
         <>
-            {written != null && <h5 {...morphPart("written")}>Written: <Day date={written} /></h5>}
+            {published != null && (
+                <h5 {...morphPart("published")}>
+                    {written != null ? <DayRange written={written} date={published} /> : <Day date={published} />}
+                </h5>
+            )}
             {updated != null && <h6 {...morphPart("updated")}>Updated: <Day date={updated} /></h6>}
         </>
     );

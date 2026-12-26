@@ -392,12 +392,18 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   tilts, 2 degrees at most, for half a second and snaps to the next, without end, but for a visitor who prefers
   reduced motion (Parker, 2026-12-08). A span
   around it, which is the flex item in its place, leaves room for its corners as it tilts, as much as the game's
-  widest stepped groove, 3 degrees, would take (Parker, 2026-12-08). Under them go the days it was written and updated,
-  `written-date` and `updated-date`, written as `2026-12-06`: `Written:` in an `<h5>`, and `Updated:` in an `<h6>`.
-  Both are optional, and a page without one, its key left out or null, doesn't draw its line (Parker, 2026-12-06).
+  widest stepped groove, 3 degrees, would take (Parker, 2026-12-08). Under them go the days it was published and
+  updated, `publish-date` and `updated-date`, written as `2026-12-06`: the publication in an `<h5>`, with no label,
+  and `Updated:` in an `<h6>` (Parker). A blog entry has to give a `publish-date`; another page may leave it out or
+  give null, and then has no line for it. `updated-date` is optional (Parker, 2026-12-06).
   Parker's old blog (regulad.github.io/old-blog) drew a post's title so, and its date in an `<h6>` under it; the
-  update is a heading smaller than the writing, which takes an `<h5>` so that it can be. Days are drawn in full
+  update is a heading smaller than the publication, which takes an `<h5>` so that it can be. Days are drawn in full
   American style, `Monday, December 7, 2026` (Parker, 2026-12-07).
+- A page's `written-date`, the day it was written, is optional too, and needs a `publish-date` after it, or the build
+  fails (Parker). With one, the publication's line is a range from it to the `publish-date`, without weekdays, which
+  gives once what the two share: `December 11-22, 2026`, `November 11-December 12, 2026`, or
+  `November 11, 2026-January 12, 2027` (Parker). `Intl.DateTimeFormat`'s `formatRange` draws it, with a hyphen in place
+  of its spaced en dash. Its `<time>` gives the publication's day.
 - The title, tags, and days are the page's metadata block (`MetadataBlock`, `src/components/ui/metadataBlock/`), and a
   rule across the column goes under it, before the file's body (Parker, 2026-12-08). The title and the tags are no
   wider than 70 `ch` of the body text, 560 px (`MEASURE`), at the block's left (Parker, 2026-12-08): they're in a box
@@ -425,18 +431,18 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
 <!-- LTeX: rules-=THE_SUPERLATIVE -->
 - `/play/blog` (`src/app/play/blog/page.tsx`) is the blog: its name, `blogName` in `src/constants.ts`, over `BlogBrowser`
   (`src/components/ui/blogBrowser/`), which lists the blog's entries (`blogEntries` in `src/lib/content.ts`), newest
-  first by `written-date`, and those without one after them (Parker, 2026-12-07). An entry is a page tagged `blog`,
+  first by `publish-date`, which each has to give (Parker). An entry is a page tagged `blog`,
   wherever its file is in `content/` (Parker, 2026-12-07). It finds them through `contentPaths`, so a placeholder
   isn't among them in production. Its link in the play side's navigation follows Connect's.
 - `/rss.xml` (`src/app/rss.xml/route.ts`) is the blog's feed, RSS 2.0, of the entries `/play/blog` lists, in its order, by
   `feed` (`jpmonette/feed`; Parker, 2026-12-08). An item is an entry's title, its address at `siteOrigin`, as
-  `og:url` gives it, its `written-date` as its `pubDate`, its tags as categories, its `description`, the
+  `og:url` gives it, its `publish-date` as its `pubDate`, its tags as categories, its `description`, the
   frontmatter's alone, as on `/play/blog`, and its `opengraphThumbnail`, if it has one, as an image `enclosure`, at
   `siteOrigin` too, which feed readers show as the item's picture, and nothing for an entry without one, rather than
   a still of its page (Parker, 2026-12-08). Never the entry's text (Parker, 2026-12-08). A `pubDate` is at noon UTC, which is the day the frontmatter names from UTC-11
   to UTC+11, where midnight UTC, `parseDay`'s, is the day before anywhere west of Greenwich. The channel is titled as
   `/play/blog`'s tab is (`tabTitle` in `src/constants.ts`), and described by `siteDescription`, as `/play/blog` is. Its
-  `lastBuildDate` is the latest day an entry was written or updated, so a build of the same content writes the same
+  `lastBuildDate` is the latest day an entry was published or updated, so a build of the same content writes the same
   file. It's prerendered (`dynamic = "force-static"`), as `application/rss+xml`, and every page's head links to it, by
   the root layout's `alternates`, so a feed reader given any of the site's addresses finds it. `feed`'s README and
   releases make no SemVer statement (checked 2026-12-08), so it's pinned exactly, at 6.0.0.
@@ -566,8 +572,8 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   <!-- LTeX: rules#=THE_SUPERLATIVE -->
 - A page's metadata is an article's (`generateMetadata` in `src/app/play/[...path]/page.tsx`), with as much of
   OpenGraph's data as the frontmatter fills (Parker, 2026-12-06): its `description`, which is optional, and without
-  which the page takes the site's (`siteDescription`); its tags as `keywords` and `article:tag`; its days as
-  `article:published_time` and `article:modified_time`; its `author`, which is Parker's name (`authorName`) unless
+  which the page takes the site's (`siteDescription`); its tags as `keywords` and `article:tag`; its
+  `publish-date` and `updated-date` as `article:published_time` and `article:modified_time`; its `author`, which is Parker's name (`authorName`) unless
   the frontmatter gives another, as `article:author`; its `opengraphThumbnail`, if it has one, as its image, in place
   of a still of the page (Parker, 2026-12-07); and `webzoneName` and `en_US` as its site name and locale. Next.js copies the title and description into `og:title` and `og:description`, and the
   OpenGraph data into the Twitter card's, so neither is given twice. Its `og:url` is its address at `siteOrigin`,
@@ -963,7 +969,7 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   address at `siteOrigin` on every deployment, as `og:url` gives it: the clapboard's pairs (`src/lib/pairs.ts`, which
   `vtwrapper.tsx` reads too), `/play/blog`, and every content page (`contentPaths`). A new page outside them adds itself there. The
   404, the redirects, the images' routes and the blog's feed aren't pages, and aren't listed.
-- A content page's `lastmod` is its `updated-date`, or else its `written-date`. The paired pages and `/play/blog` give none: Google uses
+- A content page's `lastmod` is its `updated-date`, or else its `publish-date`. The paired pages and `/play/blog` give none: Google uses
   a `lastmod` only if it's accurate, and its docs ask for one left out over one guessed. Google ignores `changefreq`
   and `priority`, so no page gives either ("Build and submit a sitemap," checked 2026-12-07).
 - `robots.txt` lets every crawler crawl everything, as having none did, and names the sitemap. Vercel sends a preview

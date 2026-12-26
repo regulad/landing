@@ -4,7 +4,7 @@ import { tags } from "@/constants";
 import { BlogThumbnail } from "@/components/ui/blogTransition/blogTransition";
 import { MORPH_SCOPE, morphPart } from "@/components/ui/blogTransition/morph";
 import { ContentDetails } from "@/components/ui/contentDetails/contentDetails";
-import { BLOG_PATH, blogEntries, parseDay } from "@/lib/content";
+import { BLOG_PATH, blogEntries } from "@/lib/content";
 import { CARD_COLOR_SCHEME, COLOR_SCHEMES } from "@/lib/og/colorScheme";
 import { pageImage, stillImage } from "@/lib/og/pageStill";
 import { BlogList, BlogListControls } from "./blogList";
@@ -72,7 +72,7 @@ export async function BlogBrowser({ heading }: Readonly<{ heading: ReactNode }>)
                     return {
                         href: entry.href,
                         title: entry.title,
-                        written: parseDay(entry["written-date"])?.getTime() ?? null,
+                        published: entry["publish-date"],
                         tags: entry.tags ?? [],
                         entry: (
                             // classic.css makes an <article> a block, so the row is inside it. An entry with a thumbnail of
