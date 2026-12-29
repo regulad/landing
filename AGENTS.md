@@ -1556,6 +1556,12 @@ the pages, by `src/lib/pairs.ts`, and the clapboard hides on any page without a 
   `src/instrumentation-client.ts` import them.
 - `src/instrumentation.ts` and `src/instrumentation-client.ts` stay in `src/`, next to `src/app/`: Next.js production
   builds don't pick up instrumentation from other folders.
+- The browser drops errors the site's own code didn't raise (`src/instrumentation-client.ts`, Parker), as scrapers
+  and extensions do, running code of their own, or a copy of the site's, in browsers that aren't quite browsers: one
+  thrown from anywhere but a script under `/_next/` (`allowUrls`, which goes by the innermost frame that names a
+  file), and one that nothing caught and that has no stack, which `allowUrls` lets through. Code with no file name,
+  `<anonymous>`, run from a callback the SDK wraps, such as a timer's, still gets through, since the wrapper's frame is
+  the only one that names a file.
 
 ## Prose and the `drafting` branch
 

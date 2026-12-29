@@ -18,6 +18,18 @@ Sentry.init({
   // Vercel, withSentryConfig writes a route for it into the build.
   tunnel: true,
 
+  // Only errors the site's own code raised are reported, not those of scrapers and extensions, which run code of
+  // their own, or the site's copied into a page, in browsers that aren't quite browsers. An error thrown from anywhere
+  // but the site's scripts is dropped (allowUrls, by the innermost frame that names a file), and so is one that nothing
+  // caught and that has no stack at all, which allowUrls lets through.
+  allowUrls: [/\/_next\//],
+  beforeSend(event) {
+    const values = event.exception?.values;
+    return values?.every((value) => value.mechanism?.handled === false && !value.stacktrace?.frames?.length)
+      ? null
+      : event;
+  },
+
   // A low-traffic site: every trace is kept
   tracesSampleRate: 1,
 
