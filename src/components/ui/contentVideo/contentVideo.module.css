@@ -1,0 +1,41 @@
+/* The bar over a video while it downloads (contentVideo.tsx), in the middle of the link around the video, which bounds it
+   (mdx-components.tsx): Windows Classic's progress bar, a sunken box that fills with blocks, in the play side's colors
+   (classic.css), as its other controls are drawn. It's styled whole, rather than left to each browser. */
+.bar {
+    appearance: none;
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 40%;
+    max-width: 20em;
+    height: 1.25em;
+    border-width: 2px;
+    border-style: solid;
+    border-color: var(--classic-border-inset);
+    padding: 1px;
+    background-color: var(--classic-field);
+    /* A click or a hover is the video's. */
+    pointer-events: none;
+    /* Not drawn for its first moments, so that a video the browser has cached doesn't flash it. */
+    animation: wait 0s 200ms backwards;
+}
+
+@keyframes wait {
+    from {
+        visibility: hidden;
+    }
+}
+
+/* Each engine's names for the track and its filled part, which can't share a selector list: a browser drops a whole
+   rule for one it doesn't know. */
+.bar::-webkit-progress-bar {
+    background: none;
+}
+
+.bar::-webkit-progress-value {
+    background: repeating-linear-gradient(to right, var(--classic-link) 0 9px, transparent 9px 11px);
+}
+
+.bar::-moz-progress-bar {
+    background: repeating-linear-gradient(to right, var(--classic-link) 0 9px, transparent 9px 11px);
+}

@@ -159,7 +159,9 @@ function ContentImage({ src, alt: written = "", title, photo, video, poster, dia
     }
     const href = diagram ?? (isStaticImport(src) ? src.src : src);
     // As wide as the column at most too, in a photo grid, where it's the flex item. A static import always has a link.
-    return href ? <a href={href} target="_blank" className="max-w-full" style={box}>{image}</a> : image;
+    // A video's bounds its loading bar (ContentVideo), so it's as tall as the video rather than as its row.
+    const linkClass = video === undefined ? "max-w-full" : "relative block max-w-full self-start";
+    return href ? <a href={href} target="_blank" className={linkClass} style={box}>{image}</a> : image;
 }
 
 /** Whether `children`, a paragraph's, are images and nothing else but the whitespace between them. */

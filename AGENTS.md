@@ -686,9 +686,27 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   (Parker, 2026-12-08). It's drawn as a photo is, across the column or at the size its alt text gives, but by
   `ContentVideo` (`src/components/ui/contentVideo/`), a `<video>` of the size its sidecar gives, since its import
   gives none. It plays muted, inline and in a loop, as a GIF does, with no controls, and a click opens it whole in a
-  new tab, as a photo's does. Its script plays it, since it carries no `autoplay` attribute, or holds it at its first frame
-  for a visitor who prefers reduced motion, and follows the preference as it changes. Without a script, it shows its first
-  frame (`preload="auto"`). Until a frame is decoded, it shows its poster, its first frame blurred (The photo store), as
+  new tab, as a photo's does.
+  - Its script downloads the entire file with `fetch`, at low priority, and plays it from memory through a `blob:` URL,
+    so that it never stalls partway (Parker): a video here is there to be compared frame by frame, and streamed, it
+    stalled where the connection was slower than its bitrate, about 5 Mbit/s for `dl30rock`'s clips. So it has no
+    `src`, and shows its poster, until the download is done, which on a slow connection is long: `dl30rock`'s three
+    clips are 65 MB. A download that fails leaves the poster rather than streaming, and the link still opens the file.
+  - A browser that can't play the blob is given the file's own URL, once it's downloaded, since WebKit has failed to
+    play media from a blob URL that plays from its own (WebKit bug 245428).
+  - Until the first frame, a bar over the video's middle shows how much of the file has arrived (Parker), counted as it
+    streams in, against the response's `Content-Length`, which Vercel sends for a video, uncompressed. A response without
+    one shows no bar. It's a `<progress>` drawn as Windows Classic's, a sunken box of blocks in the play side's colors
+    (`contentVideo.module.css`), positioned in the video's link, which is kept as tall as the video for it
+    (`self-start`, `mdx-components.tsx`). The bar waits 200 ms before it shows, so that a quick load doesn't flash it.
+    Without a script, and in the OpenGraph stills (`OMIT_ATTRIBUTE`), it isn't drawn.
+  - The script then plays it, since it carries no `autoplay` attribute, or holds it at its first frame for a visitor
+    who prefers reduced motion, and follows the preference as it changes.
+  - Without a script, a second `<video>`, in a `<noscript>`, with the file as its `src`, shows its first frame
+    (`preload="auto"`), and `noscript:hidden` hides the first. Takumi matches no `scripting` media query, so the
+    OpenGraph stills draw the first, by its poster.
+
+  Until a frame is decoded, it shows its poster, its first frame blurred (The photo store), as
   its CSS background, which the frame then covers (Parker, 2026-12-08). The `poster` attribute would show over the
   first frame until the video first plays, by the HTML Standard's show poster flag, which only playing or seeking
   clears. So it would stay, blurred, for a visitor who prefers reduced motion or has no script. Chrome 158 and Firefox
@@ -699,7 +717,9 @@ prose and not code. `src/lib/content.ts` finds and loads it, and its header comm
   `.next/static/media/`, as `next-image-loader` sends an image there (its `outputPath`), so the URL the server renders
   is the file's. `next start` served it as `video/webm`, with ranges and an immutable `Cache-Control`, and Chrome 158
   and Firefox 160.0.1 played three of `dl30rock`'s 60 fps clips on one page, dropping 3 frames and 1 by
-  `getVideoPlaybackQuality()` (2026-12-08).
+  `getVideoPlaybackQuality()` (2026-12-08). Playing from memory, Chrome 161 and Firefox 162, both headless, waited on
+  no data once a clip was attached. Playwright's WebKit 27.2 for Windows plays no WebM, and Safari's playback is
+  unverified, since Safari can't run on Parker's machine.
 - A YouTube video is `<ContentYTNC videoId="SUK60jpN4UA" />` in any MDX file, its ID alone (Parker).
   `mdx-components.tsx` provides the tag, so no file imports it. It's `src/components/ui/contentYTNC/`'s plain `<iframe>`
   of `youtube-nocookie.com`, YouTube's privacy-enhanced mode, across the column at 16:9, with `loading="lazy"`, as
