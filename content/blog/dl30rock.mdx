@@ -708,7 +708,11 @@ I chose to make the second and third tests separate, to isolate the effect of dr
 
 Without further ado, here is the recording from the first test. This test approximates what taking in multiple streams looks like in production today. (The clock at the bottom is mine. It reads behind the others because of the slide.)
 
+<figure>
 ![Two observer views side by side of Mina on a rooftop; each Rake shows on the right almost two seconds before it does on the left, showing the streams out of sync.](@/assets/1d/1d622b2f60073c1ab808c4a09390e4a4f97ae48dbf233ab2cd2a5a1651dbf1cd.webm)
+
+<figcaption>These videos are downloaded in full before playing to keep correct frame pacing. It might take a while to load!</figcaption>
+</figure>
 
 The desync is clearly visible. Paradoxically, the feed from London appears to be almost two seconds ahead of the feed from Newark. This is due to the broken-buffer desync I mentioned before: the stream from London broke more often, since that route was lossy.
 
