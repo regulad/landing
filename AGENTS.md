@@ -45,6 +45,10 @@ from `master`. [README.md](README.md) covers running it.
   The particle background hands the tile transition a ref to itself through `useTileBackdrop`, for example, rather than
   the transition finding tsParticles' engine on `globalThis`.
   <!-- LTeX: rules#=EN_UNPAIRED_QUOTES -->
+- A file a page reads as it renders, rather than imports, such as the logo's export and the photo store's sidecars,
+  goes in `outputFileTracingIncludes` (`next.config.ts`), for every route. The pages are prerendered, but Next.js
+  renders one on request for some requests, such as a scraper's form `POST`, and on Vercel, that render fails without
+  the file.
 
 ## Dark mode
 

@@ -42,12 +42,19 @@ const nextConfig: NextConfig = {
   // this adds to.
   serverExternalPackages: ["takumi-js", "@napi-rs/canvas"],
 
-  // A file the cards read at run time rather than import, which tracing doesn't find by itself:
-  // tsParticles' browser bundle, which src/lib/og/particles.ts runs in jsdom. For every route ("/*",
-  // as Next.js's docs give it), rather than the cards' and the stills' alone (/card/, /_github and
-  // /og/), and it's 166 KB.
+  // Files read at run time rather than imported, which tracing doesn't find by itself, for every route ("/*", as
+  // Next.js's docs give it):
+  // - tsParticles' browser bundle, which src/lib/og/particles.ts runs in jsdom. Only the cards and the stills need it
+  //   (/card/, /_github and /og/), but it's 166 KB.
+  // - regulad/brand's exports, which the logo and the icon read, and the photo store's sidecars, which content reads
+  //   (src/lib/photoStore.ts), as a page renders. The pages are prerendered, but Vercel renders one on request for some
+  //   requests, such as a scraper's POST, which fails without them.
   outputFileTracingIncludes: {
-    "/*": ["./node_modules/@tsparticles/slim/tsparticles.slim.bundle.min.js"],
+    "/*": [
+      "./node_modules/@tsparticles/slim/tsparticles.slim.bundle.min.js",
+      "./regulad/brand/data/**/*.svg",
+      "./src/assets/**/*.json5",
+    ],
   },
 
   // Placeholders, until the site has a gallery and a portfolio of its own: Parker's Instagram and GitHub, as in
