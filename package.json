@@ -37,7 +37,7 @@
     "framer-motion": "^15.0.2",
     "jsdom": "31.3.0",
     "json5": "^2.2.3",
-    "mermaid": "13.0.0-beta.5",
+    "mermaid": "13.0.0-beta.6",
     "negotiator": "1.1.0",
     "next": "16.5.1",
     "react": "19.3.1",
