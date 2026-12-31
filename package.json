@@ -20,7 +20,7 @@
     "@iconify-json/fa7-solid": "1.2.5",
     "@mdx-js/loader": "~3.1.1",
     "@mdx-js/react": "~3.1.1",
-    "@mermaid-js/plugin-icons": "13.0.0-beta.5",
+    "@mermaid-js/plugin-icons": "13.0.0-beta.6",
     "@napi-rs/canvas": "1.2.1",
     "@next/mdx": "16.5.1",
     "@next/third-parties": "^16.5.1",

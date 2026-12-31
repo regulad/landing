@@ -204,8 +204,8 @@ importers:
         specifier: ~3.1.1
         version: 3.1.1(@types/react@19.3.3)(react@19.3.1)
       '@mermaid-js/plugin-icons':
-        specifier: 13.0.0-beta.5
-        version: 13.0.0-beta.5(@mermaid-js/core@13.0.0-beta.5)
+        specifier: 13.0.0-beta.6
+        version: 13.0.0-beta.6(@mermaid-js/core@13.0.0-beta.6)
       '@napi-rs/canvas':
         specifier: 1.2.1
         version: 1.2.1
@@ -753,6 +753,10 @@ packages:
     resolution: {integrity: sha512-iJTzH//bGyOgzkZpS3ZL9nyXYCYc/k0+avKaMkf+ALy0ktBB0G32tzZJN2+wM6kZtyM9RGVLlIuJ+ZroWwhjlA==}
     engines: {node: '>=20'}
 
+  '@mermaid-js/core@13.0.0-beta.6':
+    resolution: {integrity: sha512-+8HaS9Di1JmsYAcIKqdbCY19Xf0ms0XHLJXf2dIxl6pQftTaml85SQ61Yi4RSCpfEynSJWPDrNn6kzGcxQ5LPA==}
+    engines: {node: '>=20'}
+
   '@mermaid-js/diagram-agentflow@13.0.0-beta.3':
     resolution: {integrity: sha512-ATMbPS4C+wGudcV9fZSJ1PKhXWJcYnQpy+qGfVZ79sb6iY8V7neSbiX7HtwGGz1i/F86gWY1u9AlKfX6IjoTDQ==}
     engines: {node: '>=20'}
@@ -984,11 +988,11 @@ packages:
       '@mermaid-js/core': 13.0.0-beta.5
       '@mermaid-js/shared': 13.0.0-beta.2
 
-  '@mermaid-js/plugin-icons@13.0.0-beta.5':
-    resolution: {integrity: sha512-8o9GPp59yKklR/FPDlF36VHe8qGQoCV+hMeaI7hxUGYE4q+ryWQB0H0rSbLYaR8eTsN8sHO90oRJizG+/i4G3Q==}
+  '@mermaid-js/plugin-icons@13.0.0-beta.6':
+    resolution: {integrity: sha512-5gw5VTF/ENUHvfuix9WQQNIKz9g96m3gJYZOQLrS1FHelBp/smQ06By9YMo/6dHPwafhnkrhVF6nPesbpUNZpg==}
     engines: {node: '>=20'}
     peerDependencies:
-      '@mermaid-js/core': 13.0.0-beta.5
+      '@mermaid-js/core': 13.0.0-beta.6
 
   '@mermaid-js/shared@13.0.0-beta.2':
     resolution: {integrity: sha512-um103BCfe2C4/KEjQrg/TxuPrMSR5n/9Spwei/FglXlcRdv7oOp6N/7kE4ff2kxqoTSbcEz/lGHqDBcBbExa/A==}
@@ -4699,6 +4703,8 @@ snapshots:
 
   '@mermaid-js/core@13.0.0-beta.5': {}
 
+  '@mermaid-js/core@13.0.0-beta.6': {}
+
   '@mermaid-js/diagram-agentflow@13.0.0-beta.3(@mermaid-js/core@13.0.0-beta.5)(@mermaid-js/shared@13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5))':
     dependencies:
       '@mermaid-js/core': 13.0.0-beta.5
@@ -4864,9 +4870,9 @@ snapshots:
       '@mermaid-js/core': 13.0.0-beta.5
       '@mermaid-js/shared': 13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5)
 
-  '@mermaid-js/plugin-icons@13.0.0-beta.5(@mermaid-js/core@13.0.0-beta.5)':
+  '@mermaid-js/plugin-icons@13.0.0-beta.6(@mermaid-js/core@13.0.0-beta.6)':
     dependencies:
-      '@mermaid-js/core': 13.0.0-beta.5
+      '@mermaid-js/core': 13.0.0-beta.6
 
   '@mermaid-js/shared@13.0.0-beta.2(@mermaid-js/core@13.0.0-beta.5)':
     dependencies:
